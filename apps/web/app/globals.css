@@ -1,16 +1,98 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@config "../tailwind.config.js";
 
 :root {
   color-scheme: light;
+
+  /* core surfaces */
+  --background: 220 11% 91%; /* #e7e9ec */
+  --foreground: 204 57% 26%; /* #1c4966 */
+
+  /* cards and neutrals */
+  --card: 0 0% 100%;
+  --card-foreground: var(--foreground);
+  --popover: 0 0% 100%;
+  --popover-foreground: var(--foreground);
+  --muted: 210 16% 95%;
+  --muted-foreground: 205 27% 38%;
+
+  /* primary accent */
+  --primary: 203.5135 56.9231% 25.4902%; /* #1c4966 */
+  --primary-foreground: 216 11.6279% 91.5686%; /* #e7e9ec */
+  --primary-hover: 203.5135 56.9231% 25.4902%;
+  --primary-active: 203.5135 56.9231% 25.4902%;
+
+  /* success */
+  --success: 122 39% 49%; /* #4caf50 */
+  --success-foreground: 0 0% 100%;
+  --success-hover: 122 40% 44%;
+  --success-active: 122 40% 39%;
+
+  /* error / destructive */
+  --error: 4 65% 51%; /* #d32f2f */
+  --error-foreground: 0 0% 100%;
+  --error-hover: 4 65% 46%;
+  --error-active: 4 65% 40%;
+
+  /* shadcn semantic bridge */
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--primary);
+  --accent-foreground: var(--primary-foreground);
+  --destructive: var(--error);
+  --destructive-foreground: var(--error-foreground);
+
+  /* borders and focus */
+  --border: 210 14% 80%;
+  --input: 210 14% 80%;
+  --ring: var(--primary);
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-hover: hsl(var(--primary-hover));
+  --color-primary-active: hsl(var(--primary-active));
+
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-success-hover: hsl(var(--success-hover));
+  --color-success-active: hsl(var(--success-active));
+
+  --color-error: hsl(var(--error));
+  --color-error-foreground: hsl(var(--error-foreground));
+  --color-error-hover: hsl(var(--error-hover));
+  --color-error-active: hsl(var(--error-active));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 * {
   box-sizing: border-box;
+  @apply border-border;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
+  @apply bg-background text-foreground;
 }
