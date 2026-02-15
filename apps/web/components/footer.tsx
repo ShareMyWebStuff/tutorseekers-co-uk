@@ -1,0 +1,95 @@
+import Image from "next/image";
+import Link from "next/link";
+
+type FooterLinkGroup = {
+  title: string;
+  links: Array<{ label: string; href: string }>;
+};
+
+const footerLinkGroups: FooterLinkGroup[] = [
+  {
+    title: "Company",
+    links: [
+      { label: "Terms", href: "/terms" },
+      { label: "Privacy", href: "/privacy" },
+      { label: "Cookie", href: "/cookie" },
+      { label: "Safeguarding", href: "/safeguarding" },
+      { label: "FAQs", href: "/faqs" },
+      { label: "Contact Us", href: "/contact" }
+    ]
+  },
+  {
+    title: "Services",
+    links: [
+      { label: "Tutor Search", href: "/tutor-search" },
+      { label: "Search Student Ads", href: "/student-ads" },
+      { label: "Question & Answers", href: "/questions-answers" },
+      { label: "Knowledge Centre", href: "/knowledge-centre" },
+      { label: "Courses", href: "/courses" },
+      { label: "Study Buddies", href: "/study-buddies" }
+    ]
+  },
+  {
+    title: "Popular Subjects",
+    links: [
+      { label: "Maths", href: "/subjects/maths" },
+      { label: "English", href: "/subjects/english" },
+      { label: "Biology", href: "/subjects/biology" },
+      { label: "Chemistry", href: "/subjects/chemistry" },
+      { label: "Physics", href: "/subjects/physics" },
+      { label: "French", href: "/subjects/french" }
+    ]
+  }
+];
+
+export function Footer() {
+  return (
+    <footer className="w-full bg-[#1c4966] text-[#e7e9ec]">
+      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6">
+        <div className="grid gap-8 py-12 md:grid-cols-2 lg:grid-cols-[minmax(0,2.0fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6">
+          <div className="min-w-0">
+            <Link href="/" className="inline-block max-w-full">
+              <Image
+                src="/logo.png"
+                alt="TutorSeekers"
+                width={440}
+                height={120}
+                className="h-auto w-full max-w-[280px] sm:max-w-[340px]"
+                priority={false}
+              />
+            </Link>
+            <p className="mt-4 max-w-sm text-sm text-[#e7e9ec]/85 sm:text-base">
+              Empowering students to achieve more
+            </p>
+          </div>
+
+          {footerLinkGroups.map((group) => (
+            <section key={group.title} className="min-w-0">
+              <h3 className="text-base font-semibold text-[#e7e9ec]">{group.title}</h3>
+              <ul className="mt-4">
+                {group.links.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      href={link.href}
+                      className="text-sm text-[#e7e9ec]/80 transition-colors hover:text-[#e7e9ec] hover:underline"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <div className="border-t border-[#e7e9ec]" />
+
+        <div className="py-5 text-center">
+          <p className="text-sm text-[#e7e9ec]/85">
+            Copyright ï¿½ 2015 - 2026 Cameron and Guy Limited
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}

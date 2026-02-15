@@ -3,11 +3,12 @@ import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatabaseDeployPopupButton } from "@/components/database-deploy-popup-button";
 import { Input } from "@/components/ui/input";
 
 export default function Page() {
   return (
-    <main className="min-h-screen bg-background p-8 text-foreground">
+    <main className="bg-background p-8 text-foreground">
       <section className="mx-auto flex w-full max-w-2xl flex-col gap-6 rounded-xl border bg-card p-6">
         <header className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold">shadcn/ui Theme Demo</h1>
@@ -15,7 +16,7 @@ export default function Page() {
         </header>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button>Primary Action</Button>
+          <DatabaseDeployPopupButton />
           <Button variant="destructive">Destructive Action</Button>
         </div>
 
