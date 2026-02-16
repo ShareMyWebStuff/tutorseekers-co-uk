@@ -1,38 +1,35 @@
-import { CheckCircle2, AlertTriangle } from "lucide-react";
+import Link from "next/link";
+import { headers } from "next/headers";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DatabaseDeployPopupButton } from "@/components/database-deploy-popup-button";
-import { Input } from "@/components/ui/input";
+import { auth } from "@/lib/auth";
 
-export default function Page() {
+export default async function Page() {
+  const session = await auth.api.getSession({ headers: await headers() });
+
   return (
-    <main className="bg-background p-8 text-foreground">
-      <section className="mx-auto flex w-full max-w-2xl flex-col gap-6 rounded-xl border bg-card p-6">
-        <header className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">shadcn/ui Theme Demo</h1>
-          <Badge variant="default">Primary Accent</Badge>
-        </header>
+    <main className="mx-auto w-full max-w-[1280px] p-6 sm:p-8">
+      <section className="rounded-xl border bg-card p-6">
+        <h1 className="text-2xl font-semibold">TutorSeekers</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          BetterAuth + Resend + React Email integration is configured.
+        </p>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <DatabaseDeployPopupButton />
-          <Button variant="destructive">Destructive Action</Button>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/auth/sign-in">Sign In</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/auth/sign-up">Sign Up</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/database-deploy">DB Example</Link>
+          </Button>
         </div>
 
-        <Input placeholder="Input follows border/input/ring theme tokens" />
-
-        <Alert variant="success">
-          <CheckCircle2 className="h-4 w-4" />
-          <AlertTitle>Success</AlertTitle>
-          <AlertDescription>Your operation completed successfully.</AlertDescription>
-        </Alert>
-
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>Something went wrong. Please try again.</AlertDescription>
-        </Alert>
+        <pre className="mt-6 overflow-x-auto rounded-md border bg-muted/20 p-4 text-xs">
+          {JSON.stringify(session, null, 2)}
+        </pre>
       </section>
     </main>
   );

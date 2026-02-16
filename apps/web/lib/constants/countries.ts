@@ -1,0 +1,20 @@
+export const CountryTypes = [
+  { value: "0", label: "Not Selected" },
+  { value: "GB", label: "United Kingdom" },
+  { value: "US", label: "United States" },
+  { value: "IE", label: "Ireland" },
+  { value: "FR", label: "France" },
+  { value: "DE", label: "Germany" },
+  { value: "ES", label: "Spain" },
+  { value: "IT", label: "Italy" },
+  { value: "NL", label: "Netherlands" },
+  { value: "SE", label: "Sweden" },
+  { value: "NO", label: "Norway" },
+  { value: "DK", label: "Denmark" },
+  { value: "AU", label: "Australia" },
+  { value: "NZ", label: "New Zealand" },
+  { value: "CA", label: "Canada" },
+  { value: "IN", label: "India" },
+  { value: "AE", label: "United Arab Emirates" },
+  { value: "ZA", label: "South Africa" }
+] as const;

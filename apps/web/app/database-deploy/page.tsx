@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { getDatabaseDeployRows } from "@/app/actions/get-database-deploy-rows";
 
 export default async function DatabaseDeployPage() {

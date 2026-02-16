@@ -1,0 +1,92 @@
+"use client";
+
+import { useFormContext } from "react-hook-form";
+
+import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { genderOptions, titleOptions } from "@/lib/constants/signup";
+import type { SignupWizardValues } from "@/lib/auth/signup-schema";
+
+export function StepAccountName() {
+  const {
+    register,
+    watch,
+    setValue,
+    formState: { errors }
+  } = useFormContext<SignupWizardValues>();
+
+  const accountType = watch("accountType");
+  const isTutor = accountType === "T";
+
+  return (
+    <>
+      <CardHeader className="p-0 pb-6">
+        <CardTitle>Account Name</CardTitle>
+        <CardDescription>Tell us a bit about you so we can personalise your account.</CardDescription>
+      </CardHeader>
+
+      <div className="grid gap-4">
+        {isTutor ? (
+          <>
+            <div className="grid gap-2">
+              <Label htmlFor="title">Title</Label>
+              <Select value={watch("title")} onValueChange={(value) => setValue("title", value, { shouldDirty: true })}>
+                <SelectTrigger id="title">
+                  <SelectValue placeholder="Select title" />
+                </SelectTrigger>
+                <SelectContent>
+                  {titleOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.title ? <p className="text-sm text-error">{errors.title.message}</p> : null}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="gender">Gender</Label>
+              <Select value={watch("gender")} onValueChange={(value) => setValue("gender", value, { shouldDirty: true })}>
+                <SelectTrigger id="gender">
+                  <SelectValue placeholder="Select gender" />
+                </SelectTrigger>
+                <SelectContent>
+                  {genderOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {errors.gender ? <p className="text-sm text-error">{errors.gender.message}</p> : null}
+            </div>
+          </>
+        ) : null}
+
+        <div className="grid gap-2">
+          <Label htmlFor="preferredName">Preferred Name</Label>
+          <Input id="preferredName" {...register("preferredName")} />
+          {errors.preferredName ? <p className="text-sm text-error">{errors.preferredName.message}</p> : null}
+        </div>
+
+        {isTutor ? (
+          <>
+            <div className="grid gap-2">
+              <Label htmlFor="firstName">Firstname</Label>
+              <Input id="firstName" {...register("firstName")} />
+              {errors.firstName ? <p className="text-sm text-error">{errors.firstName.message}</p> : null}
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="lastName">Last name</Label>
+              <Input id="lastName" {...register("lastName")} />
+              {errors.lastName ? <p className="text-sm text-error">{errors.lastName.message}</p> : null}
+            </div>
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+}
