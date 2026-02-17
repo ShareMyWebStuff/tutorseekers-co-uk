@@ -10,10 +10,10 @@ const footerLinkGroups: FooterLinkGroup[] = [
   {
     title: "Company",
     links: [
-      { label: "Terms", href: "/terms" },
-      { label: "Privacy", href: "/privacy" },
-      { label: "Cookie", href: "/cookie" },
-      { label: "Safeguarding", href: "/safeguarding" },
+      { label: "Terms", href: "/company/legal/terms" },
+      { label: "Privacy", href: "/company/legal/privacy" },
+      { label: "Cookie", href: "/company/legal/cookie" },
+      { label: "Safeguarding", href: "/company/legal/safeguarding" },
       { label: "FAQs", href: "/faqs" },
       { label: "Contact Us", href: "/contact" }
     ]

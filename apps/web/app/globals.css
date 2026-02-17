@@ -96,3 +96,68 @@ body {
   min-height: 100vh;
   @apply bg-background text-foreground;
 }
+
+.legal-doc-surface article {
+  color: #15466a;
+}
+
+.legal-doc-surface header {
+  margin-bottom: 2.25rem;
+  text-align: center;
+}
+
+.legal-doc-surface h1 {
+  margin: 0;
+  color: #15466a;
+  font-size: clamp(1.35rem, 1.65vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.legal-doc-surface h2 {
+  margin-top: 1.5rem;
+  color: #15466a;
+  font-size: clamp(1.35rem, 1.7vw, 1.8rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.legal-doc-surface h3 {
+  margin-top: 1rem;
+  color: #15466a;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.legal-doc-surface p,
+.legal-doc-surface li {
+  color: #15466a;
+  font-size: 1.125rem;
+  line-height: 1.65;
+}
+
+.legal-doc-surface ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.3rem;
+}
+
+.legal-doc-surface li + li {
+  margin-top: 0.2rem;
+}
+
+.legal-doc-surface a {
+  color: #15466a;
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+
+.legal-doc-surface section + section {
+  margin-top: 1rem;
+}
+
+.legal-doc-surface header p.text-sm {
+  color: #15466a;
+  opacity: 0.75;
+}
