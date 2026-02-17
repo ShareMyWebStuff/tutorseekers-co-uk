@@ -10,7 +10,10 @@
                     "build":  "turbo build",
                     "lint":  "turbo lint",
                     "typecheck":  "turbo typecheck",
-                    "clean":  "rimraf --glob .turbo \"apps/*/.next\" \"apps/*/dist\" \"packages/*/dist\""
+                    "clean":  "rimraf --glob .turbo \"apps/*/.next\" \"apps/*/dist\" \"packages/*/dist\"",
+                    "db:migrate": "npm run build --workspace @acme/db && npm --workspace database run migrate",
+                    "db:delete": "npm run build --workspace @acme/db && npm --workspace database run delete",
+                    "db:reset": "npm run build --workspace @acme/db && npm --workspace database run reset -- --force"
                 },
     "devDependencies":  {
                             "rimraf":  "^6.0.1",

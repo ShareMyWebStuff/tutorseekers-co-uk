@@ -1,0 +1,25 @@
+-- DeployId | Type   | Name             | Action             | Uninstall | Install | Rollback Action
+1           | procedures | index-create                     | 00001-create-procedure |           | Y       |
+2           | procedures | index-delete                     | 00001-create-procedure |           | Y       |
+
+10          | tables     | import-cities                    | 00001-create-table     |           | Y       |
+11          | tables     | import-city-differences          | 00001-create-table     |           | Y       |
+12          | tables     | import-countries                 | 00001-create-table     |           | Y       |
+13          | tables     | import-partials                  | 00001-create-table     |           | Y       |
+14          | tables     | import-postcodes                 | 00001-create-table     |           | Y       |
+
+20          | tables     | geo-cities                       | 00001-create-table     |           | Y       |
+21          | tables     | geo-countries                    | 00001-create-table     |           | Y       |
+22          | tables     | geo-locations                    | 00001-create-table     |           | Y       |
+
+30          | tables     | better-auth-user                 | 00001-create-table     |           | Y       |
+31          | tables     | better-auth-session              | 00001-create-table     |           | Y       |
+32          | tables     | better-auth-account              | 00001-create-table     |           | Y       |
+33          | tables     | better-auth-verification         | 00001-create-table     |           | Y       |
+
+50          | tables     | sub-subject                      | 00001-create-table     |           | Y       |
+51          | tables     | sub-category                     | 00001-create-table     |           | Y       |
+52          | tables     | sub-subject-link                 | 00001-create-table     |           | Y       |
+53          | tables     | sub-level-title                  | 00001-create-table     |           | Y       |
+54          | tables     | sub-level-item                   | 00001-create-table     |           | Y       |
+55          | procedures | sp-add-sub-category-link         | 00001-create-procedure |           | Y       |
