@@ -1,19 +1,25 @@
 import { closePool } from "@acme/db";
 
-import { runDeleteCommand } from "./commands/delete.js";
-import { runMigrateCommand } from "./commands/migrate.js";
-import { runResetCommand } from "./commands/reset.js";
 import { loadRootEnvFile } from "./env.js";
 import { logError, logInfo, toErrorMessage } from "./logger.js";
+import { runDeleteCommand, runMigrateCommand, runResetCommand } from "./migration/index.js";
+import { runSeedCommand } from "./seed-data/index.js";
 
-type SupportedCommand = "migrate" | "delete" | "reset";
+type SupportedCommand = "migrate" | "delete" | "reset" | "seed" | "seed:geo" | "seed:all";
 
 function printUsage(): void {
-  logInfo("Usage: node dist/index.js <migrate|delete|reset> [--force]");
+  logInfo("Usage: node dist/index.js <migrate|delete|reset|seed|seed:geo|seed:all> [--force]");
 }
 
 function toSupportedCommand(value: string | undefined): SupportedCommand | null {
-  if (value === "migrate" || value === "delete" || value === "reset") {
+  if (
+    value === "migrate" ||
+    value === "delete" ||
+    value === "reset" ||
+    value === "seed" ||
+    value === "seed:geo" ||
+    value === "seed:all"
+  ) {
     return value;
   }
 
@@ -41,6 +47,15 @@ async function runCli(argv: string[]): Promise<number> {
       return 0;
     case "reset":
       await runResetCommand({ force: flags.has("--force") });
+      return 0;
+    case "seed":
+      await runSeedCommand("default");
+      return 0;
+    case "seed:geo":
+      await runSeedCommand("geo");
+      return 0;
+    case "seed:all":
+      await runSeedCommand("all");
       return 0;
     default:
       printUsage();

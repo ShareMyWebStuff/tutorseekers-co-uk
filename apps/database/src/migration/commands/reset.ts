@@ -1,9 +1,9 @@
 import { execute, query, type DbRow } from "@acme/db";
 
-import { runMigrateCommand } from "./migrate.js";
+import { logInfo, logSuccess, logWarn, toErrorMessage } from "../../logger.js";
 import { ensureDeployTable, getCurrentDatabaseName } from "../deployTable.js";
-import { logInfo, logSuccess, logWarn, toErrorMessage } from "../logger.js";
 import { quoteIdentifier } from "../runSql.js";
+import { runMigrateCommand } from "./migrate.js";
 
 type ResetOptions = {
   force: boolean;
@@ -119,3 +119,4 @@ export async function runResetCommand(options: ResetOptions): Promise<void> {
   await runMigrateCommand();
   logSuccess("Reset completed.");
 }
+

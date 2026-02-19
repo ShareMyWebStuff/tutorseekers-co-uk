@@ -1,0 +1,47 @@
+-- Insert into sub_category
+1,Academic,Applied Sciences,Business
+3,Academic,Applied Sciences,Medicine and Health
+2,Academic,Applied Sciences,Engineering and Technology
+4,Academic,Formal Sciences,Computer Science
+5,Academic,Formal Sciences,Mathematics
+9,Academic,Humanities,Performing Arts
+7,Academic,Humanities,Languages and Literature
+11,Academic,Humanities,Theology
+8,Academic,Humanities,Law
+12,Academic,Humanities,Visual Arts
+10,Academic,Humanities,Philosophy
+6,Academic,Humanities,History
+20,Academic,Musical Instrument,Percussion
+18,Academic,Musical Instrument,Harps
+15,Academic,Musical Instrument,Bass
+21,Academic,Musical Instrument,Woodwind
+16,Academic,Musical Instrument,Bowed Strings
+17,Academic,Musical Instrument,General
+14,Academic,Musical Instrument,Advanced - Jazz
+13,Academic,Musical Instrument,Advanced - General
+19,Academic,Musical Instrument,Other Instruments
+23,Academic,Natural Sciences,Chemistry
+22,Academic,Natural Sciences,Biology
+26,Academic,Natural Sciences,Space Sciences
+25,Academic,Natural Sciences,Physics
+24,Academic,Natural Sciences,Earth Sciences
+29,Academic,Social Sciences,Psychology
+30,Academic,Social Sciences,Sociology
+28,Academic,Social Sciences,Political Science
+27,Academic,Social Sciences,Economics
+31,IT,Cloud Providers,
+32,IT,Databases,
+33,IT,Graphics,
+34,IT,Operating Systems,
+35,IT,Programming Languages,
+36,IT,Software Packages,Adobe
+37,IT,Software Packages,Microsoft
+38,Lifestyle,Art and Crafts,
+39,Lifestyle,Body and Mind,
+40,Lifestyle,Dance,
+41,Lifestyle,Food and Drink,
+42,Lifestyle,Languages,
+43,Lifestyle,Music,
+44,Lifestyle,Self Defense,
+45,Lifestyle,Sport,
+46,Professional,Accountancy,

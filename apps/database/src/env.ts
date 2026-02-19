@@ -1,11 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 
 import { logWarn } from "./logger.js";
-import { REPO_ROOT } from "./paths.js";
-
-const ROOT_ENV_PATH = path.join(REPO_ROOT, ".env");
+import { APP_ENV_SEED_PATH, ROOT_ENV_PATH, ROOT_ENV_SEED_PATH } from "./paths.js";
 
 function parseEnvLine(rawLine: string): [string, string] | null {
   const trimmed = rawLine.trim();
@@ -42,12 +39,25 @@ function parseEnvLine(rawLine: string): [string, string] | null {
 }
 
 export async function loadRootEnvFile(): Promise<void> {
-  if (!existsSync(ROOT_ENV_PATH)) {
-    logWarn(`Root .env file not found at "${ROOT_ENV_PATH}". Using existing process.env values.`);
+  await loadEnvFile(ROOT_ENV_PATH, { warnIfMissing: true });
+}
+
+type LoadEnvFileOptions = {
+  warnIfMissing?: boolean;
+};
+
+export async function loadEnvFile(
+  envFilePath: string,
+  options: LoadEnvFileOptions = {}
+): Promise<void> {
+  if (!existsSync(envFilePath)) {
+    if (options.warnIfMissing) {
+      logWarn(`Env file not found at "${envFilePath}". Using existing process.env values.`);
+    }
     return;
   }
 
-  const fileContents = await readFile(ROOT_ENV_PATH, "utf8");
+  const fileContents = await readFile(envFilePath, "utf8");
   const lines = fileContents.split(/\r?\n/);
 
   for (const line of lines) {
@@ -61,4 +71,9 @@ export async function loadRootEnvFile(): Promise<void> {
       process.env[key] = value;
     }
   }
+}
+
+export async function loadSeedEnvFiles(): Promise<void> {
+  await loadEnvFile(ROOT_ENV_SEED_PATH);
+  await loadEnvFile(APP_ENV_SEED_PATH);
 }

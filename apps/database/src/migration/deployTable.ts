@@ -211,3 +211,4 @@ export async function getCurrentDatabaseName(): Promise<string> {
 
   return databaseName;
 }
+

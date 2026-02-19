@@ -49,3 +49,4 @@ export type SaveDeployRecordInput = {
   installPath: string;
   uninstallPath: string;
 };
+

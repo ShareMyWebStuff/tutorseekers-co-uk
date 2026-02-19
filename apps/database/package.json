@@ -10,6 +10,9 @@
     "migrate": "npm run build && node dist/index.js migrate",
     "delete": "npm run build && node dist/index.js delete",
     "reset": "npm run build && node dist/index.js reset",
+    "seed": "npm run build && node dist/index.js seed",
+    "seed:geo": "npm run build && node dist/index.js seed:geo",
+    "seed:all": "npm run build && node dist/index.js seed:all",
     "lint": "echo database lint",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf dist"

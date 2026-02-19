@@ -1,0 +1,41 @@
+-- Insert into sub_level_items
+1,Primary (Key stage 1 & 2),1
+1,Secondary (Key stage 3),2
+1,GCSE/Nats 3-5,3
+1,A-Level/Highers,4
+1,IB,5
+1,Degree+,6
+2,Beginner,1
+2,Intermediate,2
+2,Advanced,3
+3,Recreational Learning,1
+4,ARSM,1
+5,DipABRSM,1
+5,LRSM,2
+5,FRSM,3
+6,Grade 1,1
+6,Grade 2,2
+6,Grade 3,3
+7,Grade 1 - 2,1
+7,Grade 3 - 4,2
+7,Grade 5,3
+8,Grade 1 - 2,1
+8,Grade 3 - 4,2
+8,Grade 5 - 6,3
+8,Grade 7 - 8,4
+9,Grade 4 - 5,1
+9,Grade 6 - 7,2
+9,Grade 8,3
+10,Grade 6,1
+10,Grade 7,2
+10,Grade 8,3
+11,Initial Grade,1
+11,Grade 1 - 2,2
+11,Grade 3 - 4,3
+11,Grade 5 - 6,4
+11,Grade 7 - 8,5
+12,Copper,1
+12,Bronze,2
+12,Silver,3
+12,Gold,4
+12,Platinium,5

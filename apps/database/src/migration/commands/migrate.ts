@@ -1,4 +1,4 @@
-import { logError, logInfo, logSuccess, truncateErrorMessage, toErrorMessage } from "../logger.js";
+import { logError, logInfo, logSuccess, truncateErrorMessage, toErrorMessage } from "../../logger.js";
 import { readDeployFile } from "../deployFile.js";
 import { resolveMigrationSqlPaths } from "../paths.js";
 import { ensureDeployTable, getDeployRecord, saveDeployRecord } from "../deployTable.js";
@@ -76,3 +76,4 @@ export async function runMigrateCommand(): Promise<void> {
 
   logSuccess("Migration run completed.");
 }
+

@@ -1,4 +1,4 @@
-import { logError, logInfo, logSuccess, toErrorMessage } from "../logger.js";
+import { logError, logInfo, logSuccess, toErrorMessage } from "../../logger.js";
 import { ensureDeployTable, getLastDeployRecord, removeDeployRecord } from "../deployTable.js";
 import { resolveStoredMigrationPath } from "../paths.js";
 import { runSqlFile } from "../runSql.js";
@@ -30,3 +30,4 @@ export async function runDeleteCommand(): Promise<void> {
     throw new Error("Delete command failed. _database_deploy row was not removed.");
   }
 }
+

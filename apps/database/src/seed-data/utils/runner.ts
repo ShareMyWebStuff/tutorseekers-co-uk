@@ -1,0 +1,46 @@
+import { execute, query } from "@acme/db";
+
+import { logInfo, logSuccess } from "../../logger.js";
+import { loadSeedConfig } from "../config/config.js";
+import { seedDummyProductData } from "../dummy.js";
+import { seedGeoData } from "../seed/seed-geo.js";
+import { seedStaticData } from "../seed/seed-static.js";
+import { seedSubjects } from "../seed/seed-subject.js";
+import type { SeedDb, SeedMode } from "../types.js";
+
+function formatSeconds(milliseconds: number): string {
+  return `${(milliseconds / 1000).toFixed(2)}s`;
+}
+
+async function runStep(name: string, task: () => Promise<void>): Promise<void> {
+  const startedAt = Date.now();
+  logInfo(`${name}: started`);
+  await task();
+  logSuccess(`${name}: completed in ${formatSeconds(Date.now() - startedAt)}`);
+}
+
+export async function runSeedCommand(mode: SeedMode): Promise<void> {
+  const config = await loadSeedConfig();
+  const db: SeedDb = { query, execute };
+
+  const startedAt = Date.now();
+  logInfo(`Seed runner started. mode=${mode}`);
+
+  if (mode === "geo") {
+    await runStep("seedGeoData", () => seedGeoData(db, config));
+    logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+    return;
+  }
+
+  await runStep("seedStaticData", () => seedStaticData(db, config));
+
+  if (mode === "all") {
+    await runStep("seedGeoData", () => seedGeoData(db, config));
+  }
+
+  await runStep("seedSubjects", () => seedSubjects(db, config));
+  await runStep("seedDummyProductData", () => seedDummyProductData(db, config));
+
+  logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+}
+

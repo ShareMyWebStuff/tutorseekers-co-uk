@@ -11,7 +11,7 @@ BEGIN
     DECLARE v_affected_rows	INTEGER UNSIGNED;
     DECLARE v_changed_rows	INTEGER UNSIGNED;
     DECLARE v_success       BOOLEAN;
-    DECLARE v_msg			VARCHAR(80);
+    DECLARE v_msg			VARCHAR(128);
     DECLARE v_cnt           INTEGER  UNSIGNED;
     DECLARE v_subjectId     INT UNSIGNED;
     DECLARE v_levelId       INT UNSIGNED;
@@ -22,18 +22,30 @@ BEGIN
 		v_msg = '';
 
     IF (p_subject IS NULL OR p_subject = '') THEN
+        SET v_msg = CONCAT(
+            'Please enter a subject. subject=',
+            LEFT(COALESCE(p_subject, '<NULL>'), 40)
+        );
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Please enter a subject.';
+            SET MESSAGE_TEXT = v_msg;
 	END IF;
 
     IF (p_category IS NULL OR p_category = '') THEN
+        SET v_msg = CONCAT(
+            'Please enter a subject category. category=',
+            LEFT(COALESCE(p_category, '<NULL>'), 40)
+        );
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Please enter a subject category.';
+            SET MESSAGE_TEXT = v_msg;
 	END IF;
 
     IF (p_area IS NULL OR p_area = '') THEN
+        SET v_msg = CONCAT(
+            'Please enter an area. area=',
+            LEFT(COALESCE(p_area, '<NULL>'), 40)
+        );
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Please enter a area.';
+            SET MESSAGE_TEXT = v_msg;
 	END IF;
 
 	-- Get the subjectId
@@ -45,8 +57,12 @@ BEGIN
 		SET v_rc = row_count();
 
 		IF (v_rc != 1) THEN
+            SET v_msg = CONCAT(
+                'Subject does not exist. subject=',
+                LEFT(COALESCE(p_subject, '<NULL>'), 40)
+            );
             SIGNAL SQLSTATE '45000'
-                SET MESSAGE_TEXT = 'Subject does not exist.';
+                SET MESSAGE_TEXT = v_msg;
 		END IF;
 
 	END IF;
@@ -60,8 +76,14 @@ BEGIN
 		SET v_rc = row_count();
 
 		IF (v_rc != 1) THEN
+            SET v_msg = CONCAT(
+                'Subject level does not exist. levelLabel=',
+                LEFT(COALESCE(p_levelLabel, '<NULL>'), 30),
+                ', subject=',
+                LEFT(COALESCE(p_subject, '<NULL>'), 20)
+            );
             SIGNAL SQLSTATE '45000'
-                SET MESSAGE_TEXT = 'Subject level does not exist.';
+                SET MESSAGE_TEXT = v_msg;
 		END IF;
 
 	END IF;
@@ -77,8 +99,16 @@ BEGIN
 		SET v_rc = row_count();
 
 		IF (v_rc != 1) THEN
+            SET v_msg = CONCAT(
+                'Subject category missing. category=',
+                LEFT(COALESCE(p_category, '<NULL>'), 24),
+                ', area=',
+                LEFT(COALESCE(p_area, '<NULL>'), 20),
+                ', subArea=',
+                LEFT(COALESCE(p_subArea, '<NULL>'), 16)
+            );
             SIGNAL SQLSTATE '45000'
-                SET MESSAGE_TEXT = 'Subject category does not exist.';
+                SET MESSAGE_TEXT = v_msg;
 		END IF;
 
 	END IF;

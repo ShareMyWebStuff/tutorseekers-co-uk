@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 import { execute, query } from "@acme/db";
 
-import { toErrorMessage } from "./logger.js";
+import { toErrorMessage } from "../logger.js";
 
 const ROUTINE_KINDS = new Set(["PROCEDURE", "FUNCTION", "TRIGGER", "EVENT"]);
 const CONTROL_END_KEYWORDS = new Set(["IF", "LOOP", "CASE", "REPEAT", "WHILE"]);
@@ -137,7 +137,11 @@ export function splitSqlStatements(contents: string): string[] {
       continue;
     }
 
-    if (character === "-" && nextCharacter === "-" && (nextTwoCharacter === "" || /\s/.test(nextTwoCharacter))) {
+    if (
+      character === "-" &&
+      nextCharacter === "-" &&
+      (nextTwoCharacter === "" || /\s/.test(nextTwoCharacter))
+    ) {
       flushToken();
       inLineComment = true;
       statementBuffer += "--";
@@ -227,7 +231,9 @@ export async function runSqlFile(filePath: string): Promise<number> {
   }
 
   const fileContents = await readFile(filePath, "utf8");
-  const statements = splitSqlStatements(fileContents).filter((statement) => statement.trim().length > 0);
+  const statements = splitSqlStatements(fileContents).filter(
+    (statement) => statement.trim().length > 0
+  );
 
   for (let index = 0; index < statements.length; index += 1) {
     const statement = statements[index] ?? "";
@@ -258,12 +264,13 @@ export async function runSqlFile(filePath: string): Promise<number> {
 
       const statementPreview = statement.replace(/\s+/g, " ").trim().slice(0, 200);
       throw new Error(
-        `[database] SQL execution failed in "${filePath}" at statement ${index + 1}/${statements.length}: ${toErrorMessage(
-          error
-        )}. Statement preview: ${statementPreview}`
+        `[database] SQL execution failed in "${filePath}" at statement ${
+          index + 1
+        }/${statements.length}: ${toErrorMessage(error)}. Statement preview: ${statementPreview}`
       );
     }
   }
 
   return statements.length;
 }
+
