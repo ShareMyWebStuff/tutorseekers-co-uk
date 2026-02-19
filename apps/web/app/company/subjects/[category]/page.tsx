@@ -1,41 +1,55 @@
 import { notFound } from "next/navigation";
 
-const subjectCategories = {
-  academic: "Academic Subjects",
-  it: "IT Subjects",
-  lifestyle: "Lifestyle Subjects",
-  professional: "Professional Subjects",
-  all: "All Subjects"
-} as const;
+import { SubjectsBrowser } from "@/components/company/subjects/subjects-browser";
+import { getSubjectCategoryOptions, getSubjectsForCategory } from "@/lib/db/company-subjects";
+import {
+  getCategoryLabelFromSlug,
+  isSubjectCategorySlug,
+  type SubjectCategorySlug
+} from "@/lib/subject-categories";
 
-type SubjectCategory = keyof typeof subjectCategories;
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 type SubjectCategoryPageProps = {
   params: Promise<{ category: string }>;
 };
 
-export function generateStaticParams() {
-  return Object.keys(subjectCategories).map((category) => ({ category }));
-}
-
 export default async function SubjectCategoryPage({ params }: SubjectCategoryPageProps) {
   const { category } = await params;
 
-  if (!(category in subjectCategories)) {
+  if (!isSubjectCategorySlug(category)) {
     notFound();
   }
 
-  const title = subjectCategories[category as SubjectCategory];
+  const selectedCategorySlug = category as SubjectCategorySlug;
+  const selectedCategoryLabel = getCategoryLabelFromSlug(selectedCategorySlug);
+
+  const [categoryOptions, subjectRows] = await Promise.all([
+    getSubjectCategoryOptions(),
+    getSubjectsForCategory(selectedCategorySlug)
+  ]);
+
+  const optionsWithSelected =
+    selectedCategorySlug !== "all" && !categoryOptions.some((option) => option.slug === selectedCategorySlug)
+      ? [
+          ...categoryOptions,
+          {
+            categoryId: -1,
+            category: selectedCategoryLabel,
+            slug: selectedCategorySlug
+          }
+        ]
+      : categoryOptions;
 
   return (
     <main className="flex-1">
       <section className="mx-auto w-full max-w-[1280px] px-4 py-10 md:px-6">
-        <div className="rounded-xl border bg-card p-6 shadow-sm">
-          <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Placeholder page. Subject listings for {title.toLowerCase()} will be added here.
-          </p>
-        </div>
+        <SubjectsBrowser
+          categoryOptions={optionsWithSelected}
+          selectedCategorySlug={selectedCategorySlug}
+          rows={subjectRows}
+        />
       </section>
     </main>
   );
