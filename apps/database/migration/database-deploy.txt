@@ -1,4 +1,4 @@
--- DeployId | Type   | Name             | Action             | Uninstall | Install | Rollback Action
+-- DeployId | Type       | Name                             | Action                 | Uninstall | Install | Rollback Action
 1           | procedures | index-create                     | 00001-create-procedure |           | Y       |
 2           | procedures | index-delete                     | 00001-create-procedure |           | Y       |
 
@@ -23,3 +23,4 @@
 53          | tables     | sub-level-title                  | 00001-create-table     |           | Y       |
 54          | tables     | sub-level-item                   | 00001-create-table     |           | Y       |
 55          | procedures | sp-add-sub-category-link         | 00001-create-procedure |           | Y       |
+56          | tables     | contact-us                       | 00001-create-table     |           | Y       |
