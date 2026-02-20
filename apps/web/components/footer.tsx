@@ -15,7 +15,7 @@ const footerLinkGroups: FooterLinkGroup[] = [
       { label: "Cookie", href: "/company/legal/cookie" },
       { label: "Safeguarding", href: "/company/legal/safeguarding" },
       { label: "FAQs", href: "/company/faq" },
-      { label: "Contact Us", href: "/contact" }
+      { label: "Contact Us", href: "/company/contact-us" }
     ]
   },
   {
