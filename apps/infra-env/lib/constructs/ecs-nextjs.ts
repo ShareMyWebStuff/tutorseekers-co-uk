@@ -71,6 +71,8 @@ export class NextJsEcsService extends Construct {
       cpu: 512,
       memoryLimitMiB: 1024,
       desiredCount: 1,
+      minHealthyPercent: 100,
+      maxHealthyPercent: 200,
       publicLoadBalancer: true,
       certificate,
       redirectHTTP: true,

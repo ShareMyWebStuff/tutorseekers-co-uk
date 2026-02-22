@@ -21,7 +21,7 @@ export class FoundationStack extends Stack {
   public readonly albSecurityGroup: ec2.SecurityGroup;
   public readonly ecsSecurityGroup: ec2.SecurityGroup;
   public readonly dbSecurityGroup: ec2.SecurityGroup;
-  public readonly ecrRepository: ecr.Repository;
+  public readonly ecrRepository: ecr.IRepository;
   public readonly ecsLogGroup: logs.LogGroup;
 
   public constructor(scope: Construct, id: string, props: FoundationStackProps) {
@@ -62,12 +62,11 @@ export class FoundationStack extends Stack {
       "Allow ECS tasks to connect to MySQL"
     );
 
-    this.ecrRepository = new ecr.Repository(this, "WebRepository", {
-      repositoryName: `tutorseekers-co-uk-web-${props.appEnv}`,
-      imageScanOnPush: true,
-      imageTagMutability: ecr.TagMutability.MUTABLE,
-      removalPolicy: props.appEnv === "prd" ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY
-    });
+    this.ecrRepository = ecr.Repository.fromRepositoryName(
+      this,
+      "WebRepository",
+      `tutorseekers-co-uk-web-${props.appEnv}`
+    );
 
     this.ecsLogGroup = new logs.LogGroup(this, "WebLogGroup", {
       logGroupName: `/ecs/tutorseekers/${props.appEnv}/web`,

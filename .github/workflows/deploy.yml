@@ -63,6 +63,12 @@ jobs:
         shell: bash
         run: |
           REPO_NAME="tutorseekers-co-uk-web-${DEPLOY_ENV}"
+          if ! aws ecr describe-repositories --repository-names "$REPO_NAME" >/dev/null 2>&1; then
+            aws ecr create-repository \
+              --repository-name "$REPO_NAME" \
+              --image-scanning-configuration scanOnPush=true \
+              --image-tag-mutability MUTABLE >/dev/null
+          fi
           ECR_URI=$(aws ecr describe-repositories --repository-names "$REPO_NAME" --query 'repositories[0].repositoryUri' --output text)
           echo "uri=${ECR_URI}" >> "$GITHUB_OUTPUT"
 
