@@ -84,4 +84,5 @@ jobs:
           ENV: ${{ env.DEPLOY_ENV }}
           IMAGE_TAG: ${{ env.IMAGE_TAG }}
           STACKS: ${{ env.STACKS }}
+          ENABLE_INTERFACE_ENDPOINTS: "true"
         run: npm run infra:env:deploy

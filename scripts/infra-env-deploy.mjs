@@ -9,6 +9,15 @@ const knownStackSuffixes = new Set([
   "database",
   "email"
 ]);
+const enableInterfaceEndpointsRaw = (
+  process.env.ENABLE_INTERFACE_ENDPOINTS ?? "true"
+)
+  .trim()
+  .toLowerCase();
+const enableInterfaceEndpoints =
+  enableInterfaceEndpointsRaw === "1" ||
+  enableInterfaceEndpointsRaw === "true" ||
+  enableInterfaceEndpointsRaw === "yes";
 
 const rawStacks = process.env.STACKS || "";
 const stackArgs = rawStacks
@@ -33,6 +42,8 @@ const args = [
   "--",
   "--require-approval",
   "never",
+  "-c",
+  `enableInterfaceEndpoints=${enableInterfaceEndpoints ? "true" : "false"}`,
   ...resolvedStacks
 ];
 
