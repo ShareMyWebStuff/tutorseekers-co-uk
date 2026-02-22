@@ -53,9 +53,9 @@ ENV HOSTNAME=0.0.0.0
 RUN useradd -m -u 1001 nextjs && mkdir -p /app && chown -R nextjs:nextjs /app
 USER nextjs
 
-COPY --from=builder /repo/apps/web/public ./public
-COPY --from=builder /repo/apps/web/.next/static ./.next/static
+COPY --from=builder /repo/apps/web/public ./apps/web/public
+COPY --from=builder /repo/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /repo/apps/web/.next/standalone ./
 
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "apps/web/server.js"]
