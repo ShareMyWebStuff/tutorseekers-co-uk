@@ -9,9 +9,16 @@ type BucketEnvironment = (typeof BUCKET_ENV_VALUES)[number];
 const EMAIL_PROVIDER_VALUES = ["ses", "resend"] as const;
 type EmailProvider = (typeof EMAIL_PROVIDER_VALUES)[number];
 
+const SKIP_ENV_VALIDATION =
+  process.env.SKIP_ENV_VALIDATION === "1" ||
+  process.env.SKIP_ENV_VALIDATION?.toLowerCase() === "true";
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value || value.trim().length === 0) {
+    if (SKIP_ENV_VALIDATION) {
+      return `__MISSING_${name}__`;
+    }
     throw new Error(`[env] Missing required environment variable: ${name}`);
   }
   return value.trim();
@@ -74,19 +81,22 @@ const isLocal = appEnv === "local";
 const bucketEnv = asBucketEnv(process.env.BUCKET_ENV ?? (isLocal ? "lcl" : appEnv));
 const emailProvider = asEmailProvider(process.env.EMAIL_PROVIDER);
 
-const dbName = process.env.DB_NAME?.trim() || process.env.DB_DATABASE?.trim();
-if (!dbName) {
+const dbName =
+  process.env.DB_NAME?.trim() ||
+  process.env.DB_DATABASE?.trim() ||
+  (SKIP_ENV_VALIDATION ? "__MISSING_DB_NAME__" : undefined);
+if (!dbName && !SKIP_ENV_VALIDATION) {
   throw new Error("[env] Missing required environment variable: DB_NAME (or DB_DATABASE)");
 }
 
 const dbPassword = optional("DB_PASSWORD");
 const dbSecretArn = optional("DB_SECRET_ARN");
 
-if (isLocal && !dbPassword) {
+if (isLocal && !dbPassword && !SKIP_ENV_VALIDATION) {
   throw new Error("[env] DB_PASSWORD is required when APP_ENV=local.");
 }
 
-if (!isLocal && !dbSecretArn) {
+if (!isLocal && !dbSecretArn && !SKIP_ENV_VALIDATION) {
   throw new Error("[env] DB_SECRET_ARN is required when APP_ENV is dev, stg, or prd.");
 }
 
