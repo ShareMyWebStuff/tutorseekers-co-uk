@@ -21,6 +21,29 @@ npm run typecheck
 npm run clean
 ```
 
+## Infra and Docker
+
+```bash
+# Shared/initial AWS resources
+npm run infra:initial:synth
+npm run infra:initial:deploy
+
+# Per-environment AWS resources (set ENV=dev|stg|prd)
+npm run infra:env:synth
+npm run infra:env:deploy
+
+# Local container build/run for web
+npm run docker:build:web
+npm run docker:run:web
+```
+
+See:
+
+- `docs/deploy.md`
+- `docs/local-dev.md`
+- `docs/storage.md`
+- `docs/email.md`
+
 ## Workspaces
 
 - `apps/web`: Next.js (App Router, TypeScript, ESLint, Tailwind CSS)

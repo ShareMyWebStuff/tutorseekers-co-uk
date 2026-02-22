@@ -1,0 +1,79 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Deployment environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - stg
+          - prd
+      stacks:
+        description: Optional comma-separated stack names
+        required: false
+        type: string
+      imageTag:
+        description: Optional image tag override (default Git SHA)
+        required: false
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.env || 'dev' }}
+      STACKS: ${{ github.event_name == 'workflow_dispatch' && inputs.stacks || '' }}
+      IMAGE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.imageTag || github.sha }}
+      AWS_REGION: eu-west-2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Resolve ECR repository URI
+        id: ecr
+        shell: bash
+        run: |
+          REPO_NAME="tutorseekers-web-${DEPLOY_ENV}"
+          ECR_URI=$(aws ecr describe-repositories --repository-names "$REPO_NAME" --query 'repositories[0].repositoryUri' --output text)
+          echo "uri=${ECR_URI}" >> "$GITHUB_OUTPUT"
+
+      - name: Build web Docker image
+        run: docker build -f apps/web/Dockerfile -t ${{ steps.ecr.outputs.uri }}:${{ env.IMAGE_TAG }} .
+
+      - name: Push web Docker image
+        run: docker push ${{ steps.ecr.outputs.uri }}:${{ env.IMAGE_TAG }}
+
+      - name: Deploy infra-env stacks
+        env:
+          ENV: ${{ env.DEPLOY_ENV }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          STACKS: ${{ env.STACKS }}
+        run: npm run infra:env:deploy

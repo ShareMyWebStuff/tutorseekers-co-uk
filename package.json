@@ -16,7 +16,15 @@
                     "db:reset": "npm run build --workspace @acme/db && npm --workspace database run reset -- --force",
                     "db:seed": "npm run build --workspace @acme/db && npm --workspace database run seed",
                     "db:seed:geo": "npm run build --workspace @acme/db && npm --workspace database run seed:geo",
-                    "db:seed:all": "npm run build --workspace @acme/db && npm --workspace database run seed:all"
+                    "db:seed:all": "npm run build --workspace @acme/db && npm --workspace database run seed:all",
+                    "infra:initial:synth": "npm --workspace infra-initial run synth",
+                    "infra:initial:deploy": "npm --workspace infra-initial run deploy",
+                    "infra:env:synth": "npm --workspace infra-env run synth",
+                    "infra:env:deploy": "node scripts/infra-env-deploy.mjs",
+                    "docker:build:web": "docker build -f apps/web/Dockerfile -t tutorseekers-web:local .",
+                    "docker:run:web": "docker run -p 3000:3000 -e PORT=3000 -e HOSTNAME=0.0.0.0 tutorseekers-web:local",
+                    "local:up": "echo \"Start LocalStack and MySQL using your local orchestrator (docker compose, etc.)\"",
+                    "local:bootstrap": "npm run db:migrate && npm run db:seed"
                 },
     "devDependencies":  {
                             "rimraf":  "^6.0.1",

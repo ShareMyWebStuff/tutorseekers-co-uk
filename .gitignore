@@ -11,6 +11,9 @@ out
 # build outputs
 dist
 coverage
+cdk.out
+**/cdk.out
+**/cdk.context.json
 
 # env
 .env
