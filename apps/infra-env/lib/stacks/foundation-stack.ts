@@ -63,7 +63,7 @@ export class FoundationStack extends Stack {
     );
 
     this.ecrRepository = new ecr.Repository(this, "WebRepository", {
-      repositoryName: `tutorseekers-web-${props.appEnv}`,
+      repositoryName: `tutorseekers-co-uk-web-${props.appEnv}`,
       imageScanOnPush: true,
       imageTagMutability: ecr.TagMutability.MUTABLE,
       removalPolicy: props.appEnv === "prd" ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY

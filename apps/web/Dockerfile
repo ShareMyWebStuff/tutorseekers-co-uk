@@ -12,6 +12,7 @@ RUN npm ci
 FROM base AS builder
 COPY --from=deps /repo/node_modules ./node_modules
 COPY . .
+RUN npm run -w @acme/db build
 RUN npm run -w web build
 
 FROM node:20-bookworm-slim AS runner
