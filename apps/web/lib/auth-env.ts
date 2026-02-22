@@ -1,8 +1,21 @@
 import "server-only";
 
+const SKIP_ENV_VALIDATION =
+  process.env.SKIP_ENV_VALIDATION === "1" ||
+  process.env.SKIP_ENV_VALIDATION?.toLowerCase() === "true";
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value || value.trim().length === 0) {
+    if (SKIP_ENV_VALIDATION) {
+      if (name === "BETTER_AUTH_URL") {
+        return "http://localhost:3000";
+      }
+      if (name === "BETTER_AUTH_SECRET") {
+        return "build-only-placeholder-secret-1234567890";
+      }
+      return `__MISSING_${name}__`;
+    }
     throw new Error(`[auth] Missing required environment variable: ${name}`);
   }
   return value;
@@ -18,7 +31,7 @@ function optionalEnv(name: string): string | undefined {
 
 export function getAuthEnv() {
   const secret = requireEnv("BETTER_AUTH_SECRET");
-  if (secret.length < 32) {
+  if (!SKIP_ENV_VALIDATION && secret.length < 32) {
     throw new Error("[auth] BETTER_AUTH_SECRET must be at least 32 characters.");
   }
 
@@ -33,7 +46,7 @@ export function getAuthEnv() {
     | "none"
     | "strict";
 
-  if (!["lax", "none", "strict"].includes(cookieSameSite)) {
+  if (!SKIP_ENV_VALIDATION && !["lax", "none", "strict"].includes(cookieSameSite)) {
     throw new Error("[auth] AUTH_COOKIE_SAME_SITE must be one of: lax, none, strict.");
   }
 
