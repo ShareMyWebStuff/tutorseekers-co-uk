@@ -13,9 +13,25 @@ export type DbRow = RowDataPacket & Record<string, unknown>;
 
 let pool: Pool | null = null;
 
+const SKIP_ENV_VALIDATION =
+  process.env.SKIP_ENV_VALIDATION === "1" ||
+  process.env.SKIP_ENV_VALIDATION?.toLowerCase() === "true";
+
+const BUILD_FALLBACKS: Record<string, string> = {
+  DB_HOST: "127.0.0.1",
+  DB_USER: "build",
+  DB_PASSWORD: "build",
+  DB_DATABASE: "build",
+  DB_NAME: "build",
+  DB_PORT: "3306"
+};
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value || value.trim().length === 0) {
+    if (SKIP_ENV_VALIDATION) {
+      return BUILD_FALLBACKS[name] ?? `__MISSING_${name}__`;
+    }
     throw new Error(`[db] Missing required environment variable: ${name}`);
   }
   return value;
@@ -24,9 +40,23 @@ function requireEnv(name: string): string {
 function parseDbPort(rawValue: string): number {
   const port = Number.parseInt(rawValue, 10);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    if (SKIP_ENV_VALIDATION) {
+      return 3306;
+    }
     throw new Error(`[db] Invalid DB_PORT: "${rawValue}". Expected an integer between 1 and 65535.`);
   }
   return port;
+}
+
+function resolveDatabaseName(): string {
+  const database = process.env.DB_DATABASE?.trim() || process.env.DB_NAME?.trim();
+  if (!database || database.length === 0) {
+    if (SKIP_ENV_VALIDATION) {
+      return BUILD_FALLBACKS.DB_DATABASE;
+    }
+    throw new Error("[db] Missing required environment variable: DB_DATABASE (or DB_NAME)");
+  }
+  return database;
 }
 
 function readConfigFromEnv(): DbConfig {
@@ -34,7 +64,7 @@ function readConfigFromEnv(): DbConfig {
     host: requireEnv("DB_HOST"),
     user: requireEnv("DB_USER"),
     password: requireEnv("DB_PASSWORD"),
-    database: requireEnv("DB_DATABASE"),
+    database: resolveDatabaseName(),
     port: parseDbPort(requireEnv("DB_PORT"))
   };
 }
