@@ -78,7 +78,6 @@ export class NextJsEcsService extends Construct {
       redirectHTTP: true,
       taskSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       assignPublicIp: false,
-      loadBalancerName: `tutorseekers-${props.appEnv}-alb`,
       taskImageOptions: {
         image: ecs.ContainerImage.fromEcrRepository(props.repository, props.imageTag),
         containerPort: 3000,
