@@ -45,22 +45,6 @@ jobs:
           node-version: "20"
           cache: npm
 
-      - name: Debug GitHub OIDC context
-        run: |
-          echo "ref=${GITHUB_REF}"
-          echo "repo=${GITHUB_REPOSITORY}"
-          echo "actor=${GITHUB_ACTOR}"
-          echo "event=${GITHUB_EVENT_NAME}"
-
-      - name: Check role secret is set
-        run: |
-          if [ -z "${{ secrets.AWS_GITHUB_DEPLOY_ROLE_ARN }}" ]; then
-            echo "ROLE ARN SECRET IS EMPTY"
-            exit 1
-          else
-            echo "ROLE ARN SECRET PRESENT"
-          fi
-
       - name: Install dependencies
         run: npm ci
 
@@ -78,7 +62,7 @@ jobs:
         id: ecr
         shell: bash
         run: |
-          REPO_NAME="tutorseekers-web-${DEPLOY_ENV}"
+          REPO_NAME="tutorseekers-co-uk-web-${DEPLOY_ENV}"
           ECR_URI=$(aws ecr describe-repositories --repository-names "$REPO_NAME" --query 'repositories[0].repositoryUri' --output text)
           echo "uri=${ECR_URI}" >> "$GITHUB_OUTPUT"
 
