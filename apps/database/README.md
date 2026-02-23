@@ -37,6 +37,7 @@ Seed-specific keys:
 - `SEED_UPLOAD_MODE=local_copy|local_infile|s3`
 - `SEED_LOCAL_UPLOAD_DIR=/var/lib/mysql-files` (required for `local_copy`)
 - `SEED_USE_LOCAL_INFILE=true|false` (required true for `local_infile`)
+- `SEED_FORCE_INSERT=true|false` (optional; when true, bypasses `LOAD DATA` and uses batched `INSERT`)
 - `S3_REGION=...` (required for `aws`)
 - `S3_BUCKET_NAME=...` (required for `aws`)
 - `S3_PREFIX=data/geo` (optional)

@@ -207,7 +207,8 @@ jobs:
                   {name: "APP_ENV", value: $appEnv},
                   {name: "AWS_REGION", value: $awsRegion},
                   {name: "DB_NAME", value: $dbName},
-                  {name: "DB_DATABASE", value: $dbName}
+                  {name: "DB_DATABASE", value: $dbName},
+                  {name: "SEED_FORCE_INSERT", value: "true"}
                 ],
                 secrets: [
                   {name: "DB_HOST", valueFrom: ($dbSecretArn + ":host::")},
@@ -284,9 +285,9 @@ jobs:
               aws logs get-log-events \
                 --log-group-name "${LOG_GROUP_NAME}" \
                 --log-stream-name "${LOG_STREAM_NAME}" \
-                --limit 200 \
-                --query 'events[].message' \
-                --output text || true
+                --start-from-head \
+                --limit 10000 \
+                --output json | jq -r '.events[]?.message' || true
             fi
             exit 1
           fi

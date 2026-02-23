@@ -48,6 +48,7 @@ export async function loadSeedConfig(): Promise<SeedConfig> {
   const target = parseSeedTarget(process.env.SEED_TARGET);
   const uploadMode = parseSeedUploadMode(process.env.SEED_UPLOAD_MODE, target);
   const useLocalInfile = parseBoolean(process.env.SEED_USE_LOCAL_INFILE, true);
+  const forceInsertMode = parseBoolean(process.env.SEED_FORCE_INSERT, false);
   const localUploadDir =
     process.env.SEED_LOCAL_UPLOAD_DIR?.trim() ||
     (uploadMode === "local_copy" ? DATA_ROOT : null);
@@ -74,6 +75,7 @@ export async function loadSeedConfig(): Promise<SeedConfig> {
     uploadMode,
     localUploadDir,
     useLocalInfile,
+    forceInsertMode,
     s3Region,
     s3BucketName,
     s3Prefix,
@@ -81,7 +83,8 @@ export async function loadSeedConfig(): Promise<SeedConfig> {
     geoDataDir: path.join(DATA_ROOT, "geo")
   };
 
-  logInfo(`Seed config loaded. target=${target}, uploadMode=${uploadMode}`);
+  logInfo(
+    `Seed config loaded. target=${target}, uploadMode=${uploadMode}, forceInsertMode=${forceInsertMode}`
+  );
   return config;
 }
-

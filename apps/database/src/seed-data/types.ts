@@ -14,6 +14,7 @@ export type SeedConfig = {
   uploadMode: SeedUploadMode;
   localUploadDir: string | null;
   useLocalInfile: boolean;
+  forceInsertMode: boolean;
   s3Region: string | null;
   s3BucketName: string | null;
   s3Prefix: string;

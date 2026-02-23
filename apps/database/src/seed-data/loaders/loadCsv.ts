@@ -288,6 +288,26 @@ export async function loadCsvToTable(
   const copyFile = options.copyFile ?? false;
   const strictExistsOnly = options.strictExistsOnly ?? false;
 
+  if (config.forceInsertMode) {
+    if (copyFile) {
+      await ensureFileExists(options.sourceFilePath, "CSV source file");
+      if (config.target === "local" && config.uploadMode === "local_copy") {
+        const uploadPath = resolveLocalUploadPath(config, options.uploadTargetPath);
+        await copyFileWithParents(options.sourceFilePath, uploadPath);
+        logInfo(`Copied CSV to local upload path: ${uploadPath}`);
+      }
+    }
+
+    if (!copyFile && strictExistsOnly && config.target === "local" && config.uploadMode === "local_copy") {
+      const uploadPath = resolveLocalUploadPath(config, options.uploadTargetPath);
+      await ensureFileExists(uploadPath, "CSV upload file");
+    }
+
+    logInfo(`Loading CSV into ${options.tableName} using forced batched INSERT mode.`);
+    await runInsertFallback(db, options, options.sourceFilePath);
+    return;
+  }
+
   if (config.target === "local") {
     const localLoad = await resolveLocalLoadPath(config, options, copyFile, strictExistsOnly);
     const sql = buildLoadDataLocalSql(localLoad.filePath, options, localLoad.useLocalKeyword);

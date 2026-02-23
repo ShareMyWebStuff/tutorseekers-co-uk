@@ -263,9 +263,9 @@ jobs:
               aws logs get-log-events \
                 --log-group-name "${LOG_GROUP_NAME}" \
                 --log-stream-name "${LOG_STREAM_NAME}" \
-                --limit 200 \
-                --query 'events[].message' \
-                --output text || true
+                --start-from-head \
+                --limit 10000 \
+                --output json | jq -r '.events[]?.message' || true
             fi
             exit 1
           fi
