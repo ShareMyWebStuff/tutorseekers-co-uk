@@ -42,6 +42,9 @@ export class AppVpc extends Construct {
       this.vpc.addInterfaceEndpoint("CloudWatchLogsEndpoint", {
         service: ec2.InterfaceVpcEndpointAwsService.CLOUDWATCH_LOGS
       });
+      this.vpc.addInterfaceEndpoint("SecretsManagerEndpoint", {
+        service: ec2.InterfaceVpcEndpointAwsService.SECRETS_MANAGER
+      });
     }
   }
 }
