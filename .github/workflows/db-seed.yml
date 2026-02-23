@@ -63,13 +63,26 @@ jobs:
         shell: bash
         run: |
           DB_STACK_NAME="tutorseekers-co-uk-${DEPLOY_ENV}-database"
-          DB_SECRET_ARN=$(aws cloudformation describe-stacks \
+          STACK_OUTPUTS_JSON=$(aws cloudformation describe-stacks \
             --stack-name "${DB_STACK_NAME}" \
-            --query "Stacks[0].Outputs[?OutputKey=='AuroraSecretArn'].OutputValue" \
-            --output text)
+            --query "Stacks[0].Outputs" \
+            --output json)
+
+          DB_SECRET_ARN=$(echo "${STACK_OUTPUTS_JSON}" | jq -r '
+            [
+              .[]?
+              | select(
+                  (.OutputKey == "AuroraSecretArn") or
+                  (.OutputKey | contains("AuroraSecretArn"))
+                )
+              | .OutputValue
+            ][0] // empty
+          ')
 
           if [ -z "${DB_SECRET_ARN}" ] || [ "${DB_SECRET_ARN}" = "None" ]; then
             echo "Could not resolve AuroraSecretArn output from stack ${DB_STACK_NAME}."
+            echo "Available output keys:"
+            echo "${STACK_OUTPUTS_JSON}" | jq -r '.[]?.OutputKey'
             exit 1
           fi
 
