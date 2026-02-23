@@ -21,6 +21,10 @@ ENV NODE_ENV=production
 RUN useradd -m -u 1001 appuser && chown -R appuser:appuser /app
 USER appuser
 
+# Keep monorepo metadata available at runtime.
+# The database CLI resolves REPO_ROOT by scanning for a root package.json
+# with workspaces entries.
+COPY --from=builder /repo/package.json ./package.json
 COPY --from=deps /repo/node_modules ./node_modules
 COPY --from=builder /repo/apps/database ./apps/database
 COPY --from=builder /repo/packages/db ./packages/db

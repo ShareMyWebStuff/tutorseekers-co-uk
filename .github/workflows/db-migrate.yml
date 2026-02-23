@@ -252,6 +252,8 @@ jobs:
             echo "Migration task failed."
             echo "Stopped reason: ${STOP_REASON}"
             echo "Container reason: ${CONTAINER_REASON}"
+            echo "Container state details:"
+            echo "${TASK_DESC_JSON}" | jq '.tasks[0].containers[0]'
             if [ -n "${LOG_STREAM_NAME}" ]; then
               echo "Recent task logs:"
               aws logs get-log-events \
