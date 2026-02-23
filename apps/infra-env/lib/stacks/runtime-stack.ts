@@ -77,6 +77,9 @@ export class RuntimeStack extends Stack {
     new CfnOutput(this, "EcsServiceName", {
       value: runtime.service.service.serviceName
     });
+    new CfnOutput(this, "EcsClusterName", {
+      value: runtime.service.cluster.clusterName
+    });
     new CfnOutput(this, "TaskDefinitionArn", {
       value: runtime.service.taskDefinition.taskDefinitionArn
     });

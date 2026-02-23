@@ -24,6 +24,15 @@ See `docs/github-secrets.md` for the full environment secret checklist used by:
    - `database`
    - `email`
 
+## DB migration and seed workflows
+
+- `DB Migrate` and `DB Seed` GitHub workflows now run as one-off ECS Fargate tasks inside the app VPC.
+- This avoids GitHub-hosted runner connectivity issues to private Aurora endpoints.
+- Prerequisites before running these workflows:
+  - `foundation` deployed
+  - `runtime` deployed
+  - `database` deployed
+
 ## Certificate regions
 
 - CloudFront viewer certificate: `us-east-1`

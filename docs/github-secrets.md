@@ -45,7 +45,7 @@ These are required by:
 - Do not store AWS access keys in GitHub Secrets. Use OIDC role assumption only.
 - DB workflows resolve `AuroraSecretArn` directly from CloudFormation stack output:
   - `tutorseekers-co-uk-<env>-database` -> output key `AuroraSecretArn`
-- DB workflows then read host/user/password/port from Secrets Manager at runtime.
-- DB workflows accept `dbName` as a manual-dispatch input (non-secret) and use it if secret JSON has no `dbname`.
+- DB migrate/seed workflows run one-off ECS tasks in the private VPC and inject DB credentials via ECS container secrets.
+- DB workflows accept `dbName` as a manual-dispatch input (non-secret).
 - `PUBLIC_MEDIA_BASE_URL` is now automated by CDK when CDN images are enabled/deployed with runtime.
 - If `EMAIL_PROVIDER=ses`, ensure SES identity is verified for `EMAIL_FROM`/`SES_FROM`.
