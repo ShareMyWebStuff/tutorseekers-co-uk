@@ -1,6 +1,13 @@
-import { CfnOutput, Stack, type StackProps } from "aws-cdk-lib";
+import {
+  CfnOutput,
+  Stack,
+  aws_route53 as route53,
+  aws_route53_targets as route53Targets,
+  type StackProps
+} from "aws-cdk-lib";
 import type { Construct } from "constructs";
 
+import { ROOT_DOMAIN, domainForEnvironment } from "../config/domains";
 import type { InitialImports } from "../config/imports";
 import { NextJsEcsService } from "../constructs/ecs-nextjs";
 import type { FoundationStack } from "./foundation-stack";
@@ -15,6 +22,11 @@ type RuntimeStackProps = StackProps & {
 export class RuntimeStack extends Stack {
   public constructor(scope: Construct, id: string, props: RuntimeStackProps) {
     super(scope, id, props);
+
+    const appDomain = domainForEnvironment(props.appEnv);
+    const hostedZone = route53.HostedZone.fromLookup(this, "HostedZone", {
+      domainName: ROOT_DOMAIN
+    });
 
     const runtime = new NextJsEcsService(this, "NextJsRuntime", {
       appEnv: props.appEnv,
@@ -33,9 +45,27 @@ export class RuntimeStack extends Stack {
       sensitiveKmsArn: props.imports.kms.sensitiveArn
     });
 
+    new route53.ARecord(this, "AlbAliasARecord", {
+      zone: hostedZone,
+      recordName: appDomain,
+      target: route53.RecordTarget.fromAlias(
+        new route53Targets.LoadBalancerTarget(runtime.service.loadBalancer)
+      )
+    });
+
+    new route53.AaaaRecord(this, "AlbAliasAaaaRecord", {
+      zone: hostedZone,
+      recordName: appDomain,
+      target: route53.RecordTarget.fromAlias(
+        new route53Targets.LoadBalancerTarget(runtime.service.loadBalancer)
+      )
+    });
+
     new CfnOutput(this, "AlbDnsName", {
       value: runtime.service.loadBalancer.loadBalancerDnsName
     });
+    new CfnOutput(this, "AppDomain", { value: appDomain });
+    new CfnOutput(this, "AppUrl", { value: `https://${appDomain}` });
     new CfnOutput(this, "EcsServiceName", {
       value: runtime.service.service.serviceName
     });
