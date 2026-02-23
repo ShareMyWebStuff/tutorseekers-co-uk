@@ -11,6 +11,11 @@ on:
           - dev
           - stg
           - prd
+      dbName:
+        description: Database/schema name (used if secret does not include dbname)
+        required: false
+        default: tutorseekers
+        type: string
 
 permissions:
   id-token: write
@@ -22,10 +27,8 @@ jobs:
     environment: ${{ inputs.env }}
     env:
       AWS_REGION: eu-west-2
-      DB_DATABASE: ${{ secrets.DB_DATABASE }}
-      DB_NAME: ${{ secrets.DB_NAME }}
-      DB_PORT: ${{ secrets.DB_PORT }}
-      DB_SECRET_ARN: ${{ secrets.DB_SECRET_ARN }}
+      DEPLOY_ENV: ${{ inputs.env }}
+      DB_NAME_FALLBACK: ${{ inputs.dbName || 'tutorseekers' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,11 +50,17 @@ jobs:
           audience: sts.amazonaws.com
           role-duration-seconds: 7200
 
-      - name: Resolve database credentials from Secrets Manager
+      - name: Resolve database credentials from CloudFormation + Secrets Manager
         shell: bash
         run: |
-          if [ -z "${DB_SECRET_ARN}" ]; then
-            echo "DB_SECRET_ARN is required."
+          DB_STACK_NAME="tutorseekers-co-uk-${DEPLOY_ENV}-database"
+          DB_SECRET_ARN=$(aws cloudformation describe-stacks \
+            --stack-name "${DB_STACK_NAME}" \
+            --query "Stacks[0].Outputs[?OutputKey=='AuroraSecretArn'].OutputValue" \
+            --output text)
+
+          if [ -z "${DB_SECRET_ARN}" ] || [ "${DB_SECRET_ARN}" = "None" ]; then
+            echo "Could not resolve AuroraSecretArn output from stack ${DB_STACK_NAME}."
             exit 1
           fi
 
@@ -63,37 +72,22 @@ jobs:
           DB_HOST_VALUE=$(echo "${SECRET_JSON}" | jq -r '.host')
           DB_USER_VALUE=$(echo "${SECRET_JSON}" | jq -r '.username')
           DB_PASSWORD_VALUE=$(echo "${SECRET_JSON}" | jq -r '.password')
-          DB_PORT_VALUE_FROM_SECRET=$(echo "${SECRET_JSON}" | jq -r '.port // empty')
+          DB_PORT_VALUE=$(echo "${SECRET_JSON}" | jq -r '.port // "3306"')
           DB_NAME_VALUE_FROM_SECRET=$(echo "${SECRET_JSON}" | jq -r '.dbname // empty')
-
-          if [ -z "${DB_PORT}" ]; then
-            DB_PORT="${DB_PORT_VALUE_FROM_SECRET:-3306}"
-          fi
-
-          if [ -z "${DB_DATABASE}" ] && [ -z "${DB_NAME}" ]; then
-            DB_DATABASE="${DB_NAME_VALUE_FROM_SECRET}"
-          fi
-
-          if [ -z "${DB_DATABASE}" ] && [ -z "${DB_NAME}" ]; then
-            echo "DB_DATABASE or DB_NAME must be set (secret or environment secret)."
-            exit 1
-          fi
+          DB_NAME_VALUE="${DB_NAME_VALUE_FROM_SECRET:-${DB_NAME_FALLBACK}}"
 
           if [ -z "${DB_HOST_VALUE}" ] || [ -z "${DB_USER_VALUE}" ] || [ -z "${DB_PASSWORD_VALUE}" ]; then
             echo "Database secret is missing one of host/username/password."
             exit 1
           fi
 
+          echo "DB_SECRET_ARN=${DB_SECRET_ARN}" >> "$GITHUB_ENV"
           echo "DB_HOST=${DB_HOST_VALUE}" >> "$GITHUB_ENV"
           echo "DB_USER=${DB_USER_VALUE}" >> "$GITHUB_ENV"
           echo "DB_PASSWORD=${DB_PASSWORD_VALUE}" >> "$GITHUB_ENV"
-          echo "DB_PORT=${DB_PORT}" >> "$GITHUB_ENV"
-          if [ -n "${DB_DATABASE}" ]; then
-            echo "DB_DATABASE=${DB_DATABASE}" >> "$GITHUB_ENV"
-          fi
-          if [ -n "${DB_NAME}" ]; then
-            echo "DB_NAME=${DB_NAME}" >> "$GITHUB_ENV"
-          fi
+          echo "DB_PORT=${DB_PORT_VALUE}" >> "$GITHUB_ENV"
+          echo "DB_DATABASE=${DB_NAME_VALUE}" >> "$GITHUB_ENV"
+          echo "DB_NAME=${DB_NAME_VALUE}" >> "$GITHUB_ENV"
 
       - name: Run migrations
         run: npm run db:migrate

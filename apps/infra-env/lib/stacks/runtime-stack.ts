@@ -22,6 +22,7 @@ type RuntimeStackProps = StackProps & {
     endpointPort: number;
     secretArn: string;
   };
+  publicMediaBaseUrl?: string;
 };
 
 export class RuntimeStack extends Stack {
@@ -48,7 +49,8 @@ export class RuntimeStack extends Stack {
         dataImports: props.imports.buckets["data-imports"].name
       },
       sensitiveKmsArn: props.imports.kms.sensitiveArn,
-      database: props.database
+      database: props.database,
+      publicMediaBaseUrl: props.publicMediaBaseUrl
     });
 
     new route53.ARecord(this, "AlbAliasARecord", {

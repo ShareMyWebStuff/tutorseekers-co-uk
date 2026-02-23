@@ -33,6 +33,7 @@ type NextJsEcsProps = {
     endpointPort: number;
     secretArn: string;
   };
+  publicMediaBaseUrl?: string;
 };
 
 function allowBucketPrefix(
@@ -104,7 +105,7 @@ export class NextJsEcsService extends Construct {
       DB_PORT: dbPort,
       DB_DATABASE: dbName,
       DB_NAME: dbName,
-      PUBLIC_MEDIA_BASE_URL: process.env.PUBLIC_MEDIA_BASE_URL || ""
+      PUBLIC_MEDIA_BASE_URL: props.publicMediaBaseUrl || process.env.PUBLIC_MEDIA_BASE_URL || ""
     };
 
     if (dbHost) {

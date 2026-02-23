@@ -19,9 +19,6 @@ These are required by:
 - `.github/workflows/db-seed.yml`
 
 - `AWS_GITHUB_DEPLOY_ROLE_ARN`
-- `DB_SECRET_ARN`
-- `DB_DATABASE` or `DB_NAME` (at least one)
-- `DB_PORT` (optional, defaults to `3306`)
 
 ## Required for deploy workflow
 
@@ -36,7 +33,6 @@ These are required by:
 - `EMAIL_PROVIDER` (`ses` recommended)
 - `EMAIL_FROM`
 - `SES_FROM`
-- `PUBLIC_MEDIA_BASE_URL`
 
 ## Recommended values by environment
 
@@ -47,6 +43,9 @@ These are required by:
 ## Notes
 
 - Do not store AWS access keys in GitHub Secrets. Use OIDC role assumption only.
-- `DB_SECRET_ARN` should point to the Aurora secret for the matching environment.
-- `DB_DATABASE` should match the schema your app expects.
+- DB workflows resolve `AuroraSecretArn` directly from CloudFormation stack output:
+  - `tutorseekers-co-uk-<env>-database` -> output key `AuroraSecretArn`
+- DB workflows then read host/user/password/port from Secrets Manager at runtime.
+- DB workflows accept `dbName` as a manual-dispatch input (non-secret) and use it if secret JSON has no `dbname`.
+- `PUBLIC_MEDIA_BASE_URL` is now automated by CDK when CDN images are enabled/deployed with runtime.
 - If `EMAIL_PROVIDER=ses`, ensure SES identity is verified for `EMAIL_FROM`/`SES_FROM`.

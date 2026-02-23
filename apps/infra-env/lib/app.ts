@@ -27,7 +27,7 @@ export function synthInfraEnvApp(): App {
     process.env.IMAGE_TAG ?? app.node.tryGetContext("imageTag") ?? "latest";
 
   const enableRuntime = readBooleanContext(app, "enableRuntime", true);
-  const enableCdnImages = readBooleanContext(app, "enableCdnImages", false);
+  const enableCdnImages = readBooleanContext(app, "enableCdnImages", enableRuntime);
   const enableDatabase = readBooleanContext(app, "enableDatabase", false);
   const enableEmail = readBooleanContext(app, "enableEmail", false);
   const enableInterfaceEndpoints = readBooleanContext(
@@ -43,12 +43,20 @@ export function synthInfraEnvApp(): App {
   });
   const imports = readInitialImports(foundation, appEnv);
   let databaseStack: DatabaseStack | undefined;
+  let cdnImagesStack: CdnImagesStack | undefined;
 
   if (enableDatabase) {
     databaseStack = new DatabaseStack(app, stackName(appEnv, "database"), {
       env: { account, region },
       appEnv,
       foundation
+    });
+  }
+
+  if (enableCdnImages) {
+    cdnImagesStack = new CdnImagesStack(app, stackName(appEnv, "cdn-images"), {
+      env: { account, region },
+      imports
     });
   }
 
@@ -65,15 +73,8 @@ export function synthInfraEnvApp(): App {
             endpointPort: databaseStack.endpointPort,
             secretArn: databaseStack.secretArn
           }
-        : undefined
-    });
-  }
-
-  if (enableCdnImages) {
-    new CdnImagesStack(app, stackName(appEnv, "cdn-images"), {
-      env: { account, region },
-      appEnv,
-      imports
+        : undefined,
+      publicMediaBaseUrl: cdnImagesStack?.mediaBaseUrl
     });
   }
 

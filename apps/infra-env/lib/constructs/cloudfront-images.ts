@@ -1,7 +1,6 @@
 import {
   CfnOutput,
   Duration,
-  aws_certificatemanager as acm,
   aws_cloudfront as cloudfront,
   aws_cloudfront_origins as origins,
   aws_lambda as lambda,
@@ -10,9 +9,7 @@ import {
 import { Construct } from "constructs";
 
 type CloudFrontImagesProps = {
-  domainName: string;
   publicBucketName: string;
-  cloudFrontCertificateArn: string;
 };
 
 export class CloudFrontImages extends Construct {
@@ -22,11 +19,6 @@ export class CloudFrontImages extends Construct {
     super(scope, id);
 
     const bucket = s3.Bucket.fromBucketName(this, "PublicBucket", props.publicBucketName);
-    const certificate = acm.Certificate.fromCertificateArn(
-      this,
-      "CloudFrontCertificate",
-      props.cloudFrontCertificateArn
-    );
 
     const imageEdgeFunction = new cloudfront.experimental.EdgeFunction(this, "ImageEdgeFunction", {
       runtime: lambda.Runtime.NODEJS_20_X,
@@ -41,8 +33,6 @@ exports.handler = async (event) => {
     });
 
     this.distribution = new cloudfront.Distribution(this, "PublicMediaDistribution", {
-      domainNames: [props.domainName],
-      certificate,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,

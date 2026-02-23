@@ -13,10 +13,12 @@ See `docs/github-secrets.md` for the full environment secret checklist used by:
 1. Deploy initial shared infrastructure:
    - `npm run infra:initial:deploy`
 2. Deploy environment foundation:
-   - `ENV=dev npm run infra:env:deploy` with `STACKS=tutorseekers_co_uk_dev_foundation`
+   - `ENV=dev npm run infra:env:deploy` with `STACKS=tutorseekers-co-uk-dev-foundation`
 3. Build and push web image, then deploy runtime:
    - GitHub Actions workflow (`.github/workflows/deploy.yml`) does this automatically.
    - Manual: set `IMAGE_TAG=<tag>` and deploy runtime stack.
+   - When runtime is selected, `cdn-images` is auto-included (unless explicitly disabled with `ENABLE_CDN_IMAGES=false`).
+   - `PUBLIC_MEDIA_BASE_URL` is injected from the CDN stack output automatically.
 4. Deploy optional stacks as needed:
    - `cdn-images`
    - `database`

@@ -25,6 +25,13 @@ const enableDatabase =
   enableDatabaseRaw === "1" ||
   enableDatabaseRaw === "true" ||
   enableDatabaseRaw === "yes";
+const enableCdnImagesRaw = (process.env.ENABLE_CDN_IMAGES ?? "true")
+  .trim()
+  .toLowerCase();
+const enableCdnImages =
+  enableCdnImagesRaw === "1" ||
+  enableCdnImagesRaw === "true" ||
+  enableCdnImagesRaw === "yes";
 
 const rawStacks = process.env.STACKS || "";
 const stackArgs = rawStacks
@@ -39,7 +46,14 @@ const stackArgs = rawStacks
     return value;
   });
 
-const resolvedStacks = stackArgs.length > 0 ? stackArgs : ["--all"];
+const resolvedStacks = stackArgs.length > 0 ? [...stackArgs] : ["--all"];
+if (enableCdnImages && deployEnv && !resolvedStacks.includes("--all")) {
+  const runtimeStackName = `tutorseekers-co-uk-${deployEnv}-runtime`;
+  const cdnImagesStackName = `tutorseekers-co-uk-${deployEnv}-cdn-images`;
+  if (resolvedStacks.includes(runtimeStackName) && !resolvedStacks.includes(cdnImagesStackName)) {
+    resolvedStacks.push(cdnImagesStackName);
+  }
+}
 
 const args = [
   "--workspace",
@@ -53,6 +67,8 @@ const args = [
   `enableInterfaceEndpoints=${enableInterfaceEndpoints ? "true" : "false"}`,
   "-c",
   `enableDatabase=${enableDatabase ? "true" : "false"}`,
+  "-c",
+  `enableCdnImages=${enableCdnImages ? "true" : "false"}`,
   ...resolvedStacks
 ];
 
