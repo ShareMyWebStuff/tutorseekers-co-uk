@@ -53,6 +53,9 @@ export class RuntimeStack extends Stack {
       publicMediaBaseUrl: props.publicMediaBaseUrl
     });
 
+    // Ensure runtime tasks use the shared ECS SG that DB ingress rules allow.
+    runtime.service.service.connections.addSecurityGroup(props.foundation.ecsSecurityGroup);
+    runtime.service.loadBalancer.addSecurityGroup(props.foundation.albSecurityGroup);
     new route53.ARecord(this, "AlbAliasARecord", {
       zone: hostedZone,
       recordName: appDomain,
