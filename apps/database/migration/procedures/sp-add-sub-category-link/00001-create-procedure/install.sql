@@ -1,10 +1,10 @@
 CREATE PROCEDURE `spAddSubCategoryLink`
 (
-    p_subject		VARCHAR(50),
-	p_category		VARCHAR(50),
-	p_area			VARCHAR(50),
-	p_subArea		VARCHAR(50),
-    p_levelLabel	VARCHAR(50)
+    p_subject		VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+	p_category		VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+	p_area			VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+	p_subArea		VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
+    p_levelLabel	VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci
 )
 BEGIN
 
@@ -53,7 +53,7 @@ BEGIN
 		SELECT	subjectId
 		INTO    v_subjectId
 		FROM	sub_subject
-		WHERE	subject = p_subject;
+		WHERE	subject COLLATE utf8mb4_0900_ai_ci = p_subject COLLATE utf8mb4_0900_ai_ci;
 		SET v_rc = row_count();
 
 		IF (v_rc != 1) THEN
@@ -72,7 +72,7 @@ BEGIN
 		SELECT	levelId
 		INTO    v_levelId
 		FROM	sub_level_title
-		WHERE	levelLabel = p_levelLabel;
+		WHERE	levelLabel COLLATE utf8mb4_0900_ai_ci = p_levelLabel COLLATE utf8mb4_0900_ai_ci;
 		SET v_rc = row_count();
 
 		IF (v_rc != 1) THEN
@@ -93,9 +93,9 @@ BEGIN
 		SELECT	categoryId
 		INTO    v_categoryId
 		FROM	sub_category
-		WHERE	category = p_category
-        AND     area = p_area
-        AND     ( subArea IS NULL OR subArea = p_subArea );
+		WHERE	category COLLATE utf8mb4_0900_ai_ci = p_category COLLATE utf8mb4_0900_ai_ci
+        AND     area COLLATE utf8mb4_0900_ai_ci = p_area COLLATE utf8mb4_0900_ai_ci
+        AND     subArea COLLATE utf8mb4_0900_ai_ci <=> p_subArea COLLATE utf8mb4_0900_ai_ci;
 		SET v_rc = row_count();
 
 		IF (v_rc != 1) THEN

@@ -2,6 +2,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { logInfo, logWarn } from "../../logger.js";
+import { MIGRATION_ROOT } from "../../migration/paths.js";
+import { runSqlFile } from "../../migration/runSql.js";
 import { loadCsvToTable } from "../loaders/loadCsv.js";
 import type { SeedConfig, SeedDb } from "../types.js";
 import { tableExists } from "../utils/db.js";
@@ -121,6 +123,17 @@ export async function seedSubjects(db: SeedDb, config: SeedConfig): Promise<void
     ignoreLines: 1,
     columns: [ "levelId", "levelItem", "orderAsc"]
   });
+
+  // Ensure we always use the latest procedure definition before generating subject links.
+  await db.query("DROP PROCEDURE IF EXISTS `spAddSubCategoryLink`;");
+  const subjectLinkProcedureInstallPath = path.join(
+    MIGRATION_ROOT,
+    "procedures",
+    "sp-add-sub-category-link",
+    "00001-create-procedure",
+    "install.sql"
+  );
+  await runSqlFile(subjectLinkProcedureInstallPath);
 
   // Subject_link stored procedures
    await db.query (`CALL spAddSubCategoryLink ( "AAT",                                  "Professional",                              "Accountancy",                        null, "HOURLY_RATE" );`)

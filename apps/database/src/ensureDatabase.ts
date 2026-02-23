@@ -48,7 +48,7 @@ export async function ensureDatabaseExists(): Promise<void> {
     await connection.query(
       `CREATE DATABASE IF NOT EXISTS ${quoteIdentifier(
         dbName
-      )} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      )} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`
     );
   } finally {
     await connection.end();
