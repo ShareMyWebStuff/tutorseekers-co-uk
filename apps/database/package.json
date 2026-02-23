@@ -18,7 +18,8 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@acme/db": "0.0.0"
+    "@acme/db": "0.0.0",
+    "mysql2": "^3.15.3"
   },
   "devDependencies": {
     "@acme/tsconfig": "0.0.0",

@@ -22,6 +22,8 @@ Required variables:
 - `DB_DATABASE`
 - `DB_PORT`
 
+The CLI now auto-creates `DB_DATABASE` (or `DB_NAME`) if it does not exist.
+
 Seed environment variables are loaded from:
 
 - root `.env.seed` (optional)

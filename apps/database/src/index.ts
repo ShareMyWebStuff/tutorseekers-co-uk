@@ -1,5 +1,6 @@
 import { closePool } from "@acme/db";
 
+import { ensureDatabaseExists } from "./ensureDatabase.js";
 import { loadRootEnvFile } from "./env.js";
 import { logError, logInfo, toErrorMessage } from "./logger.js";
 import { runDeleteCommand, runMigrateCommand, runResetCommand } from "./migration/index.js";
@@ -37,6 +38,10 @@ async function runCli(argv: string[]): Promise<number> {
     printUsage();
     return 1;
   }
+
+  // In cloud environments the schema may not exist yet.
+  // Create it once up front so migration/seed commands are repeatable.
+  await ensureDatabaseExists();
 
   switch (command) {
     case "migrate":
