@@ -16,14 +16,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { auth } from "@/lib/auth";
 
 const outlineButtonClass =
   "border-[#e7e9ec] text-[#e7e9ec] bg-transparent hover:bg-[#e7e9ec]/10 hover:text-[#e7e9ec]";
 
 export async function Header() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  const isSignedIn = Boolean(session?.user?.id);
+  let isSignedIn = false;
+  try {
+    const { auth } = await import("@/lib/auth");
+    const session = await auth.api.getSession({ headers: await headers() });
+    isSignedIn = Boolean(session?.user?.id);
+  } catch {
+    // Auth is optional for initial render; fall back to signed-out UI.
+    isSignedIn = false;
+  }
 
   return (
     <header className="w-full bg-primary text-primary-foreground">

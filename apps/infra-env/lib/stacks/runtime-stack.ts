@@ -17,6 +17,11 @@ type RuntimeStackProps = StackProps & {
   imageTag: string;
   foundation: FoundationStack;
   imports: InitialImports;
+  database?: {
+    endpointHostname: string;
+    endpointPort: number;
+    secretArn: string;
+  };
 };
 
 export class RuntimeStack extends Stack {
@@ -42,7 +47,8 @@ export class RuntimeStack extends Stack {
         privateDocs: props.imports.buckets["private-docs"].name,
         dataImports: props.imports.buckets["data-imports"].name
       },
-      sensitiveKmsArn: props.imports.kms.sensitiveArn
+      sensitiveKmsArn: props.imports.kms.sensitiveArn,
+      database: props.database
     });
 
     new route53.ARecord(this, "AlbAliasARecord", {

@@ -1,0 +1,99 @@
+name: DB Migrate
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Deployment environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - stg
+          - prd
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    env:
+      AWS_REGION: eu-west-2
+      DB_DATABASE: ${{ secrets.DB_DATABASE }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_SECRET_ARN: ${{ secrets.DB_SECRET_ARN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          audience: sts.amazonaws.com
+          role-duration-seconds: 7200
+
+      - name: Resolve database credentials from Secrets Manager
+        shell: bash
+        run: |
+          if [ -z "${DB_SECRET_ARN}" ]; then
+            echo "DB_SECRET_ARN is required."
+            exit 1
+          fi
+
+          SECRET_JSON=$(aws secretsmanager get-secret-value \
+            --secret-id "${DB_SECRET_ARN}" \
+            --query SecretString \
+            --output text)
+
+          DB_HOST_VALUE=$(echo "${SECRET_JSON}" | jq -r '.host')
+          DB_USER_VALUE=$(echo "${SECRET_JSON}" | jq -r '.username')
+          DB_PASSWORD_VALUE=$(echo "${SECRET_JSON}" | jq -r '.password')
+          DB_PORT_VALUE_FROM_SECRET=$(echo "${SECRET_JSON}" | jq -r '.port // empty')
+          DB_NAME_VALUE_FROM_SECRET=$(echo "${SECRET_JSON}" | jq -r '.dbname // empty')
+
+          if [ -z "${DB_PORT}" ]; then
+            DB_PORT="${DB_PORT_VALUE_FROM_SECRET:-3306}"
+          fi
+
+          if [ -z "${DB_DATABASE}" ] && [ -z "${DB_NAME}" ]; then
+            DB_DATABASE="${DB_NAME_VALUE_FROM_SECRET}"
+          fi
+
+          if [ -z "${DB_DATABASE}" ] && [ -z "${DB_NAME}" ]; then
+            echo "DB_DATABASE or DB_NAME must be set (secret or environment secret)."
+            exit 1
+          fi
+
+          if [ -z "${DB_HOST_VALUE}" ] || [ -z "${DB_USER_VALUE}" ] || [ -z "${DB_PASSWORD_VALUE}" ]; then
+            echo "Database secret is missing one of host/username/password."
+            exit 1
+          fi
+
+          echo "DB_HOST=${DB_HOST_VALUE}" >> "$GITHUB_ENV"
+          echo "DB_USER=${DB_USER_VALUE}" >> "$GITHUB_ENV"
+          echo "DB_PASSWORD=${DB_PASSWORD_VALUE}" >> "$GITHUB_ENV"
+          echo "DB_PORT=${DB_PORT}" >> "$GITHUB_ENV"
+          if [ -n "${DB_DATABASE}" ]; then
+            echo "DB_DATABASE=${DB_DATABASE}" >> "$GITHUB_ENV"
+          fi
+          if [ -n "${DB_NAME}" ]; then
+            echo "DB_NAME=${DB_NAME}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run migrations
+        run: npm run db:migrate

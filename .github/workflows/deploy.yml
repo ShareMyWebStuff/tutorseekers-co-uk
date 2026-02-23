@@ -1,9 +1,6 @@
 name: Deploy
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       env:
@@ -30,10 +27,11 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
     env:
-      DEPLOY_ENV: ${{ github.event_name == 'workflow_dispatch' && inputs.env || 'dev' }}
-      STACKS: ${{ github.event_name == 'workflow_dispatch' && inputs.stacks || '' }}
-      IMAGE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.imageTag || github.sha }}
+      DEPLOY_ENV: ${{ inputs.env }}
+      STACKS: ${{ inputs.stacks || '' }}
+      IMAGE_TAG: ${{ inputs.imageTag || github.sha }}
       AWS_REGION: eu-west-2
     steps:
       - name: Checkout
@@ -85,4 +83,16 @@ jobs:
           IMAGE_TAG: ${{ env.IMAGE_TAG }}
           STACKS: ${{ env.STACKS }}
           ENABLE_INTERFACE_ENDPOINTS: "true"
+          ENABLE_DATABASE: "true"
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          BETTER_AUTH_URL: ${{ secrets.BETTER_AUTH_URL }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_SECRET_ARN: ${{ secrets.DB_SECRET_ARN }}
+          EMAIL_PROVIDER: ${{ secrets.EMAIL_PROVIDER }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          SES_FROM: ${{ secrets.SES_FROM }}
+          PUBLIC_MEDIA_BASE_URL: ${{ secrets.PUBLIC_MEDIA_BASE_URL }}
         run: npm run infra:env:deploy

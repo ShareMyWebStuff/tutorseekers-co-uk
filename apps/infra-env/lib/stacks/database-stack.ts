@@ -10,13 +10,26 @@ type DatabaseStackProps = StackProps & {
 };
 
 export class DatabaseStack extends Stack {
+  public readonly endpointHostname: string;
+  public readonly endpointPort: number;
+  public readonly secretArn: string;
+
   public constructor(scope: Construct, id: string, props: DatabaseStackProps) {
     super(scope, id, props);
 
-    new AuroraMysql(this, "AuroraMysql", {
+    const database = new AuroraMysql(this, "AuroraMysql", {
       appEnv: props.appEnv,
       vpc: props.foundation.vpc,
       dbSecurityGroup: props.foundation.dbSecurityGroup
     });
+
+    const secretArn = database.cluster.secret?.secretArn;
+    if (!secretArn) {
+      throw new Error("Aurora secret ARN is missing.");
+    }
+
+    this.endpointHostname = database.cluster.clusterEndpoint.hostname;
+    this.endpointPort = database.cluster.clusterEndpoint.port;
+    this.secretArn = secretArn;
   }
 }

@@ -6,9 +6,12 @@ import {
   aws_ecs as ecs,
   aws_ecs_patterns as ecsPatterns,
   aws_iam as iam,
-  aws_logs as logs
+  aws_logs as logs,
+  aws_secretsmanager as secretsmanager
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
+
+import { domainForEnvironment } from "../config/domains";
 
 type NextJsEcsProps = {
   appEnv: "dev" | "stg" | "prd";
@@ -25,6 +28,11 @@ type NextJsEcsProps = {
     dataImports: string;
   };
   sensitiveKmsArn: string;
+  database?: {
+    endpointHostname: string;
+    endpointPort: number;
+    secretArn: string;
+  };
 };
 
 function allowBucketPrefix(
@@ -56,6 +64,64 @@ export class NextJsEcsService extends Construct {
   public constructor(scope: Construct, id: string, props: NextJsEcsProps) {
     super(scope, id);
 
+    const appDomain = domainForEnvironment(props.appEnv);
+    const authBaseUrl = process.env.BETTER_AUTH_URL || `https://${appDomain}`;
+    const dbSecretArn = props.database?.secretArn || process.env.DB_SECRET_ARN;
+    const dbHost = props.database?.endpointHostname || process.env.DB_HOST;
+    const dbPort = String(props.database?.endpointPort || process.env.DB_PORT || "3306");
+    const dbName = process.env.DB_DATABASE || process.env.DB_NAME || "tutorseekers";
+    const dbSecret = dbSecretArn
+      ? secretsmanager.Secret.fromSecretCompleteArn(this, "DatabaseSecret", dbSecretArn)
+      : undefined;
+    const containerSecrets: Record<string, ecs.Secret> = {};
+    if (dbSecret) {
+      containerSecrets.DB_USER = ecs.Secret.fromSecretsManager(dbSecret, "username");
+      containerSecrets.DB_PASSWORD = ecs.Secret.fromSecretsManager(dbSecret, "password");
+      if (!dbHost) {
+        containerSecrets.DB_HOST = ecs.Secret.fromSecretsManager(dbSecret, "host");
+      }
+      if (!process.env.DB_PORT && !props.database?.endpointPort) {
+        containerSecrets.DB_PORT = ecs.Secret.fromSecretsManager(dbSecret, "port");
+      }
+    }
+
+    const environment: Record<string, string> = {
+      NODE_ENV: "production",
+      APP_ENV: props.appEnv,
+      AWS_REGION: "eu-west-2",
+      PORT: "3000",
+      HOSTNAME: "0.0.0.0",
+      BUCKET_ENV: props.appEnv,
+      EMAIL_PROVIDER: process.env.EMAIL_PROVIDER || "ses",
+      EMAIL_FROM: process.env.EMAIL_FROM || "support@tutorseekers.co.uk",
+      SES_FROM: process.env.SES_FROM || "support@tutorseekers.co.uk",
+      BETTER_AUTH_URL: authBaseUrl,
+      BETTER_AUTH_SECRET:
+        process.env.BETTER_AUTH_SECRET ||
+        "change-me-please-set-better-auth-secret-min-32",
+      GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "not-configured",
+      GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || "not-configured",
+      DB_PORT: dbPort,
+      DB_DATABASE: dbName,
+      DB_NAME: dbName,
+      PUBLIC_MEDIA_BASE_URL: process.env.PUBLIC_MEDIA_BASE_URL || ""
+    };
+
+    if (dbHost) {
+      environment.DB_HOST = dbHost;
+    }
+    if (dbSecretArn) {
+      environment.DB_SECRET_ARN = dbSecretArn;
+    }
+    if (!dbSecret) {
+      if (process.env.DB_USER) {
+        environment.DB_USER = process.env.DB_USER;
+      }
+      if (process.env.DB_PASSWORD) {
+        environment.DB_PASSWORD = process.env.DB_PASSWORD;
+      }
+    }
+
     const cluster = new ecs.Cluster(this, "Cluster", {
       vpc: props.vpc
     });
@@ -85,13 +151,8 @@ export class NextJsEcsService extends Construct {
           streamPrefix: "web",
           logGroup: props.logGroup
         }),
-        environment: {
-          NODE_ENV: "production",
-          APP_ENV: props.appEnv,
-          AWS_REGION: "eu-west-2",
-          PORT: "3000",
-          HOSTNAME: "0.0.0.0"
-        }
+        environment,
+        secrets: Object.keys(containerSecrets).length > 0 ? containerSecrets : undefined
       }
     });
     this.service.targetGroup.configureHealthCheck({
@@ -109,6 +170,9 @@ export class NextJsEcsService extends Construct {
     });
 
     const role = this.service.taskDefinition.taskRole;
+    if (dbSecret && this.service.taskDefinition.executionRole) {
+      dbSecret.grantRead(this.service.taskDefinition.executionRole);
+    }
 
     allowBucketList(role, props.bucketNames.public);
     allowBucketList(role, props.bucketNames.trainingVideos);

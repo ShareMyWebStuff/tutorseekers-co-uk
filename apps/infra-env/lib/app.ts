@@ -42,6 +42,15 @@ export function synthInfraEnvApp(): App {
     enableInterfaceEndpoints
   });
   const imports = readInitialImports(foundation, appEnv);
+  let databaseStack: DatabaseStack | undefined;
+
+  if (enableDatabase) {
+    databaseStack = new DatabaseStack(app, stackName(appEnv, "database"), {
+      env: { account, region },
+      appEnv,
+      foundation
+    });
+  }
 
   if (enableRuntime) {
     new RuntimeStack(app, stackName(appEnv, "runtime"), {
@@ -49,7 +58,14 @@ export function synthInfraEnvApp(): App {
       appEnv,
       imageTag,
       foundation,
-      imports
+      imports,
+      database: databaseStack
+        ? {
+            endpointHostname: databaseStack.endpointHostname,
+            endpointPort: databaseStack.endpointPort,
+            secretArn: databaseStack.secretArn
+          }
+        : undefined
     });
   }
 
@@ -58,14 +74,6 @@ export function synthInfraEnvApp(): App {
       env: { account, region },
       appEnv,
       imports
-    });
-  }
-
-  if (enableDatabase) {
-    new DatabaseStack(app, stackName(appEnv, "database"), {
-      env: { account, region },
-      appEnv,
-      foundation
     });
   }
 

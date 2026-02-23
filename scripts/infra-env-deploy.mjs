@@ -18,6 +18,13 @@ const enableInterfaceEndpoints =
   enableInterfaceEndpointsRaw === "1" ||
   enableInterfaceEndpointsRaw === "true" ||
   enableInterfaceEndpointsRaw === "yes";
+const enableDatabaseRaw = (process.env.ENABLE_DATABASE ?? "false")
+  .trim()
+  .toLowerCase();
+const enableDatabase =
+  enableDatabaseRaw === "1" ||
+  enableDatabaseRaw === "true" ||
+  enableDatabaseRaw === "yes";
 
 const rawStacks = process.env.STACKS || "";
 const stackArgs = rawStacks
@@ -44,6 +51,8 @@ const args = [
   "never",
   "-c",
   `enableInterfaceEndpoints=${enableInterfaceEndpoints ? "true" : "false"}`,
+  "-c",
+  `enableDatabase=${enableDatabase ? "true" : "false"}`,
   ...resolvedStacks
 ];
 
