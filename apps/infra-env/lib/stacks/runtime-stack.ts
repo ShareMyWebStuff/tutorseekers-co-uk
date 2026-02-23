@@ -1,6 +1,7 @@
 import {
   CfnOutput,
   Stack,
+  aws_ec2 as ec2,
   aws_route53 as route53,
   aws_route53_targets as route53Targets,
   type StackProps
@@ -53,8 +54,20 @@ export class RuntimeStack extends Stack {
       publicMediaBaseUrl: props.publicMediaBaseUrl
     });
 
-    // Ensure runtime tasks use the shared ECS SG that DB ingress rules allow.
-    runtime.service.service.connections.addSecurityGroup(props.foundation.ecsSecurityGroup);
+    // Allow runtime task SG to reach the DB SG on 3306 without cross-stack SG cycles.
+    const runtimeServiceSecurityGroup = runtime.service.service.connections.securityGroups[0];
+    if (!runtimeServiceSecurityGroup) {
+      throw new Error("Runtime service security group was not created.");
+    }
+
+    new ec2.CfnSecurityGroupIngress(this, "RuntimeToDatabaseIngress3306", {
+      groupId: props.foundation.dbSecurityGroup.securityGroupId,
+      ipProtocol: "tcp",
+      fromPort: 3306,
+      toPort: 3306,
+      sourceSecurityGroupId: runtimeServiceSecurityGroup.securityGroupId,
+      description: "Allow runtime task security group to connect to MySQL"
+    });
     new route53.ARecord(this, "AlbAliasARecord", {
       zone: hostedZone,
       recordName: appDomain,
