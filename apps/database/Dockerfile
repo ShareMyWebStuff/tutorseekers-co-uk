@@ -15,10 +15,10 @@ RUN npm run -w @acme/db build
 RUN npm run -w database build
 
 FROM node:20-bookworm-slim AS runner
-WORKDIR /app
+WORKDIR /repo
 ENV NODE_ENV=production
 
-RUN useradd -m -u 1001 appuser && chown -R appuser:appuser /app
+RUN useradd -m -u 1001 appuser && mkdir -p /repo && chown -R appuser:appuser /repo
 USER appuser
 
 # Keep monorepo metadata available at runtime.

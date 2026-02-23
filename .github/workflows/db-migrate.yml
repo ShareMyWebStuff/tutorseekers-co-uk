@@ -247,6 +247,10 @@ jobs:
           STOP_REASON=$(echo "${TASK_DESC_JSON}" | jq -r '.tasks[0].stoppedReason // empty')
           CONTAINER_REASON=$(echo "${TASK_DESC_JSON}" | jq -r '.tasks[0].containers[0].reason // empty')
           LOG_STREAM_NAME=$(echo "${TASK_DESC_JSON}" | jq -r '.tasks[0].containers[0].logStreamName // empty')
+          TASK_ID="${TASK_ARN##*/}"
+          if [ -z "${LOG_STREAM_NAME}" ]; then
+            LOG_STREAM_NAME="db-migrate/database-migrate/${TASK_ID}"
+          fi
 
           if [ -z "${EXIT_CODE}" ] || [ "${EXIT_CODE}" != "0" ]; then
             echo "Migration task failed."
