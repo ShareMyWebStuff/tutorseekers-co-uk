@@ -14,8 +14,25 @@ type AuroraMysqlProps = {
 };
 
 function resolveAuroraMySqlVersion(): rds.AuroraMysqlEngineVersion {
+  const explicitVersion = process.env.AURORA_MYSQL_ENGINE_VERSION?.trim();
+  const explicitMajor = process.env.AURORA_MYSQL_MAJOR_VERSION?.trim() || "8.0";
+  if (explicitVersion) {
+    return rds.AuroraMysqlEngineVersion.of(explicitVersion, explicitMajor);
+  }
+
   const versions = rds.AuroraMysqlEngineVersion as unknown as Record<string, rds.AuroraMysqlEngineVersion>;
   return (
+    versions.VER_3_08_0 ??
+    versions.VER_3_08_1 ??
+    versions.VER_3_08_2 ??
+    versions.VER_3_09_0 ??
+    versions.VER_3_10_0 ??
+    versions.VER_3_10_1 ??
+    versions.VER_3_10_2 ??
+    versions.VER_3_10_3 ??
+    versions.VER_3_11_0 ??
+    versions.VER_3_11_1 ??
+    versions.VER_3_07_0 ??
     versions.VER_3_07_1 ??
     versions.VER_3_06_1 ??
     versions.VER_3_05_2 ??

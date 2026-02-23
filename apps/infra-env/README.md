@@ -38,6 +38,14 @@ ENV=dev npm --workspace infra-env run synth
 ENV=dev IMAGE_TAG=<sha> npm --workspace infra-env run deploy
 ```
 
+## Aurora engine version override
+
+If Aurora deployment fails due an unavailable engine version in-region, override with:
+
+```bash
+AURORA_MYSQL_ENGINE_VERSION=8.0.mysql_aurora.3.08.0 AURORA_MYSQL_MAJOR_VERSION=8.0 ENV=dev npm --workspace infra-env run deploy
+```
+
 ## Notes
 
 - NAT Gateway is intentionally not created by default.
