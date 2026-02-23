@@ -104,6 +104,7 @@ Seed routines:
 - local `LOAD DATA LOCAL INFILE`
 - local `LOAD DATA INFILE`
 - AWS `LOAD DATA FROM S3 ...`
+- automatic fallback to batched `INSERT` mode when `LOAD DATA` is blocked by database permissions/configuration
 
 Options include:
 

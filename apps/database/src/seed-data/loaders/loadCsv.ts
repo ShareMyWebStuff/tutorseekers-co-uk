@@ -1,4 +1,7 @@
-import { logInfo } from "../../logger.js";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+
+import { logInfo, logWarn, toErrorMessage } from "../../logger.js";
 import { quoteIdentifier } from "../../migration/runSql.js";
 import type { CsvLoadOptions, SeedConfig, SeedDb } from "../types.js";
 import { copyFileWithParents, ensureFileExists, resolveLocalUploadPath } from "./fs.js";
@@ -46,6 +49,135 @@ function buildIgnoreLinesClause(ignoreLines?: number): string {
   }
 
   return `IGNORE ${ignoreLines} LINES`;
+}
+
+function shouldFallbackToInsert(error: unknown): boolean {
+  const message = toErrorMessage(error).toLowerCase();
+  return (
+    message.includes("access denied") ||
+    message.includes("secure-file-priv") ||
+    message.includes("load data") ||
+    message.includes("local infile") ||
+    message.includes("used command is not allowed")
+  );
+}
+
+function parseCsvRecords(raw: string, delimiter: string, enclosure: string): string[][] {
+  const rows: string[][] = [];
+  const parsedDelimiter = delimiter[0] ?? ",";
+  const parsedEnclosure = enclosure[0] ?? "\"";
+
+  let field = "";
+  let row: string[] = [];
+  let inQuotes = false;
+
+  for (let index = 0; index < raw.length; index += 1) {
+    const current = raw[index] ?? "";
+    const next = raw[index + 1] ?? "";
+
+    if (current === parsedEnclosure) {
+      if (inQuotes && next === parsedEnclosure) {
+        field += parsedEnclosure;
+        index += 1;
+        continue;
+      }
+      inQuotes = !inQuotes;
+      continue;
+    }
+
+    if (!inQuotes && current === parsedDelimiter) {
+      row.push(field);
+      field = "";
+      continue;
+    }
+
+    if (!inQuotes && (current === "\n" || current === "\r")) {
+      if (current === "\r" && next === "\n") {
+        index += 1;
+      }
+      row.push(field);
+      field = "";
+
+      if (row.some((value) => value.length > 0)) {
+        rows.push(row);
+      }
+      row = [];
+      continue;
+    }
+
+    field += current;
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((value) => value.length > 0)) {
+      rows.push(row);
+    }
+  }
+
+  return rows;
+}
+
+async function runInsertFallback(
+  db: SeedDb,
+  options: CsvLoadOptions,
+  preferredPath: string
+): Promise<void> {
+  const columns = options.columns;
+  if (!columns || columns.length === 0) {
+    throw new Error(
+      `[database] Cannot fallback to insert mode for ${options.tableName} because no columns were provided.`
+    );
+  }
+
+  const sourcePath = existsSync(options.sourceFilePath) ? options.sourceFilePath : preferredPath;
+  if (!existsSync(sourcePath)) {
+    throw new Error(
+      `[database] Fallback CSV path does not exist for ${options.tableName}. Checked: ${options.sourceFilePath}, ${preferredPath}`
+    );
+  }
+
+  const delimiter = options.fieldsTerminatedBy ?? ",";
+  const enclosure = options.enclosedBy ?? "\"";
+  const raw = await readFile(sourcePath, "utf8");
+  const allRows = parseCsvRecords(raw, delimiter, enclosure);
+  const ignoreLines = options.ignoreLines ?? 0;
+  const dataRows = allRows.slice(ignoreLines);
+  const nullIfEmptyColumns = new Set((options.nullIfEmptyColumns ?? []).map((column) => column.toLowerCase()));
+
+  if (dataRows.length === 0) {
+    logInfo(`Fallback insert: no rows to load for ${options.tableName}.`);
+    return;
+  }
+
+  const insertVerb = options.replace ? "REPLACE" : "INSERT";
+  const columnSql = columns.map((column) => quoteIdentifier(column)).join(", ");
+  const columnCount = columns.length;
+  const batchSize = 200;
+
+  for (let start = 0; start < dataRows.length; start += batchSize) {
+    const chunk = dataRows.slice(start, start + batchSize);
+    const placeholders: string[] = [];
+    const params: Array<string | null> = [];
+
+    for (const csvRow of chunk) {
+      placeholders.push(`(${new Array(columnCount).fill("?").join(", ")})`);
+      for (let index = 0; index < columnCount; index += 1) {
+        const column = columns[index] ?? "";
+        const rawValue = csvRow[index] ?? "";
+        if (nullIfEmptyColumns.has(column.toLowerCase()) && rawValue.trim() === "") {
+          params.push(null);
+        } else {
+          params.push(rawValue);
+        }
+      }
+    }
+
+    const sql = `${insertVerb} INTO ${quoteIdentifier(options.tableName)} (${columnSql}) VALUES ${placeholders.join(", ")}`;
+    await db.query(sql, params);
+  }
+
+  logInfo(`Fallback insert: loaded ${dataRows.length} rows into ${options.tableName}.`);
 }
 
 function buildLoadDataLocalSql(
@@ -165,7 +297,20 @@ export async function loadCsvToTable(
         localLoad.useLocalKeyword ? "LOAD DATA LOCAL INFILE" : "LOAD DATA INFILE"
       }.`
     );
-    await db.query(sql);
+    try {
+      await db.query(sql);
+    } catch (error) {
+      if (!shouldFallbackToInsert(error)) {
+        throw error;
+      }
+
+      logWarn(
+        `LOAD DATA failed for ${options.tableName}. Falling back to batched INSERT mode. ${toErrorMessage(
+          error
+        )}`
+      );
+      await runInsertFallback(db, options, localLoad.filePath);
+    }
     return;
   }
 
@@ -190,5 +335,18 @@ export async function loadCsvToTable(
   const sql = buildLoadDataS3Sql(s3Uri, options);
 
   logInfo(`Loading CSV into ${options.tableName} using LOAD DATA FROM S3.`);
-  await db.query(sql);
+  try {
+    await db.query(sql);
+  } catch (error) {
+    if (!shouldFallbackToInsert(error)) {
+      throw error;
+    }
+
+    logWarn(
+      `LOAD DATA FROM S3 failed for ${options.tableName}. Falling back to batched INSERT mode. ${toErrorMessage(
+        error
+      )}`
+    );
+    await runInsertFallback(db, options, options.sourceFilePath);
+  }
 }
