@@ -48,7 +48,9 @@ jobs:
         id: ecr
         shell: bash
         run: |
-          REPO_NAME="tutorseekers-co-uk-database-${DEPLOY_ENV}"
+          # Reuse the runtime web repository because the runtime execution role
+          # already has pull permissions for this repo.
+          REPO_NAME="tutorseekers-co-uk-web-${DEPLOY_ENV}"
           if ! aws ecr describe-repositories --repository-names "$REPO_NAME" >/dev/null 2>&1; then
             aws ecr create-repository \
               --repository-name "$REPO_NAME" \
@@ -59,10 +61,10 @@ jobs:
           echo "uri=${ECR_URI}" >> "$GITHUB_OUTPUT"
 
       - name: Build database Docker image
-        run: docker build -f apps/database/Dockerfile -t ${{ steps.ecr.outputs.uri }}:${{ github.sha }} .
+        run: docker build -f apps/database/Dockerfile -t ${{ steps.ecr.outputs.uri }}:${{ github.sha }}-db-migrate .
 
       - name: Push database Docker image
-        run: docker push ${{ steps.ecr.outputs.uri }}:${{ github.sha }}
+        run: docker push ${{ steps.ecr.outputs.uri }}:${{ github.sha }}-db-migrate
 
       - name: Resolve infra outputs and roles
         shell: bash
@@ -164,7 +166,7 @@ jobs:
       - name: Run migrations in ECS one-off task
         shell: bash
         env:
-          DB_IMAGE_URI: ${{ steps.ecr.outputs.uri }}:${{ github.sha }}
+          DB_IMAGE_URI: ${{ steps.ecr.outputs.uri }}:${{ github.sha }}-db-migrate
         run: |
           CONTAINER_DEFINITIONS=$(jq -n \
             --arg name "database-migrate" \
