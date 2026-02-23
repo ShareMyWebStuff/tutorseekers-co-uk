@@ -1,5 +1,13 @@
 # Deploy Guide
 
+## GitHub secrets
+
+See `docs/github-secrets.md` for the full environment secret checklist used by:
+
+- `.github/workflows/deploy.yml`
+- `.github/workflows/db-migrate.yml`
+- `.github/workflows/db-seed.yml`
+
 ## Order of deployment
 
 1. Deploy initial shared infrastructure:
