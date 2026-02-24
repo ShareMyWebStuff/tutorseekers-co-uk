@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,8 @@ import { authClient } from "@/lib/auth-client";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+const postLoginRedirectPath = "/auth/post-login";
 
 export function SignInForm() {
   const router = useRouter();
@@ -26,7 +28,7 @@ export function SignInForm() {
     const { error: signInError } = await authClient.signIn.email({
       email,
       password,
-      callbackURL: "/"
+      callbackURL: postLoginRedirectPath
     });
 
     if (signInError) {
@@ -35,12 +37,12 @@ export function SignInForm() {
       return;
     }
 
-    router.push("/");
+    router.push(postLoginRedirectPath);
     router.refresh();
   }
 
   async function onGoogleSignIn() {
-    await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+    await authClient.signIn.social({ provider: "google", callbackURL: postLoginRedirectPath });
   }
 
   return (
