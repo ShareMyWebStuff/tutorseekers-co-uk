@@ -39,10 +39,10 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
           {isGooglePending ? "Redirecting..." : "Signup with Google"}
         </Button>
 
-        <div className="flex items-center gap-3">
-          <Separator />
-          <span className="text-xs text-muted-foreground">OR</span>
-          <Separator />
+        <div className="flex w-full items-center gap-3">
+          <Separator className="flex-1" />
+          <span className="shrink-0 text-xs text-muted-foreground">OR</span>
+          <Separator className="flex-1" />
         </div>
 
         <div className="grid gap-2">

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -166,12 +165,9 @@ export function SubjectsBrowser({ categoryOptions, selectedCategorySlug, rows }:
               <ul className="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-2 lg:grid-cols-3">
                 {group.subjects.map((subject) => (
                   <li key={`${group.key}-${subject.subjectId}`}>
-                    <Link
-                      href={`/search?subjectId=${subject.subjectId}`}
-                      className="text-sm text-[#1c4966] transition-colors hover:text-[#123247] hover:underline"
-                    >
+                    <span className="text-sm text-[#1c4966]">
                       {highlightMatch(subject.subject, searchTerm)}
-                    </Link>
+                    </span>
                   </li>
                 ))}
               </ul>
