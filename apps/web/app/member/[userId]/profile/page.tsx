@@ -2,7 +2,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { FaArrowLeft } from "react-icons/fa";
 
@@ -15,7 +14,6 @@ import { SectionCard } from "@/components/member/profile/section-card";
 import { StarRating } from "@/components/member/profile/star-rating";
 import { SubjectsSectionCard } from "@/components/member/profile/subjects-section-card";
 import { Button } from "@/components/ui/button";
-import { auth } from "@/lib/auth";
 import {
   getAboutFromProcedureResult,
   getProfileProcedureResult
@@ -43,10 +41,6 @@ type MemberProfileHubPageProps = {
   params: Promise<{ userId: string }>;
 };
 
-type SessionUserShape = {
-  name?: string | null;
-};
-
 const DEFAULT_PROFILE_HEADER_STATS = [{ label: "Joined", value: "-" }];
 
 export default async function MemberProfileHubPage({ params }: MemberProfileHubPageProps) {
@@ -62,10 +56,7 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
     redirect(memberProfileRoute(sessionMember.userId));
   }
 
-  const [profileProcedureResult, session] = await Promise.all([
-    getProfileProcedureResult(sessionMember.userId),
-    auth.api.getSession({ headers: await headers() })
-  ]);
+  const profileProcedureResult = await getProfileProcedureResult(sessionMember.userId);
 
   const aboutData = getAboutFromProcedureResult(profileProcedureResult);
   const qualifications = getQualificationsFromProcedureResult(profileProcedureResult);
@@ -81,10 +72,9 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
   const visibility = getProfileSectionVisibility(accountType);
   const profile = getMockMemberProfileData(sessionMember.userId, accountType);
 
-  const sessionUser = (session?.user ?? null) as SessionUserShape | null;
   const displayName =
-    typeof sessionUser?.name === "string" && sessionUser.name.trim().length > 0
-      ? sessionUser.name.trim()
+    profileHeader.preferredName.length > 0
+      ? profileHeader.preferredName
       : `Member ${sessionMember.userId}`;
 
   return (
@@ -99,7 +89,8 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
 
         <ProfileHeaderCard
           userId={sessionMember.userId}
-          name={displayName}
+          preferredName={displayName}
+          profileTitle={profileHeader.profileTitle}
           statusText={profileHeader.statusText}
           rating={profileHeader.rating}
           reviewCount={profileHeader.reviewCount}

@@ -526,13 +526,64 @@ tutorseekers-co-uk-{env}-logs
 
 
 
+After the geo data is loaded I would like you to run the following 
 
 
+TRUNCATE TABLE geo_countries;
+INSERT INTO geo_countries SELECT * FROM import_countries;
 
+INSERT INTO import_city_differences ( city_id, status, moved )
+        SELECT  gc.city_id, 'U' AS status, CASE WHEN gc.latitude != ic.latitude OR gc.longitude != ic.longitude THEN 'Y' ELSE 'N' END AS moved
+        FROM	geo_cities gc
+                INNER JOIN import_cities ic ON gc.city_id = ic.geoname_id
+        WHERE	gc.city_name    != ic.search_name
+        OR      gc.country_code != ic.country_code
+        OR      gc.latitude     != ic.latitude
+        OR      gc.longitude    != ic.longitude;
+    
+INSERT INTO geo_cities ( city_id, city_name, country_code, latitude, longitude, geo_location )
+    SELECT  ic.geoname_id, ic.search_name, ic.country_code, ic.latitude, ic.longitude, ST_SRID(POINT(ic.longitude, ic.latitude), 4326) AS geo_location
+    FROM	import_cities ic
+            LEFT OUTER JOIN geo_cities gc ON gc.city_id = ic.geoname_id
+    WHERE   gc.city_id IS NULL;
 
+INSERT INTO import_city_differences ( city_id, status, moved )
+    SELECT  gc.city_id, 'D' AS status, 'N' AS moved
+    FROM	geo_cities gc
+            LEFT OUTER JOIN import_cities ic ON gc.city_id = ic.geoname_id
+    WHERE   ic.search_name IS NULL;
 
+UPDATE  geo_cities gc
+    INNER JOIN import_cities ic ON gc.city_id = ic.geoname_id
+    INNER JOIN import_city_differences icd ON gc.city_id = icd.city_id
+                                            AND icd.status = 'U'
+    SET   	gc.city_name    = ic.search_name,
+            gc.country_code = ic.country_code,
+            gc.latitude     = ic.latitude,
+            gc.longitude    = ic.longitude;
 
+DELETE
+    FROM    gc
+    USING 	geo_cities gc
+            INNER JOIN import_cities ic ON gc.city_id = ic.geoname_id
+            INNER JOIN import_city_differences icd 	ON 	gc.city_id = icd.city_id
+                                                    AND	icd.status = 'D';
 
+TRUNCATE TABLE geo_locations;
+
+INSERT INTO geo_locations ( location, country_code, city_postcode, city_id, latitude, longitude, north_lat, south_lat, east_long, west_long )
+    SELECT	search_name, country_code, 'C', geoname_id, latitude, longitude, north_lat, south_lat, east_long, west_long
+    FROM	import_cities;
+
+INSERT INTO geo_locations ( location, country_code, city_postcode, city_id, latitude, longitude, north_lat, south_lat, east_long, west_long )
+    SELECT  CONCAT (postcode, CASE WHEN search_name = '' THEN '' ELSE CONCAT(' ( ', search_name, ' )') END) AS location, 
+            country_code, 'S', NULL, latitude, longitude, north_lat, south_lat, east_long, west_long
+    FROM	import_partials;
+
+INSERT INTO geo_locations ( location, country_code, city_postcode, city_id, latitude, longitude, north_lat, south_lat, east_long, west_long )
+    SELECT  CONCAT (postcode, CASE WHEN search_name = '' THEN '' ELSE CONCAT(' ( ', search_name, ' )') END) AS location, 
+            country_code, 'S', NULL, latitude, longitude, north_lat, south_lat, east_long, west_long
+    FROM	import_postcodes;
 
 
 

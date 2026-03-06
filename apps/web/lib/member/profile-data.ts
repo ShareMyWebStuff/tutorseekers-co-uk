@@ -10,6 +10,8 @@ type ProfileDetailsProcedureRow = {
 };
 
 type ProfileHeaderDetailsProcedureRow = {
+  preferredName?: unknown;
+  profileTitle?: unknown;
   town?: unknown;
   location?: unknown;
   tutorsHome?: unknown;
@@ -233,6 +235,8 @@ function toLastOnlineLabel(value: unknown): string {
 }
 
 export type ProfileHeaderData = {
+  preferredName: string;
+  profileTitle: string | null;
   statusText: string;
   rating: number;
   reviewCount: number;
@@ -245,6 +249,8 @@ export function getProfileHeaderData(rawProcedureResult: unknown): ProfileHeader
 
   if (!row) {
     return {
+      preferredName: "",
+      profileTitle: null,
       statusText: "Not set",
       rating: 0,
       reviewCount: 0,
@@ -252,6 +258,8 @@ export function getProfileHeaderData(rawProcedureResult: unknown): ProfileHeader
     };
   }
 
+  const preferredName = toText(row.preferredName);
+  const profileTitleText = toText(row.profileTitle);
   const town = toText(row.town);
   const location = toText(row.location);
   const statusText = town.length > 0 ? town : location.length > 0 ? location : "Not set";
@@ -260,6 +268,8 @@ export function getProfileHeaderData(rawProcedureResult: unknown): ProfileHeader
   const reviewCount = toPositiveInteger(row.noRatings) ?? 0;
 
   return {
+    preferredName,
+    profileTitle: profileTitleText.length > 0 ? profileTitleText : null,
     statusText,
     rating,
     reviewCount,

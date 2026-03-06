@@ -1,9 +1,18 @@
 import Link from "next/link";
 import { FaCamera, FaUserCircle } from "react-icons/fa";
+import {
+  BadgeCheck,
+  Car,
+  GraduationCap,
+  Home,
+  Monitor,
+  Video
+} from "lucide-react";
 
 import { StarRating } from "@/components/member/profile/star-rating";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import type { ProfileHeaderStat } from "@/lib/member/profile-ui";
 import {
   membersProfileMediaProfileViewRoute,
@@ -12,7 +21,8 @@ import {
 
 type ProfileHeaderCardProps = {
   userId: number;
-  name: string;
+  preferredName: string;
+  profileTitle?: string | null;
   statusText: string;
   rating: number;
   reviewCount: number;
@@ -32,69 +42,183 @@ function getInitials(name: string): string {
   return initials.length > 0 ? initials : "MP";
 }
 
+function normalizeStatLabel(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function getStatValue(headerStats: ProfileHeaderStat[], label: string): string {
+  const normalizedTarget = normalizeStatLabel(label);
+  const found = headerStats.find(
+    (stat) => normalizeStatLabel(stat.label) === normalizedTarget
+  );
+
+  return found?.value?.trim() || "-";
+}
+
+type PlainStatRowProps = {
+  label: string;
+  value: string;
+};
+
+function PlainStatRow({ label, value }: PlainStatRowProps) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1.5">
+      <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-sm font-medium text-foreground">{value}</span>
+    </div>
+  );
+}
+
+type IconStatRowProps = {
+  label: string;
+  value: string;
+  icon: React.ComponentType<{ className?: string }>;
+};
+
+function IconStatRow({ label, value, icon: Icon }: IconStatRowProps) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1.5">
+      <div className="flex items-center gap-2">
+        <Icon className="h-4 w-4 text-muted-foreground" />
+        <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
+      </div>
+      <span className="text-sm font-medium text-foreground">{value}</span>
+    </div>
+  );
+}
+
 export function ProfileHeaderCard({
   userId,
-  name,
+  preferredName,
+  profileTitle,
   statusText,
   rating,
   reviewCount,
   headerStats,
   profilePhotoUrl
 }: ProfileHeaderCardProps) {
+  const joined = getStatValue(headerStats, "Joined");
+  const lastOnline = getStatValue(headerStats, "Last Online");
+  const home = getStatValue(headerStats, "Home");
+  const travel = getStatValue(headerStats, "Travel");
+  const online = getStatValue(headerStats, "Online");
+  const teacher = getStatValue(headerStats, "Teacher");
+  const inEducation = getStatValue(headerStats, "In Education");
+  const degree = getStatValue(headerStats, "Degree");
+  const dbs = getStatValue(headerStats, "DBS");
+  const dbsVerified = getStatValue(headerStats, "DBS Verified");
+
   return (
     <Card className="border-[#d4dce4] bg-card shadow-sm">
-      <CardContent className="p-5 md:p-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
-          <div className="flex items-start gap-4">
-            <div className="relative">
-              {profilePhotoUrl ? (
-                <img
-                  src={profilePhotoUrl}
-                  alt={`${name} profile photo`}
-                  className="h-24 w-24 rounded-full border-2 border-[#d4dce4] object-cover md:h-28 md:w-28"
-                />
-              ) : (
-                <div className="flex h-24 w-24 items-center justify-center rounded-full border-2 border-[#d4dce4] bg-[#eef4fa] text-xl font-semibold text-[#1c4966] md:h-28 md:w-28">
-                  <FaUserCircle className="absolute h-12 w-12 text-[#9eb4c9]" aria-hidden="true" />
-                  <span className="relative z-10 mt-12 text-xs">{getInitials(name)}</span>
-                </div>
-              )}
+      <CardHeader className="space-y-3 px-6 pb-0">
+        <div className="flex items-center justify-end">
+          <Button asChild variant="secondary" size="sm">
+            <Link href={memberProfileSectionRoute(userId, "overview")}>Edit</Link>
+          </Button>
+        </div>
 
-              <Link
-                href={membersProfileMediaProfileViewRoute(userId, "photo")}
-                aria-label="Open profile media overview"
-                className="absolute -right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#c9d9e6] bg-white text-[#1c4966] shadow-sm transition-colors hover:bg-[#eef4fa]"
-              >
-                <FaCamera className="h-4 w-4" />
-              </Link>
+        {profileTitle ? (
+          <div className="text-base font-medium text-[#1c4966] md:text-lg">{profileTitle}</div>
+        ) : null}
+      </CardHeader>
+
+      <CardContent className="p-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-16">
+          <section className="space-y-4">
+            <div className="flex items-start gap-4">
+              <div className="relative">
+                <div className="relative h-32 w-32 overflow-hidden rounded-2xl border-2 border-[#d4dce4] bg-[#eef4fa] shadow-sm md:h-40 md:w-40">
+                  {profilePhotoUrl ? (
+                    <img
+                      src={profilePhotoUrl}
+                      alt={`${preferredName} profile photo`}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-[#eef4fa] to-[#dde9f4]">
+                      <FaUserCircle className="h-16 w-16 text-[#86a4bd] md:h-20 md:w-20" aria-hidden="true" />
+                      <span className="absolute bottom-2 right-2 rounded-md bg-white/90 px-2 py-1 text-xs font-semibold text-[#1c4966]">
+                        {getInitials(preferredName)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <Link
+                  href={membersProfileMediaProfileViewRoute(userId, "photo")}
+                  aria-label="Open profile photo management"
+                  className="absolute -right-2 -top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#c9d9e6] bg-white text-[#1c4966] shadow-sm transition-colors hover:bg-[#eef4fa]"
+                >
+                  <FaCamera className="h-4 w-4" />
+                </Link>
+              </div>
+
+              <div className="min-w-0 space-y-2">
+                <h1 className="text-lg font-medium text-[#1c4966] md:text-xl">
+                  {preferredName}
+                </h1>
+                <p className="text-sm text-muted-foreground">{statusText}</p>
+              </div>
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-2xl font-semibold text-[#1c4966] md:text-3xl">{name}</h1>
-              <p className="text-sm text-muted-foreground">{statusText}</p>
-              <StarRating rating={rating} reviewCount={reviewCount} />
-            </div>
-          </div>
+              <div className="flex items-center justify-between gap-3">
+                {reviewCount > 0 ? <StarRating rating={rating} reviewCount={reviewCount} /> : null}
 
-          <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2 xl:mt-1">
-            {headerStats.map((stat) => (
-              <div
-                key={stat.label}
-                className="rounded-md border border-[#d4dce4] bg-[#f8fafc] px-3 py-2 text-sm"
-              >
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {stat.label}
-                </p>
-                <p className="mt-1 font-semibold text-[#1c4966]">{stat.value}</p>
+                <Button asChild variant="outline" size="icon" className="shrink-0">
+                  <Link
+                    href={membersProfileMediaProfileViewRoute(userId, "video")}
+                    aria-label="Open tutor introduction video"
+                  >
+                    <Video className="h-4 w-4" />
+                  </Link>
+                </Button>
               </div>
-            ))}
-          </div>
 
-          <div className="xl:ml-auto xl:pt-1">
-            <Button asChild>
-              <Link href={memberProfileSectionRoute(userId, "overview")}>Edit</Link>
-            </Button>
-          </div>
+              <p className="text-sm text-muted-foreground">
+                {reviewCount} review{reviewCount === 1 ? "" : "s"}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-[#1c4966]">Profile</h3>
+              <div className="space-y-0">
+                <PlainStatRow label="Joined" value={joined} />
+                <Separator />
+                <PlainStatRow label="Last Online" value={lastOnline} />
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-4">
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-[#1c4966]">Tutoring</h3>
+              <div className="space-y-0">
+                <IconStatRow label="Home" value={home} icon={Home} />
+                <Separator />
+                <IconStatRow label="Travel" value={travel} icon={Car} />
+                <Separator />
+                <IconStatRow label="Online" value={online} icon={Monitor} />
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-[#1c4966]">Qualifications</h3>
+              <div className="space-y-0">
+                <IconStatRow label="Teacher" value={teacher} icon={GraduationCap} />
+                <Separator />
+                <IconStatRow label="In Education" value={inEducation} icon={GraduationCap} />
+                <Separator />
+                <IconStatRow label="Degree" value={degree} icon={GraduationCap} />
+                <Separator />
+                <IconStatRow label="DBS" value={dbs} icon={BadgeCheck} />
+                <Separator />
+                <IconStatRow label="DBS Verified" value={dbsVerified} icon={BadgeCheck} />
+              </div>
+            </div>
+          </section>
         </div>
       </CardContent>
     </Card>
