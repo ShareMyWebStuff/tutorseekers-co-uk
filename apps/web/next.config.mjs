@@ -31,10 +31,6 @@ const nextConfig = {
       {
         protocol: "http",
         hostname: "127.0.0.1"
-      },
-      {
-        protocol: "http",
-        hostname: "s3.localhost.localstack.cloud"
       }
     ]
   }

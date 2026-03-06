@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS `user_reference_reject` (
+    `referenceId` INTEGER UNSIGNED NOT NULL AUTO_INCREMENT,
+    `userId` INTEGER UNSIGNED NOT NULL,
+    `rejectReason` VARCHAR(1000) NOT NULL,
+    `createDate` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`referenceId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

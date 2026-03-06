@@ -4,7 +4,7 @@ import { ensureDatabaseExists } from "./ensureDatabase.js";
 import { loadRootEnvFile } from "./env.js";
 import { logError, logInfo, toErrorMessage } from "./logger.js";
 import { runDeleteCommand, runMigrateCommand, runResetCommand } from "./migration/index.js";
-import { runSeedCommand } from "./seed-data/index.js";
+import { runSeedCommand } from "./migration/seed-data/index.js";
 
 type SupportedCommand = "migrate" | "delete" | "reset" | "seed" | "seed:geo" | "seed:all";
 

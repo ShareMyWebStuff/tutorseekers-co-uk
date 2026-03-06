@@ -17,7 +17,6 @@ ENV SKIP_ENV_VALIDATION=1 \
     BUCKET_ENV=lcl \
     EMAIL_PROVIDER=ses \
     AWS_REGION=eu-west-2 \
-    AWS_ENDPOINT_URL=http://localhost:4566 \
     DB_HOST=127.0.0.1 \
     DB_PORT=3306 \
     DB_NAME=build \

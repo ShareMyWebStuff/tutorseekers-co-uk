@@ -5,7 +5,6 @@ import {
   LogIn,
   UserPlus,
 } from "lucide-react";
-import { headers } from "next/headers";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HeaderMobileMenu } from "@/components/header-mobile-menu";
@@ -16,26 +15,32 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
+import { getSessionMemberContext } from "@/lib/member/session-member";
 
 const outlineButtonClass =
   "border-[#e7e9ec] text-[#e7e9ec] bg-transparent hover:bg-[#e7e9ec]/10 hover:text-[#e7e9ec]";
 
 export async function Header() {
   let isSignedIn = false;
+  let logoHref = "/";
   try {
-    const { auth } = await import("@/lib/auth");
-    const session = await auth.api.getSession({ headers: await headers() });
-    isSignedIn = Boolean(session?.user?.id);
+    const sessionMember = await getSessionMemberContext();
+    isSignedIn = Boolean(sessionMember?.userId);
+    if (sessionMember?.userId) {
+      logoHref = memberActivityCenterRoute(sessionMember.userId);
+    }
   } catch {
     // Auth is optional for initial render; fall back to signed-out UI.
     isSignedIn = false;
+    logoHref = "/";
   }
 
   return (
     <header className="w-full bg-primary text-primary-foreground">
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 py-4">
-          <Link href="/" className="min-w-0">
+          <Link href={logoHref} className="min-w-0">
             <Image
               src="/logo.png"
               alt="TutorSeekers"

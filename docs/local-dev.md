@@ -7,7 +7,7 @@ Local development runs:
 - Next.js app (`apps/web`) on your machine
 - Local MySQL 8 (spatial support enabled)
 - AWS SES via real AWS credentials (no hardcoded keys)
-- Optional LocalStack for S3-style workflows
+- Real AWS S3 buckets (no LocalStack endpoint)
 
 ## Environment setup
 
@@ -23,7 +23,6 @@ Key local values:
 - `BUCKET_ENV=lcl` (safe default)
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
 - `AWS_REGION=eu-west-2`
-- `AWS_ENDPOINT_URL=http://localhost:4566` (if LocalStack S3 is used)
 - `EMAIL_PROVIDER=ses`
 - `SES_FROM=support@tutorseekers.co.uk`
 

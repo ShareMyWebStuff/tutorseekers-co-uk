@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS `user_ip_location` (
+    `userId` INT UNSIGNED NOT NULL,
+    `ip` VARCHAR(46) NOT NULL,
+    `city` VARCHAR(100) NULL,
+    `country` VARCHAR(50) NULL,
+    `cnt` MEDIUMINT UNSIGNED NOT NULL,
+    `createDate` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`userId`, `ip`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

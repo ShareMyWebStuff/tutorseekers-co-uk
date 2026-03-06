@@ -5,20 +5,17 @@ import { redirect } from "next/navigation";
 import { completeOAuthSignup } from "@/app/auth/sign-up/actions";
 
 type OAuthCompletePageProps = {
-  searchParams: Promise<{ accountType?: string; agreedAccountChecks?: string }>;
+  searchParams: Promise<{ signup?: string }>;
 };
 
 export default async function OAuthCompletePage({ searchParams }: OAuthCompletePageProps) {
   const params = await searchParams;
 
-  const accountType = params.accountType;
-  const agreedAccountChecks = params.agreedAccountChecks === "1";
-
-  if (accountType !== "P" && accountType !== "S" && accountType !== "T") {
+  if (!params.signup) {
     redirect("/auth/sign-up");
   }
 
-  await completeOAuthSignup({ accountType, agreedAccountChecks });
+  await completeOAuthSignup(params.signup);
 
   redirect("/auth/post-login");
 }

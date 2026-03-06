@@ -1,0 +1,93 @@
+export type MemberProfileSection =
+  | "overview"
+  | "about"
+  | "qualifications"
+  | "subjects"
+  | "languages";
+
+export type MemberProfileMediaProfileSegment = "photo" | "video";
+export type MemberProfileMediaAuthSegment =
+  | "proof-of-id"
+  | "proof-of-address"
+  | "dbs"
+  | "photo";
+
+function stringifyUserId(userId: number | string): string {
+  return String(userId).trim();
+}
+
+export function parseMemberUserIdParam(rawUserId: string): number | null {
+  if (!/^\d+$/.test(rawUserId)) {
+    return null;
+  }
+
+  const parsedUserId = Number.parseInt(rawUserId, 10);
+  return Number.isInteger(parsedUserId) && parsedUserId > 0 ? parsedUserId : null;
+}
+
+export function memberActivityCenterRoute(userId: number | string): string {
+  return `/member/${encodeURIComponent(stringifyUserId(userId))}/activity-center`;
+}
+
+export function memberProfileRoute(userId: number | string): string {
+  return `/member/${encodeURIComponent(stringifyUserId(userId))}/profile`;
+}
+
+export function memberProfileMediaOverviewRoute(userId: number | string): string {
+  return `${memberProfileRoute(userId)}/media/overview`;
+}
+
+export function memberProfileExamsRoute(
+  userId: number | string,
+  certificateId?: number | string
+): string {
+  const baseRoute = `${memberProfileRoute(userId)}/exams`;
+  if (certificateId === undefined || certificateId === null) {
+    return baseRoute;
+  }
+
+  const searchParams = new URLSearchParams({
+    certificateId: stringifyUserId(certificateId)
+  });
+
+  return `${baseRoute}?${searchParams.toString()}`;
+}
+
+export function memberProfileSectionRoute(
+  userId: number | string,
+  section: MemberProfileSection
+): string {
+  return `${memberProfileRoute(userId)}/${section}`;
+}
+
+export function membersProfileMediaProfileViewRoute(
+  memberId: number | string,
+  mediaCat: MemberProfileMediaProfileSegment
+): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}/profile/media/profile/${mediaCat}/view`;
+}
+
+export function membersProfileMediaProfileAddRoute(
+  memberId: number | string,
+  mediaCat: MemberProfileMediaProfileSegment
+): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}/profile/media/profile/${mediaCat}/add`;
+}
+
+export function membersProfileMediaAuthViewRoute(
+  memberId: number | string,
+  mediaCat: MemberProfileMediaAuthSegment
+): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}/profile/media/auth/${mediaCat}/view`;
+}
+
+export function membersProfileMediaAuthAddRoute(
+  memberId: number | string,
+  mediaCat: MemberProfileMediaAuthSegment
+): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}/profile/media/auth/${mediaCat}/add`;
+}
+
+export function membersProfileMediaExamsViewRoute(memberId: number | string): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}/profile/media/exams/view`;
+}

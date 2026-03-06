@@ -20,6 +20,7 @@ import {
 } from "../config/naming";
 
 type InitialBucketsStackProps = StackProps;
+const LOCAL_CORS_ALLOWED_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"];
 
 function shouldEnableVersioning(purpose: BucketPurpose): boolean {
   return purpose === "sensitive" || purpose === "private-docs";
@@ -63,6 +64,7 @@ export class InitialBucketsStack extends Stack {
       });
 
       this.applyLifecycleRules(bucket, purpose);
+      this.applyCorsRules(bucket, purpose, environment);
 
       new ssm.StringParameter(this, `${environment}${this.toPascal(purpose)}NameParam`, {
         parameterName: bucketNameParamPath(environment, purpose),
@@ -115,6 +117,35 @@ export class InitialBucketsStack extends Stack {
         expiration: Duration.days(90)
       });
     }
+  }
+
+  private applyCorsRules(
+    bucket: s3.Bucket,
+    purpose: BucketPurpose,
+    environment: BucketEnv
+  ): void {
+    // Keep CORS scoped to local buckets so browsers can upload via presigned URLs in dev.
+    if (environment !== "lcl") {
+      return;
+    }
+
+    if (purpose === "logs") {
+      return;
+    }
+
+    bucket.addCorsRule({
+      allowedOrigins: LOCAL_CORS_ALLOWED_ORIGINS,
+      allowedMethods: [
+        s3.HttpMethods.GET,
+        s3.HttpMethods.HEAD,
+        s3.HttpMethods.PUT,
+        s3.HttpMethods.POST,
+        s3.HttpMethods.DELETE
+      ],
+      allowedHeaders: ["*"],
+      exposedHeaders: ["ETag", "x-amz-request-id", "x-amz-id-2"],
+      maxAge: 3000
+    });
   }
 
   private toPascal(value: string): string {

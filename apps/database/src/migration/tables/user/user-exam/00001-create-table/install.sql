@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS `user_exam` (
+    `examId` INTEGER UNSIGNED NOT NULL AUTO_INCREMENT,
+    `userId` INTEGER UNSIGNED NOT NULL,
+    `certificateId` INTEGER UNSIGNED NOT NULL,
+    `subject` VARCHAR(80) NOT NULL,
+    `grade` VARCHAR(20) NOT NULL,
+    PRIMARY KEY (`examId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

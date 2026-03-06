@@ -1,0 +1,234 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+
+import { FieldErrorText } from "@/components/member/profile/field-error-text";
+import { UnsavedChangesDialog } from "@/components/member/profile/unsaved-changes-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { saveAboutValues } from "@/lib/member/about-actions";
+import {
+  ABOUT_YOU_MAX,
+  EXPERIENCE_MAX,
+  METHODS_MAX,
+  aboutFormSchema,
+  type AboutFormErrors,
+  type AboutFormValues
+} from "@/lib/member/about-schema";
+import { memberProfileRoute } from "@/lib/member/profile-routes";
+
+type AboutEditFormProps = {
+  userId: number;
+  initialValues: AboutFormValues;
+  adminErrors: AboutFormValues;
+  showAdminErrors: boolean;
+};
+
+function toValidationErrorsFromResult(errors: AboutFormErrors | undefined): AboutFormErrors {
+  if (!errors) {
+    return {};
+  }
+
+  return {
+    aboutYou: errors.aboutYou,
+    experience: errors.experience,
+    methods: errors.methods
+  };
+}
+
+function toValidationErrorsFromZod(
+  parseResult: ReturnType<typeof aboutFormSchema.safeParse>
+): AboutFormErrors {
+  if (parseResult.success) {
+    return {};
+  }
+
+  const validationErrors: AboutFormErrors = {};
+  for (const issue of parseResult.error.issues) {
+    const fieldName = issue.path[0];
+    if (
+      (fieldName === "aboutYou" ||
+        fieldName === "experience" ||
+        fieldName === "methods") &&
+      !validationErrors[fieldName]
+    ) {
+      validationErrors[fieldName] = issue.message;
+    }
+  }
+
+  return validationErrors;
+}
+
+export function AboutEditForm({
+  userId,
+  initialValues,
+  adminErrors,
+  showAdminErrors
+}: AboutEditFormProps) {
+  const router = useRouter();
+  const [isSaving, startTransition] = useTransition();
+
+  const [values, setValues] = useState<AboutFormValues>(initialValues);
+  const [initialSnapshot, setInitialSnapshot] = useState<AboutFormValues>(initialValues);
+  const [validationErrors, setValidationErrors] = useState<AboutFormErrors>({});
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
+
+  const profileRoute = useMemo(() => memberProfileRoute(userId), [userId]);
+
+  const isDirty =
+    values.aboutYou !== initialSnapshot.aboutYou ||
+    values.experience !== initialSnapshot.experience ||
+    values.methods !== initialSnapshot.methods;
+
+  function updateField(fieldName: keyof AboutFormValues, value: string) {
+    setValues((previous) => ({
+      ...previous,
+      [fieldName]: value
+    }));
+  }
+
+  async function persistChanges(redirectAfterSave: boolean) {
+    setSubmissionError(null);
+
+    const clientValidation = aboutFormSchema.safeParse(values);
+    if (!clientValidation.success) {
+      setValidationErrors(toValidationErrorsFromZod(clientValidation));
+      return;
+    }
+
+    setValidationErrors({});
+
+    const result = await saveAboutValues(clientValidation.data);
+    if (!result.ok) {
+      setValidationErrors(toValidationErrorsFromResult(result.fieldErrors));
+      setSubmissionError(result.message);
+      return;
+    }
+
+    setValues(result.values);
+    setInitialSnapshot(result.values);
+    setShowUnsavedDialog(false);
+
+    if (redirectAfterSave) {
+      router.push(profileRoute);
+      return;
+    }
+  }
+
+  function onSaveClick() {
+    startTransition(() => {
+      void persistChanges(true);
+    });
+  }
+
+  function onBackClick() {
+    if (!isDirty) {
+      router.push(profileRoute);
+      return;
+    }
+
+    setShowUnsavedDialog(true);
+  }
+
+  function onDiscardChanges() {
+    setShowUnsavedDialog(false);
+    router.push(profileRoute);
+  }
+
+  function onSaveFromDialog() {
+    startTransition(() => {
+      void persistChanges(true);
+    });
+  }
+
+  return (
+    <>
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Label htmlFor="about-about-you">About You</Label>
+          <Textarea
+            id="about-about-you"
+            value={values.aboutYou}
+            onChange={(event) => updateField("aboutYou", event.target.value)}
+            maxLength={ABOUT_YOU_MAX}
+            className="min-h-[180px]"
+          />
+          {validationErrors.aboutYou ? (
+            <FieldErrorText message={validationErrors.aboutYou} />
+          ) : null}
+          {showAdminErrors && adminErrors.aboutYou ? (
+            <FieldErrorText message={adminErrors.aboutYou} variant="rejection" />
+          ) : null}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="about-teaching-experience">Teaching Experience</Label>
+          <Textarea
+            id="about-teaching-experience"
+            value={values.experience}
+            onChange={(event) => updateField("experience", event.target.value)}
+            maxLength={EXPERIENCE_MAX}
+            className="min-h-[180px]"
+          />
+          {validationErrors.experience ? (
+            <FieldErrorText message={validationErrors.experience} />
+          ) : null}
+          {showAdminErrors && adminErrors.experience ? (
+            <FieldErrorText message={adminErrors.experience} variant="rejection" />
+          ) : null}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="about-teaching-methods">Teaching Methods</Label>
+          <Textarea
+            id="about-teaching-methods"
+            value={values.methods}
+            onChange={(event) => updateField("methods", event.target.value)}
+            maxLength={METHODS_MAX}
+            className="min-h-[180px]"
+          />
+          {validationErrors.methods ? (
+            <FieldErrorText message={validationErrors.methods} />
+          ) : null}
+          {showAdminErrors && adminErrors.methods ? (
+            <FieldErrorText message={adminErrors.methods} variant="rejection" />
+          ) : null}
+        </div>
+
+        {submissionError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{submissionError}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-[#c8d6e2] bg-white text-[#1c4966]"
+            onClick={onBackClick}
+            disabled={isSaving}
+          >
+            Back
+          </Button>
+
+          <Button type="button" onClick={onSaveClick} disabled={isSaving}>
+            {isSaving ? "Saving..." : "Save"}
+          </Button>
+        </div>
+      </div>
+
+      <UnsavedChangesDialog
+        open={showUnsavedDialog}
+        isSaving={isSaving}
+        onCancel={() => setShowUnsavedDialog(false)}
+        onDiscard={onDiscardChanges}
+        onSave={onSaveFromDialog}
+      />
+    </>
+  );
+}

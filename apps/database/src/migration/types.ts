@@ -6,6 +6,7 @@ export type DeployStatus = "S" | "F";
 export type DeployEntry = {
   deployId: number;
   type: DeployType;
+  group: string;
   name: string;
   action: string;
   uninstallFlag: string;
@@ -27,6 +28,7 @@ export type DeployRecord = {
   appliedOrder: number | null;
   deployId: number;
   type: string;
+  group: string;
   name: string;
   action: string;
   status: DeployStatus;
@@ -40,6 +42,7 @@ export type DeployRecord = {
 export type SaveDeployRecordInput = {
   deployId: number;
   type: DeployType;
+  group: string;
   name: string;
   action: string;
   status: DeployStatus;
@@ -49,4 +52,3 @@ export type SaveDeployRecordInput = {
   installPath: string;
   uninstallPath: string;
 };
-

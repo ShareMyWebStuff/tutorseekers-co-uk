@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DEPLOY_FILE_PATH } from "./paths.js";
 import { DEPLOY_TYPES, type DeployEntry, type DeployType } from "./types.js";
 
-const EXPECTED_COLUMN_COUNT = 7;
+const EXPECTED_COLUMN_COUNT = 8;
 const VALID_DEPLOY_TYPES = new Set<DeployType>(DEPLOY_TYPES);
 
 function normalizeColumns(columns: string[]): string[] {
@@ -18,8 +18,16 @@ function normalizeColumns(columns: string[]): string[] {
 function parseDeployLine(rawLine: string, lineNumber: number): DeployEntry {
   const columns = normalizeColumns(rawLine.split("|").map((value) => value.trim()));
 
-  const [deployIdText, typeText, name, action, uninstallFlag, installFlagText, rollbackAction] =
-    columns;
+  const [
+    deployIdText,
+    typeText,
+    group,
+    name,
+    action,
+    uninstallFlag,
+    installFlagText,
+    rollbackAction
+  ] = columns;
 
   const deployId = Number.parseInt(deployIdText, 10);
   if (!Number.isInteger(deployId) || deployId <= 0) {
@@ -35,6 +43,10 @@ function parseDeployLine(rawLine: string, lineNumber: number): DeployEntry {
     );
   }
 
+  if (group.length === 0) {
+    throw new Error(`[database] Missing Group at line ${lineNumber}.`);
+  }
+
   if (name.length === 0) {
     throw new Error(`[database] Missing Name at line ${lineNumber}.`);
   }
@@ -48,6 +60,7 @@ function parseDeployLine(rawLine: string, lineNumber: number): DeployEntry {
   return {
     deployId,
     type,
+    group,
     name,
     action,
     uninstallFlag,
@@ -90,4 +103,3 @@ export async function readDeployFile(): Promise<DeployEntry[]> {
 
   return entries;
 }
-

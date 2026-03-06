@@ -1,0 +1,95 @@
+-- DeployId | Type       | Group         | Name                             | Action                 | Uninstall | Install | Rollback Action
+1           | procedures | general       | index-create                     | 00001-create-procedure |           | Y       |
+2           | procedures | general       | index-delete                     | 00001-create-procedure |           | Y       |
+
+10          | tables     | geo           | import-cities                    | 00001-create-table     |           | Y       |
+11          | tables     | geo           | import-city-differences          | 00001-create-table     |           | Y       |
+12          | tables     | geo           | import-countries                 | 00001-create-table     |           | Y       |
+13          | tables     | geo           | import-partials                  | 00001-create-table     |           | Y       |
+14          | tables     | geo           | import-postcodes                 | 00001-create-table     |           | Y       |
+
+20          | tables     | geo           | geo-cities                       | 00001-create-table     |           | Y       |
+21          | tables     | geo           | geo-countries                    | 00001-create-table     |           | Y       |
+22          | tables     | geo           | geo-locations                    | 00001-create-table     |           | Y       |
+
+30          | tables     | better-auth   | better-auth-user                 | 00001-create-table     |           | Y       |
+31          | tables     | better-auth   | better-auth-session              | 00001-create-table     |           | Y       |
+32          | tables     | better-auth   | better-auth-account              | 00001-create-table     |           | Y       |
+33          | tables     | better-auth   | better-auth-verification         | 00001-create-table     |           | Y       |
+
+50          | tables     | subject       | sub-subject                      | 00001-create-table     |           | Y       |
+51          | tables     | subject       | sub-category                     | 00001-create-table     |           | Y       |
+52          | tables     | subject       | sub-subject-link                 | 00001-create-table     |           | Y       |
+53          | tables     | subject       | sub-level-title                  | 00001-create-table     |           | Y       |
+54          | tables     | subject       | sub-level-item                   | 00001-create-table     |           | Y       |
+55          | procedures | general       | sp-add-sub-category-link         | 00001-create-procedure |           | Y       |
+56          | tables     | company       | contact-us                       | 00001-create-table     |           | Y       |
+57          | tables     | language      | lan-language                     | 00001-create-table     |           | Y       |
+58          | tables     | user          | user-about                       | 00001-create-table     |           | Y       |
+59          | tables     | user          | user-about-error                 | 00001-create-table     |           | Y       |
+60          | tables     | user          | user-details                     | 00001-create-table     |           | Y       |
+61          | tables     | user          | user-details-unverified          | 00001-create-table     |           | Y       |
+62          | tables     | user          | user-exam-certificate            | 00001-create-table     |           | Y       |
+63          | tables     | user          | user-exam-certificate-error      | 00001-create-table     |           | Y       |
+64          | tables     | user          | user-exam                        | 00001-create-table     |           | Y       |
+65          | tables     | user          | user-favourites                  | 00001-create-table     |           | Y       |
+66          | tables     | user          | user-ip-location                 | 00001-create-table     |           | Y       |
+67          | tables     | user          | user-media-unverified            | 00001-create-table     |           | N       |
+68          | tables     | user          | user-media                       | 00001-create-table     |           | N       |
+69          | tables     | user          | user-reference-reject            | 00001-create-table     |           | Y       |
+70          | tables     | user          | user-reference-requested         | 00001-create-table     |           | Y       |
+71          | tables     | user          | user-reference-response          | 00001-create-table     |           | Y       |
+72          | tables     | user          | user-review                      | 00001-create-table     |           | Y       |
+
+73          | procedures | admin         | sp-about-set-verified            | 00001-create-procedure |           | Y       | 
+74          | procedures | admin         | sp-certificate-set-verified      | 00001-create-procedure |           | Y       | 
+75          | procedures | admin         | sp-profile-photo-set-verified    | 00001-create-procedure |           | Y       | 
+76          | procedures | admin         | sp-profile-video-set-verified    | 00001-create-procedure |           | Y       | 
+77          | procedures | mail          | sp-group-activity                | 00001-create-procedure |           | Y       | 
+78          | procedures | mail          | sp-group-create                  | 00001-create-procedure |           | Y       | 
+79          | procedures | mail          | sp-group-member-activity         | 00001-create-procedure |           | Y       | 
+80          | procedures | mail          | sp-group-member-create           | 00001-create-procedure |           | Y       | 
+81          | procedures | mail          | sp-group-verify                  | 00001-create-procedure |           | Y       | 
+82          | procedures | mail          | sp-message-add-recipient         | 00001-create-procedure |           | Y       | 
+83          | procedures | mail          | sp-message-copy-recipients       | 00001-create-procedure |           | Y       | 
+84          | procedures | mail          | sp-message-delete                | 00001-create-procedure |           | Y       | 
+85          | procedures | mail          | sp-message-propogate-to-users    | 00001-create-procedure |           | Y       | 
+86          | procedures | user          | sp-get-my-profile                | 00001-create-procedure |           | Y       | 
+87          | procedures | mail          | sp-message-send                  | 00001-create-procedure |           | Y       | 
+88          | procedures | admin         | sp-about-set-unverified          | 00001-create-procedure |           | Y       | 
+89          | procedures | admin         | sp-certificate-set-unverified    | 00001-create-procedure |           | Y       | 
+90          | procedures | admin         | sp-profile-photo-set-unverified  | 00001-create-procedure |           | Y       | 
+91          | procedures | admin         | sp-profile-video-set-unverified  | 00001-create-procedure |           | Y       | 
+92          | procedures | user          | sp-save-profile-overview         | 00001-create-procedure |           | Y       | 
+93          | procedures | user          | sp-search-tutors                 | 00001-create-procedure |           | Y       | 
+94          | procedures | mail          | sp-thread-delete                 | 00001-create-procedure |           | Y       | 
+95          | procedures | user          | sp-user-about-save               | 00001-create-procedure |           | Y       | 
+96          | procedures | user          | sp-user-ip-ins                   | 00001-create-procedure |           | Y       | 
+97          | procedures | user          | sp-registration-complete         | 00001-create-procedure |           | Y       | 
+98          | procedures | media         | sp-user-media-delete             | 00001-create-procedure |           | N       | 
+99          | procedures | media         | sp-user-media-save               | 00001-create-procedure |           | N       | 
+100         | procedures | user          | sp-user-profile                  | 00001-create-procedure |           | Y       | 
+101         | procedures | user          | sp-user-verification-code-ins    | 00001-create-procedure |           | Y       | 
+102         | tables     | user          | user-subject                     | 00001-create-table     |           | Y       |
+103         | tables     | user          | user-about-new                   | 00001-create-table     |           | Y       |
+104         | tables     | user          | user-language                    | 00001-create-table     |           | Y       |
+105         | tables     | language      | lan-proficiency                  | 00001-create-table     |           | Y       |
+106         | tables     | user          | user-verifications               | 00001-create-table     |           | Y       |
+107         | tables     | mail          | messages-unseen                  | 00001-create-table     |           | Y       |
+108         | procedures | user          | sp-better-auth-user-signup-upsert| 00001-create-procedure |           | Y       |
+109         | procedures | user          | sp-better-auth-user-signup-upsert| 00002-create-procedure |           | Y       |
+110         | tables     | user          | user-media-profile               | 00001-create-table     |           | Y       |
+111         | tables     | user          | user-media-profile-rejection     | 00001-create-table     |           | Y       |
+112         | tables     | user          | user-media-auth                  | 00001-create-table     |           | Y       |
+113         | tables     | user          | user-media-auth-rejection        | 00001-create-table     |           | Y       |
+114         | tables     | user          | user-media-exam                  | 00001-create-table     |           | Y       |
+115         | tables     | user          | user-media-exam-rejection        | 00001-create-table     |           | Y       |
+116         | tables     | user          | user-exam-certificate            | 00002-create-table     |           | Y       |
+117         | tables     | user          | user-exam                        | 00002-create-table     |           | Y       |
+118         | procedures | media         | sp-user-media-delete             | 00002-create-procedure |           | Y       |
+120         | procedures | media         | sp-user-media-delete             | 00003-create-procedure |           | Y       |
+121         | procedures | user          | sp-get-my-profile                | 00002-create-procedure |           | Y       |
+122         | procedures | user          | sp-get-my-profile                | 00003-create-procedure |           | Y       |
+123         | procedures | user          | sp-save-profile-overview         | 00002-create-procedure |           | Y       |
+124         | procedures | user          | sp-save-profile-overview         | 00003-create-procedure |           | Y       |
+125         | procedures | user          | sp-get-my-profile                | 00004-create-procedure |           | Y       |

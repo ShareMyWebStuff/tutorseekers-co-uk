@@ -42,6 +42,7 @@ export async function ensureDeployTable(): Promise<void> {
       \`appliedOrder\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
       \`deployId\` BIGINT NOT NULL,
       \`type\` VARCHAR(32) NOT NULL,
+      \`group\` VARCHAR(64) NOT NULL,
       \`name\` VARCHAR(255) NOT NULL,
       \`action\` VARCHAR(255) NOT NULL,
       \`status\` CHAR(1) NOT NULL,
@@ -64,6 +65,7 @@ export async function ensureDeployTable(): Promise<void> {
   }
 
   await addMissingColumn(existingColumns, "type", "VARCHAR(32) NOT NULL DEFAULT ''");
+  await addMissingColumn(existingColumns, "group", "VARCHAR(64) NOT NULL DEFAULT ''");
   await addMissingColumn(existingColumns, "name", "VARCHAR(255) NOT NULL DEFAULT ''");
   await addMissingColumn(existingColumns, "action", "VARCHAR(255) NOT NULL DEFAULT ''");
   await addMissingColumn(existingColumns, "status", "CHAR(1) NOT NULL DEFAULT 'F'");
@@ -85,6 +87,7 @@ export async function getDeployRecord(deployId: number): Promise<DeployRecord | 
         NULL AS appliedOrder,
         deployId,
         type,
+        \`group\`,
         name,
         action,
         status,
@@ -112,6 +115,7 @@ export async function saveDeployRecord(record: SaveDeployRecordInput): Promise<v
         UPDATE \`${DEPLOY_TABLE_NAME}\`
         SET
           type = ?,
+          \`group\` = ?,
           name = ?,
           action = ?,
           status = ?,
@@ -124,6 +128,7 @@ export async function saveDeployRecord(record: SaveDeployRecordInput): Promise<v
       `,
       [
         record.type,
+        record.group,
         record.name,
         record.action,
         record.status,
@@ -145,6 +150,7 @@ export async function saveDeployRecord(record: SaveDeployRecordInput): Promise<v
       (
         deployId,
         type,
+        \`group\`,
         name,
         action,
         status,
@@ -154,11 +160,12 @@ export async function saveDeployRecord(record: SaveDeployRecordInput): Promise<v
         installPath,
         uninstallPath
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
     [
       record.deployId,
       record.type,
+      record.group,
       record.name,
       record.action,
       record.status,
@@ -178,6 +185,7 @@ export async function getLastDeployRecord(): Promise<DeployRecord | null> {
         NULL AS appliedOrder,
         deployId,
         type,
+        \`group\`,
         name,
         action,
         status,
@@ -211,4 +219,3 @@ export async function getCurrentDatabaseName(): Promise<string> {
 
   return databaseName;
 }
-

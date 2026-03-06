@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS `user_review` (
+    `userId` INTEGER UNSIGNED NOT NULL,
+    `reviewerId` INTEGER UNSIGNED NOT NULL,
+    `reviewer` VARCHAR(50) NOT NULL,
+    `rating` SMALLINT UNSIGNED NOT NULL,
+    `review` VARCHAR(1000) NOT NULL,
+    `reviewDate` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`userId`, `reviewerId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

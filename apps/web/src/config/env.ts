@@ -105,8 +105,7 @@ export const env = {
   isLocal,
   bucketEnv,
   aws: {
-    region: process.env.AWS_REGION?.trim() || "eu-west-2",
-    endpointUrl: isLocal ? optional("AWS_ENDPOINT_URL") : undefined
+    region: process.env.AWS_REGION?.trim() || "eu-west-2"
   },
   buckets: {
     public: process.env.AWS_S3_PUBLIC_BUCKET?.trim() || defaultBucketName(bucketEnv, "public"),
@@ -124,9 +123,7 @@ export const env = {
       defaultBucketName(bucketEnv, "data-imports")
   },
   media: {
-    publicBaseUrl:
-      process.env.PUBLIC_MEDIA_BASE_URL?.trim() ||
-      (isLocal ? "http://localhost:4566" : "")
+    publicBaseUrl: process.env.PUBLIC_MEDIA_BASE_URL?.trim() || ""
   },
   db: {
     host: required("DB_HOST"),

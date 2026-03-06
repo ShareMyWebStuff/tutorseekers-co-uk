@@ -12,9 +12,7 @@ export function getS3Client(): S3Client {
   }
 
   s3Client = new S3Client({
-    region: env.aws.region,
-    endpoint: env.isLocal ? env.aws.endpointUrl : undefined,
-    forcePathStyle: env.isLocal
+    region: env.aws.region
   });
 
   return s3Client;

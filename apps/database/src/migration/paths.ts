@@ -70,13 +70,13 @@ function toPosixPath(value: string): string {
 export const APP_ROOT = findDirectoryUpwards(
   CURRENT_FILE_DIR,
   (directory) =>
-    existsSync(path.join(directory, "migration", "database-deploy.txt")) &&
+    existsSync(path.join(directory, "src", "migration", "database-deploy.txt")) &&
     existsSync(path.join(directory, "src")),
   "database app root"
 );
 
 export const REPO_ROOT = findDirectoryUpwards(APP_ROOT, isMonorepoRoot, "monorepo root");
-export const MIGRATION_ROOT = path.join(APP_ROOT, "migration");
+export const MIGRATION_ROOT = path.join(APP_ROOT, "src", "migration");
 export const DEPLOY_FILE_PATH = path.join(MIGRATION_ROOT, "database-deploy.txt");
 
 export function toAppRelativePath(absolutePath: string): string {
@@ -84,11 +84,35 @@ export function toAppRelativePath(absolutePath: string): string {
 }
 
 export function resolveStoredMigrationPath(storedPath: string): string {
-  return path.isAbsolute(storedPath) ? storedPath : path.join(APP_ROOT, storedPath);
+  if (path.isAbsolute(storedPath)) {
+    return storedPath;
+  }
+
+  const directPath = path.join(APP_ROOT, storedPath);
+  if (existsSync(directPath)) {
+    return directPath;
+  }
+
+  const normalizedStoredPath = toPosixPath(storedPath);
+  if (normalizedStoredPath.startsWith("migration/")) {
+    const migratedPath = path.join(APP_ROOT, "src", normalizedStoredPath);
+    if (existsSync(migratedPath)) {
+      return migratedPath;
+    }
+  }
+
+  if (normalizedStoredPath.startsWith("src/migration/")) {
+    const legacyPath = path.join(APP_ROOT, normalizedStoredPath.replace(/^src\//, ""));
+    if (existsSync(legacyPath)) {
+      return legacyPath;
+    }
+  }
+
+  return directPath;
 }
 
 export function resolveMigrationSqlPaths(entry: DeployEntry): MigrationSqlPaths {
-  const basePath = path.join(MIGRATION_ROOT, entry.type, entry.name, entry.action);
+  const basePath = path.join(MIGRATION_ROOT, entry.type, entry.group, entry.name, entry.action);
   const installPath = path.join(basePath, "install.sql");
   const uninstallPath = path.join(basePath, "uninstall.sql");
 
@@ -99,4 +123,3 @@ export function resolveMigrationSqlPaths(entry: DeployEntry): MigrationSqlPaths 
     uninstallRelativePath: toAppRelativePath(uninstallPath)
   };
 }
-

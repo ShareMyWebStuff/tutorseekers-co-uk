@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
+import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type FooterLinkGroup = {
   title: string;
@@ -42,13 +44,23 @@ const footerLinkGroups: FooterLinkGroup[] = [
   }
 ];
 
-export function Footer() {
+export async function Footer() {
+  let logoHref = "/";
+  try {
+    const sessionMember = await getSessionMemberContext();
+    if (sessionMember?.userId) {
+      logoHref = memberActivityCenterRoute(sessionMember.userId);
+    }
+  } catch {
+    logoHref = "/";
+  }
+
   return (
     <footer className="w-full bg-[#1c4966] text-[#e7e9ec]">
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6">
         <div className="grid gap-8 py-12 md:grid-cols-2 lg:grid-cols-[minmax(0,2.0fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6">
           <div className="min-w-0">
-            <Link href="/" className="inline-block max-w-full">
+            <Link href={logoHref} className="inline-block max-w-full">
               <Image
                 src="/logo.png"
                 alt="TutorSeekers"

@@ -9,7 +9,7 @@ export async function runMigrateCommand(): Promise<void> {
 
   const deployEntries = await readDeployFile();
   if (deployEntries.length === 0) {
-    logInfo("No deploy rows found in migration/database-deploy.txt.");
+    logInfo("No deploy rows found in src/migration/database-deploy.txt.");
     return;
   }
 
@@ -41,6 +41,7 @@ export async function runMigrateCommand(): Promise<void> {
       await saveDeployRecord({
         deployId: entry.deployId,
         type: entry.type,
+        group: entry.group,
         name: entry.name,
         action: entry.action,
         status: "S",
@@ -59,6 +60,7 @@ export async function runMigrateCommand(): Promise<void> {
       await saveDeployRecord({
         deployId: entry.deployId,
         type: entry.type,
+        group: entry.group,
         name: entry.name,
         action: entry.action,
         status: "F",
@@ -76,4 +78,3 @@ export async function runMigrateCommand(): Promise<void> {
 
   logSuccess("Migration run completed.");
 }
-

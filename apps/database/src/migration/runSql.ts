@@ -25,6 +25,7 @@ export function splitSqlStatements(contents: string): string[] {
   let previousToken = "";
   let routineDefinition = false;
   let routineBeginDepth = 0;
+  let routineCaseDepth = 0;
   let pendingRoutineEnd = false;
 
   let inSingleQuote = false;
@@ -38,7 +39,21 @@ export function splitSqlStatements(contents: string): string[] {
       return;
     }
 
+    if (nextToken === "CASE") {
+      if (routineCaseDepth > 0) {
+        routineCaseDepth -= 1;
+      }
+      pendingRoutineEnd = false;
+      return;
+    }
+
     if (!nextToken || !CONTROL_END_KEYWORDS.has(nextToken)) {
+      if (routineCaseDepth > 0) {
+        routineCaseDepth -= 1;
+        pendingRoutineEnd = false;
+        return;
+      }
+
       if (routineBeginDepth > 0) {
         routineBeginDepth -= 1;
       }
@@ -58,11 +73,14 @@ export function splitSqlStatements(contents: string): string[] {
     if (previousToken === "CREATE" && ROUTINE_KINDS.has(token)) {
       routineDefinition = true;
       routineBeginDepth = 0;
+      routineCaseDepth = 0;
     }
 
     if (routineDefinition) {
       if (token === "BEGIN") {
         routineBeginDepth += 1;
+      } else if (token === "CASE") {
+        routineCaseDepth += 1;
       } else if (token === "END") {
         pendingRoutineEnd = true;
       }
@@ -273,4 +291,3 @@ export async function runSqlFile(filePath: string): Promise<number> {
 
   return statements.length;
 }
-

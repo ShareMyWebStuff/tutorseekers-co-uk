@@ -4,12 +4,18 @@ This workspace provides SQL-file migrations for MySQL using the monorepo DB pack
 
 ## Commands (from repo root)
 
-- `npm run db:migrate`: apply pending migrations from `migration/database-deploy.txt`.
+- `npm run db:migrate`: apply pending migrations from `src/migration/database-deploy.txt`.
 - `npm run db:delete`: rollback and remove the last tracked migration from `_database_deploy`.
 - `npm run db:reset`: destructive reset, then re-run all migrations (requires `--force` at CLI level; root script passes it).
 - `npm run db:seed`: run `seedStaticData`, `seedSubjects`, `seedDummyProductData` (no geo).
 - `npm run db:seed:geo`: run `seedGeoData` only.
 - `npm run db:seed:all`: run all seed groups in order: static -> geo -> subjects -> dummy.
+
+## Folder structure
+
+- `apps/database/src/migration/`: SQL install/uninstall files, deploy manifest, and migration runtime code.
+- `apps/database/src/migration/seed-data/`: seed-data runtime code.
+- `apps/database/data/`: CSV seed source files (includes `.gitkeep` so the folder is tracked).
 
 ## Environment
 
@@ -50,7 +56,7 @@ Defaults:
 
 ## Migration file layout
 
-`migration/database-deploy.txt` defines ordered rows:
+`src/migration/database-deploy.txt` defines ordered rows:
 
 - `DeployId | Type | Name | Action | Uninstall | Install | Rollback Action`
 - Blank lines and `--` comment lines are ignored.
@@ -58,8 +64,8 @@ Defaults:
 
 For each row:
 
-- install: `migration/<type>/<name>/<action>/install.sql`
-- uninstall: `migration/<type>/<name>/<action>/uninstall.sql`
+- install: `src/migration/<type>/<group>/<name>/<action>/install.sql`
+- uninstall: `src/migration/<type>/<group>/<name>/<action>/uninstall.sql`
 
 Types are:
 
@@ -69,7 +75,7 @@ Types are:
 
 ## How to add a migration
 
-1. Add a row to `migration/database-deploy.txt` with a new `DeployId`.
+1. Add a row to `src/migration/database-deploy.txt` with a new `DeployId`.
 2. Create install/uninstall SQL files in the expected folder.
 3. Run `npm run db:migrate`.
 
@@ -77,19 +83,36 @@ Example row:
 
 `1 | tables | better-auth-user | 00001-create-table | | Y |`
 
+## Media schema migrations
+
+The media domain now uses grouped tables under `src/migration/tables/user/`:
+
+- `user-media-profile`
+- `user-media-profile-rejection`
+- `user-media-auth`
+- `user-media-auth-rejection`
+- `user-media-exam`
+- `user-media-exam-rejection`
+
+Procedure updates are in:
+
+- `src/migration/procedures/media/sp-user-media-delete/`
+
+These rows are tracked in `src/migration/database-deploy.txt` and applied through the same `db:migrate` flow.
+
 ## Seed architecture
 
 Code structure:
 
 - `src/migration/*`: migration commands and SQL deployment logic.
-- `src/seed-data/config/config.ts`: seed config/env parsing.
-- `src/seed-data/seed/seed-static.ts`: static seed routine.
-- `src/seed-data/seed/seed-geo.ts`: geo seed routine.
-- `src/seed-data/seed/seed-subject.ts`: subject CSV seed routine.
-- `src/seed-data/utils/runner.ts`: seed orchestration.
-- `src/seed-data/loaders/loadCsv.ts`: reusable CSV bulk-load helper.
+- `src/migration/seed-data/config/config.ts`: seed config/env parsing.
+- `src/migration/seed-data/seed/seed-static.ts`: static seed routine.
+- `src/migration/seed-data/seed/seed-geo.ts`: geo seed routine.
+- `src/migration/seed-data/seed/seed-subject.ts`: subject CSV seed routine.
+- `src/migration/seed-data/utils/runner.ts`: seed orchestration.
+- `src/migration/seed-data/loaders/loadCsv.ts`: reusable CSV bulk-load helper.
+- `src/migration/seed-data/example-seed-runner.ts`: minimal example seed runner.
 - `data/`: CSV seed files (for example `data/sub_subject.csv` and `data/geo/geo-postcodes.csv`).
-- `migration/seed-data/`: optional seed SQL templates/docs.
 
 Seed routines:
 

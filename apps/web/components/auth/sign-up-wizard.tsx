@@ -53,6 +53,53 @@ const defaultValues: SignupWizardValues = {
   repeatPassword: ""
 };
 
+type OAuthSignupPayload = Pick<
+  SignupWizardValues,
+  | "accountType"
+  | "title"
+  | "gender"
+  | "preferredName"
+  | "firstName"
+  | "lastName"
+  | "addressLine1"
+  | "addressLine2"
+  | "town"
+  | "county"
+  | "postcode"
+  | "country"
+  | "safeguardingConfirmed"
+  | "over18Confirmed"
+  | "rightToWorkConfirmed"
+  | "noOtherAccountsConfirmed"
+  | "termsConfirmed"
+  | "agreedAccountChecks"
+>;
+
+function buildOAuthSignupPayload(values: SignupWizardValues): string {
+  const payload: OAuthSignupPayload = {
+    accountType: values.accountType,
+    title: values.title,
+    gender: values.gender,
+    preferredName: values.preferredName,
+    firstName: values.firstName,
+    lastName: values.lastName,
+    addressLine1: values.addressLine1,
+    addressLine2: values.addressLine2,
+    town: values.town,
+    county: values.county,
+    postcode: values.postcode,
+    country: values.country,
+    safeguardingConfirmed: values.safeguardingConfirmed,
+    over18Confirmed: values.over18Confirmed,
+    rightToWorkConfirmed: values.rightToWorkConfirmed,
+    noOtherAccountsConfirmed: values.noOtherAccountsConfirmed,
+    termsConfirmed: values.termsConfirmed,
+    agreedAccountChecks: values.agreedAccountChecks
+  };
+
+  return encodeURIComponent(JSON.stringify(payload));
+}
+
 function toFirstErrorPath(path: PropertyKey[]): string {
   const first = path[0];
   if (typeof first === "string" || typeof first === "number") {
@@ -199,7 +246,7 @@ export function SignUpWizard() {
 
     persistDraft(5);
 
-    const callbackURL = `/auth/oauth-complete?accountType=${encodeURIComponent(currentValues.accountType || "")}&agreedAccountChecks=${currentValues.agreedAccountChecks ? "1" : "0"}`;
+    const callbackURL = `/auth/oauth-complete?signup=${buildOAuthSignupPayload(currentValues)}`;
 
     startGoogleTransition(async () => {
       const { error: signInError } = await authClient.signIn.social({

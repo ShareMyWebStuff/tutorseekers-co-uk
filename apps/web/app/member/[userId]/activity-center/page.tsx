@@ -13,6 +13,7 @@ import {
 import { AccountVerificationAlert } from "@/components/member/account-verification-alert";
 import { ValidateChanges } from "@/components/member/validate-changes";
 import { getMemberRoleFlags } from "@/lib/member/account-type";
+import { memberProfileRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type ActivityCenterPageProps = {
@@ -25,33 +26,35 @@ type ActivityCard = {
   icon: IconType;
 };
 
-const activityCards: ActivityCard[] = [
-  {
-    title: "My Profile",
-    icon: ImProfile,
-    links: [
-      { label: "Create / Amend Profile", href: "/member/profile" },
-      { label: "Verification", href: "/member/verification" },
-      { label: "Messages", href: "/member/messages" },
-      { label: "Profile Visits", href: "/member/profile-visits" },
-      { label: "Favourites", href: "/member/favourites" }
-    ]
-  },
-  {
-    title: "Book your lesson",
-    icon: FaBookReader,
-    links: [
-      { label: "Reset Password", href: "/member/reset-password" },
-      { label: "Change Email", href: "/member/change-email" },
-      { label: "Settings", href: "/member/settings" }
-    ]
-  },
-  {
-    title: "My Business",
-    icon: FaBusinessTime,
-    links: [{ label: "Schedule or Diary", href: "/member/schedule" }]
-  }
-];
+function getActivityCards(userId: number): ActivityCard[] {
+  return [
+    {
+      title: "My Profile",
+      icon: ImProfile,
+      links: [
+        { label: "Create / Amend Profile", href: memberProfileRoute(userId) },
+        { label: "Verification", href: "/member/verification" },
+        { label: "Messages", href: "/member/messages" },
+        { label: "Profile Visits", href: "/member/profile-visits" },
+        { label: "Favourites", href: "/member/favourites" }
+      ]
+    },
+    {
+      title: "Book your lesson",
+      icon: FaBookReader,
+      links: [
+        { label: "Reset Password", href: "/member/reset-password" },
+        { label: "Change Email", href: "/member/change-email" },
+        { label: "Settings", href: "/member/settings" }
+      ]
+    },
+    {
+      title: "My Business",
+      icon: FaBusinessTime,
+      links: [{ label: "Schedule or Diary", href: "/member/schedule" }]
+    }
+  ];
+}
 
 function parseRouteUserId(rawUserId: string): number | null {
   if (!/^\d+$/.test(rawUserId)) {
@@ -76,6 +79,7 @@ export default async function ActivityCenterPage({ params }: ActivityCenterPageP
   }
 
   const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  const activityCards = getActivityCards(sessionMember.userId);
 
   return (
     <main className="flex-1 py-8 md:py-10">
