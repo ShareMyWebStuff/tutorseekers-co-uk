@@ -13,7 +13,10 @@ import {
 import { AccountVerificationAlert } from "@/components/member/account-verification-alert";
 import { ValidateChanges } from "@/components/member/validate-changes";
 import { getMemberRoleFlags } from "@/lib/member/account-type";
-import { memberProfileRoute } from "@/lib/member/profile-routes";
+import {
+  memberProfileRoute,
+  memberVerificationRoute
+} from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type ActivityCenterPageProps = {
@@ -33,7 +36,7 @@ function getActivityCards(userId: number): ActivityCard[] {
       icon: ImProfile,
       links: [
         { label: "Create / Amend Profile", href: memberProfileRoute(userId) },
-        { label: "Verification", href: "/member/verification" },
+        { label: "Verification", href: memberVerificationRoute(userId) },
         { label: "Messages", href: "/member/messages" },
         { label: "Profile Visits", href: "/member/profile-visits" },
         { label: "Favourites", href: "/member/favourites" }

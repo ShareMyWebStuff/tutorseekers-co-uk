@@ -196,10 +196,23 @@ export function MediaProfileViewClient({
                         Set active
                       </Button>
 
+                      {row.verifiedBy !== null ? <Badge variant="secondary">Verified</Badge> : null}
+
+                      {row.comment ? <Badge variant="warning">Changes requested</Badge> : null}
+
                       {activeId === row.mediaId ? (
                         <Badge variant="secondary">Active</Badge>
                       ) : null}
                     </div>
+
+                    {row.comment ? (
+                      <div className="rounded-md border border-[#e6b25c] bg-[#fff6e2] px-3 py-2">
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#ad6704]">
+                          Review note
+                        </p>
+                        <p className="whitespace-pre-wrap text-sm text-[#1c4966]">{row.comment}</p>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>

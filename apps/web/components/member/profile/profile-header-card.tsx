@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { StarRating } from "@/components/member/profile/star-rating";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -28,6 +29,11 @@ type ProfileHeaderCardProps = {
   reviewCount: number;
   headerStats: ProfileHeaderStat[];
   profilePhotoUrl?: string | null;
+  mediaReviewNotes?: Array<{
+    label: string;
+    comment: string;
+    href: string;
+  }>;
 };
 
 function getInitials(name: string): string {
@@ -95,7 +101,8 @@ export function ProfileHeaderCard({
   rating,
   reviewCount,
   headerStats,
-  profilePhotoUrl
+  profilePhotoUrl,
+  mediaReviewNotes = []
 }: ProfileHeaderCardProps) {
   const joined = getStatValue(headerStats, "Joined");
   const lastOnline = getStatValue(headerStats, "Last Online");
@@ -179,6 +186,34 @@ export function ProfileHeaderCard({
                 {reviewCount} review{reviewCount === 1 ? "" : "s"}
               </p>
             </div>
+
+            {mediaReviewNotes.length > 0 ? (
+              <div className="rounded-xl border border-[#e6b25c] bg-[#fff6e2] p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="warning">Changes requested</Badge>
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#ad6704]">
+                    Profile media review notes
+                  </p>
+                </div>
+
+                <div className="mt-3 space-y-3">
+                  {mediaReviewNotes.map((note) => (
+                    <div key={note.label} className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-[#1c4966]">{note.label}</p>
+                        <Link
+                          href={note.href}
+                          className="text-sm font-medium text-[#ad6704] underline underline-offset-2"
+                        >
+                          View
+                        </Link>
+                      </div>
+                      <p className="whitespace-pre-wrap text-sm text-[#1c4966]">{note.comment}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-[#1c4966]">Profile</h3>

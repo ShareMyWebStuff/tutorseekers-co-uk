@@ -89,7 +89,8 @@ export const AUTH_MEDIA_CAT_SEGMENTS = {
   "proof-of-id": mediaCategory.PROOF_OF_ID,
   "proof-of-address": mediaCategory.PROOF_OF_ADDRESS,
   dbs: mediaCategory.DBS,
-  photo: mediaCategory.AUTH_PHOTO
+  photo: mediaCategory.AUTH_PHOTO,
+  references: mediaCategory.REFERENCES
 } as const;
 
 export const MEDIA_TYPE_LABELS: Record<MediaTypeId, string> = {

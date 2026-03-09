@@ -39,6 +39,12 @@ type ProfileMediaRow = DbRow & {
   rejectedBy: number | string | null;
 };
 
+type ProfileMediaReviewSummaryRow = DbRow & {
+  mediaCatId: number | string;
+  mediaId: number | string;
+  comment: string | null;
+};
+
 type AuthMediaRow = DbRow & {
   mediaId: number | string;
   userId: number | string;
@@ -98,6 +104,11 @@ export type MediaProfileRecord = {
   previewUrl: string | null;
 };
 
+export type RejectedProfileMediaSummary = {
+  mediaCatId: MediaCategoryId;
+  comment: string;
+};
+
 export type MediaAuthRecord = {
   mediaId: number;
   userId: number;
@@ -150,6 +161,8 @@ export type GeoCountryOption = {
   country: string;
 };
 
+let geoCountryOptionsPromise: Promise<GeoCountryOption[]> | null = null;
+
 export type AuthMediaFetchResult = {
   rows: MediaAuthRecord[];
   allowedMediaTypes: readonly MediaTypeId[];
@@ -163,6 +176,14 @@ type MediaTableMetadata = {
     | "user_media_auth_rejection"
     | "user_media_exam_rejection";
 };
+
+type VerificationFlagColumn =
+  | "profilePhoto"
+  | "profileVideo"
+  | "photo"
+  | "photoId"
+  | "addressId"
+  | "dbs";
 
 function toNumber(value: unknown): number | null {
   return sanitizePositiveInteger(value);
@@ -238,6 +259,99 @@ function resolveMediaTable(mediaCatId: MediaCategoryId): MediaTableMetadata {
     tableName: "user_media_exam",
     rejectionTableName: "user_media_exam_rejection"
   };
+}
+
+function resolveUploadVerificationFlag(
+  mediaCatId: MediaCategoryId
+): VerificationFlagColumn | null {
+  if (mediaCatId === mediaCategory.PROFILE_PHOTO) {
+    return "profilePhoto";
+  }
+
+  if (mediaCatId === mediaCategory.TUTOR_VIDEO) {
+    return "profileVideo";
+  }
+
+  if (mediaCatId === mediaCategory.PROOF_OF_ID) {
+    return "photoId";
+  }
+
+  if (mediaCatId === mediaCategory.AUTH_PHOTO) {
+    return "photo";
+  }
+
+  if (mediaCatId === mediaCategory.PROOF_OF_ADDRESS) {
+    return "addressId";
+  }
+
+  if (mediaCatId === mediaCategory.DBS) {
+    return "dbs";
+  }
+
+  return null;
+}
+
+async function ensureUserVerificationRow(userId: number): Promise<void> {
+  await execute(
+    `
+      INSERT INTO user_verifications (
+        userId,
+        outstanding,
+        profilePhoto,
+        profileVideo,
+        photo_vs_photo_id,
+        photo,
+        photoId,
+        addressId,
+        dbs,
+        reference,
+        groupName,
+        addSubject,
+        profileTitle,
+        about,
+        qualCert
+      ) VALUES (
+        ?,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      )
+      ON DUPLICATE KEY UPDATE userId = VALUES(userId)
+    `,
+    [userId]
+  );
+}
+
+async function markVerificationPendingForUpload(
+  userId: number,
+  mediaCatId: MediaCategoryId
+): Promise<void> {
+  const flagColumn = resolveUploadVerificationFlag(mediaCatId);
+  if (!flagColumn) {
+    return;
+  }
+
+  await ensureUserVerificationRow(userId);
+  await execute(
+    `
+      UPDATE user_verifications
+      SET ${flagColumn} = true,
+          outstanding = true
+      WHERE userId = ?
+    `,
+    [userId]
+  );
 }
 
 async function maybeGetPreviewUrl(
@@ -382,6 +496,55 @@ export async function getMediaProfileRows(
       };
     })
   );
+}
+
+export async function getRejectedProfileMediaSummaries(
+  userId: number
+): Promise<RejectedProfileMediaSummary[]> {
+  const rows = await query<ProfileMediaReviewSummaryRow>(
+    `
+      SELECT
+        mp.mediaCatId,
+        mp.mediaId,
+        mpr.comment
+      FROM user_media_profile mp
+      INNER JOIN user_media_profile_rejection mpr ON mp.mediaId = mpr.mediaId
+      WHERE mp.userId = ?
+        AND mp.mediaCatId IN (?, ?)
+        AND mpr.comment IS NOT NULL
+      ORDER BY mp.mediaId DESC
+    `,
+    [userId, mediaCategory.PROFILE_PHOTO, mediaCategory.TUTOR_VIDEO]
+  );
+
+  const summaries = new Map<MediaCategoryId, RejectedProfileMediaSummary>();
+
+  for (const row of rows) {
+    const mediaCatId = toNumber(row.mediaCatId);
+    const comment = toNullableText(row.comment);
+    if (!mediaCatId || !comment) {
+      continue;
+    }
+
+    const normalizedMediaCatId = ensureMediaCategoryId(mediaCatId);
+    if (
+      normalizedMediaCatId !== mediaCategory.PROFILE_PHOTO &&
+      normalizedMediaCatId !== mediaCategory.TUTOR_VIDEO
+    ) {
+      continue;
+    }
+
+    if (!summaries.has(normalizedMediaCatId)) {
+      summaries.set(normalizedMediaCatId, {
+        mediaCatId: normalizedMediaCatId,
+        comment
+      });
+    }
+  }
+
+  return [mediaCategory.PROFILE_PHOTO, mediaCategory.TUTOR_VIDEO]
+    .map((mediaCatId) => summaries.get(mediaCatId) ?? null)
+    .filter((summary): summary is RejectedProfileMediaSummary => summary !== null);
 }
 
 async function getBlockedTypeForAuthCategory(
@@ -659,6 +822,8 @@ export async function createMediaUploadRequest(params: {
       contentType: params.contentType
     });
 
+    await markVerificationPendingForUpload(params.userId, params.mediaCatId);
+
     return {
       mediaId,
       slotNo,
@@ -675,7 +840,7 @@ export async function createMediaUploadRequest(params: {
   }
 }
 
-export async function getGeoCountryOptions(): Promise<GeoCountryOption[]> {
+async function loadGeoCountryOptions(): Promise<GeoCountryOption[]> {
   const rows = await query<CountryRow>(
     `
       SELECT countryId, ctryCode, country
@@ -698,6 +863,17 @@ export async function getGeoCountryOptions(): Promise<GeoCountryOption[]> {
       };
     })
     .filter((value): value is GeoCountryOption => value !== null);
+}
+
+export async function getGeoCountryOptions(): Promise<GeoCountryOption[]> {
+  if (!geoCountryOptionsPromise) {
+    geoCountryOptionsPromise = loadGeoCountryOptions().catch((error) => {
+      geoCountryOptionsPromise = null;
+      throw error;
+    });
+  }
+
+  return geoCountryOptionsPromise;
 }
 
 async function checkProcedureExists(name: string): Promise<boolean> {
@@ -814,6 +990,8 @@ async function clearActiveProfileMediaReference(
 }
 
 async function refreshUserVerificationFlags(userId: number): Promise<void> {
+  await ensureUserVerificationRow(userId);
+
   const rows = await query<DbRow & { mediaCatId: number | string; total: number | string }>(
     `
       SELECT mediaCatId, COUNT(*) AS total
@@ -847,11 +1025,6 @@ async function refreshUserVerificationFlags(userId: number): Promise<void> {
   const reference = (byCategory.get(mediaCategory.REFERENCES) ?? 0) > 0 ? 1 : 0;
   const qualCert = (byCategory.get(mediaCategory.EXAM_CERTIFICATE) ?? 0) > 0 ? 1 : 0;
 
-  const outstanding =
-    profilePhoto || profileVideo || photo || photoId || addressId || dbs || reference || qualCert
-      ? 1
-      : 0;
-
   await execute(
     `
       UPDATE user_verifications
@@ -864,10 +1037,32 @@ async function refreshUserVerificationFlags(userId: number): Promise<void> {
         photo = ?,
         reference = ?,
         qualCert = ?,
-        outstanding = ?
+        outstanding = CASE
+          WHEN ? OR ? OR ? OR ? OR ? OR ? OR ? OR ? OR photo_vs_photo_id OR groupName OR addSubject OR profileTitle OR about
+          THEN true
+          ELSE false
+        END
       WHERE userId = ?
     `,
-    [profilePhoto, profileVideo, photoId, addressId, dbs, photo, reference, qualCert, outstanding, userId]
+    [
+      profilePhoto,
+      profileVideo,
+      photoId,
+      addressId,
+      dbs,
+      photo,
+      reference,
+      qualCert,
+      profilePhoto,
+      profileVideo,
+      photoId,
+      addressId,
+      dbs,
+      photo,
+      reference,
+      qualCert,
+      userId
+    ]
   );
 }
 

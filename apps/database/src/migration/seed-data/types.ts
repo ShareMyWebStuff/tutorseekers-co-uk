@@ -1,6 +1,6 @@
 import type { DbRow, QueryParam } from "@acme/db";
 
-export type SeedMode = "default" | "geo" | "all";
+export type SeedMode = "default" | "geo" | "all" | "test-users";
 export type SeedTarget = "local" | "aws";
 export type SeedUploadMode = "local_copy" | "local_infile" | "s3";
 

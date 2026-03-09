@@ -10,6 +10,10 @@ This workspace provides SQL-file migrations for MySQL using the monorepo DB pack
 - `npm run db:seed`: run `seedStaticData`, `seedSubjects`, `seedDummyProductData` (no geo).
 - `npm run db:seed:geo`: run `seedGeoData` only.
 - `npm run db:seed:all`: run all seed groups in order: static -> geo -> subjects -> dummy.
+- `npm run db:seed:test-users`: create/update 300 synthetic accounts for local/dev:
+  - tutors: `tutor1@harmonydata.co.uk` ... `tutor100@harmonydata.co.uk`
+  - parents/guardians: `parent1@harmonydata.co.uk` ... `parent100@harmonydata.co.uk`
+  - students: `student1@harmonydata.co.uk` ... `student100@harmonydata.co.uk`
 
 ## Folder structure
 
@@ -108,6 +112,7 @@ Code structure:
 - `src/migration/seed-data/config/config.ts`: seed config/env parsing.
 - `src/migration/seed-data/seed/seed-static.ts`: static seed routine.
 - `src/migration/seed-data/seed/seed-geo.ts`: geo seed routine.
+- `src/migration/seed-data/seed/seed-test-users.ts`: Better Auth + tutor-profile test account seed routine.
 - `src/migration/seed-data/seed/seed-subject.ts`: subject CSV seed routine.
 - `src/migration/seed-data/utils/runner.ts`: seed orchestration.
 - `src/migration/seed-data/loaders/loadCsv.ts`: reusable CSV bulk-load helper.
@@ -118,8 +123,15 @@ Seed routines:
 
 - `seedStaticData(db, config)`
 - `seedGeoData(db, config)`
+- `seedTestUsers(db, config)`
 - `seedSubjects(db, config)`
 - `seedDummyProductData(db, config)`
+
+`seedTestUsers` notes:
+
+- Uses Better Auth `signUpEmail` flow and then applies `sp_better_auth_user_signup_upsert`.
+- Idempotent by email: existing `tutorN@harmonydata.co.uk` users are skipped for auth creation and profile data is upserted.
+- Default password is defined in one constant: `TEST_USER_DEFAULT_PASSWORD` in `seed-test-users.ts`.
 
 ### CSV bulk loading (`loadCsvToTable`)
 

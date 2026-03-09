@@ -23,11 +23,13 @@ import {
 type HeaderMobileMenuProps = {
   isSignedIn: boolean;
   outlineButtonClass: string;
+  homeHref: string;
 };
 
 export function HeaderMobileMenu({
   isSignedIn,
   outlineButtonClass,
+  homeHref,
 }: HeaderMobileMenuProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [studentsOpen, setStudentsOpen] = useState(false);
@@ -89,7 +91,7 @@ export function HeaderMobileMenu({
 
             <nav className="space-y-2">
               <Link
-                href="/"
+                href={homeHref}
                 className="block rounded-md px-2 py-2 hover:bg-primary-hover"
               >
                 Home

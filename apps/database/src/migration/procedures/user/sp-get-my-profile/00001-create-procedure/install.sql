@@ -14,6 +14,7 @@ BEGIN
   -- Retrieves users details, including their location
   SELECT
     ud.preferredName,
+    ud.town,
     l.location,
     ud.profileTitle,
     udu.profileTitle AS profileTitleError,
@@ -71,21 +72,33 @@ BEGIN
     mp.slotNo ASC,
     mp.mediaId ASC;
 
-  -- Retrieves tutors certificates and exams
+  -- Retrieves tutors certificates and exams.
   SELECT
+    ec.certificateId,
+    ec.mediaId,
     ec.institute,
     ec.level,
     ec.certificateYear,
+    ec.verifiedBy AS verifiedBy,
+    e.examId,
     e.subject,
     e.grade,
-    ece.comment
+    ece.comment,
+    me.mediaCatId,
+    me.mediaTypeId,
+    me.fileSuffix,
+    me.status AS mediaStatus,
+    me.verifiedBy AS mediaVerifiedBy
   FROM user_exam_certificate ec
   LEFT OUTER JOIN user_exam_certificate_error ece ON ec.certificateId = ece.certificateId
-  INNER JOIN user_exam e
+  LEFT OUTER JOIN user_exam e
     ON ec.userId = e.userId
    AND ec.certificateId = e.certificateId
+  LEFT OUTER JOIN user_media_exam me
+    ON ec.userId = me.userId
+   AND ec.mediaId = me.mediaId
   WHERE ec.userId = p_user_id
-  ORDER BY certificateYear DESC;
+  ORDER BY ec.certificateYear DESC, ec.certificateId DESC, e.examId ASC;
 
   -- Retrieves the tutors subjects they tutor in
   SELECT s.subjectId, ss.subject, s.subLevelId, sl.levelItem, inPerson, online

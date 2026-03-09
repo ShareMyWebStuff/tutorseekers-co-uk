@@ -11,6 +11,17 @@ import { Input } from "@/components/ui/input";
 
 const postLoginRedirectPath = "/auth/post-login";
 
+function getReadableSignInErrorMessage(error: unknown): string {
+  if (error && typeof error === "object" && "message" in error) {
+    const message = String(error.message || "").trim();
+    if (message.length > 0) {
+      return message;
+    }
+  }
+
+  return "Incorrect email or password.";
+}
+
 export function SignInForm() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -25,20 +36,25 @@ export function SignInForm() {
     const email = String(form.get("email") || "");
     const password = String(form.get("password") || "");
 
-    const { error: signInError } = await authClient.signIn.email({
-      email,
-      password,
-      callbackURL: postLoginRedirectPath
-    });
+    try {
+      const { error: signInError } = await authClient.signIn.email({
+        email,
+        password,
+        callbackURL: postLoginRedirectPath
+      });
 
-    if (signInError) {
-      setError(signInError.message || "Unable to sign in.");
+      if (signInError) {
+        setError(signInError.message || "Incorrect email or password.");
+        return;
+      }
+
+      router.push(postLoginRedirectPath);
+      router.refresh();
+    } catch (signInException) {
+      setError(getReadableSignInErrorMessage(signInException));
+    } finally {
       setIsLoading(false);
-      return;
     }
-
-    router.push(postLoginRedirectPath);
-    router.refresh();
   }
 
   async function onGoogleSignIn() {

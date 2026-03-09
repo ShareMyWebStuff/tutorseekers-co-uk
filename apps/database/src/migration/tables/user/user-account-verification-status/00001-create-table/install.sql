@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS `user_account_verification_status` (
+    `userId` INT UNSIGNED NOT NULL,
+    `validatedMobile` BOOLEAN NOT NULL DEFAULT FALSE,
+    `verified` BOOLEAN NOT NULL DEFAULT FALSE,
+    `idVerified` BOOLEAN NOT NULL DEFAULT FALSE,
+    `photoVerified` BOOLEAN NOT NULL DEFAULT FALSE,
+    `idPhotoVerified` BOOLEAN NOT NULL DEFAULT FALSE,
+    `addrVerified` BOOLEAN NOT NULL DEFAULT FALSE,
+    `dbsVerified` BOOLEAN NOT NULL DEFAULT FALSE,
+    `refsVerified` BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

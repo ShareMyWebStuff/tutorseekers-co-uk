@@ -10,10 +10,6 @@ import {
   type MediaCategoryId,
   type MediaTypeId
 } from "@/lib/member/media-constants";
-import {
-  membersProfileMediaAuthViewRoute,
-  type MemberProfileMediaAuthSegment
-} from "@/lib/member/profile-routes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,24 +17,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { uploadMediaFile } from "@/components/member/profile/media-upload-client-utils";
+import {
+  CountrySearchSelect,
+  type CountryOption
+} from "@/components/member/profile/country-search-select";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
-type CountryOption = {
-  countryId: number;
-  ctryCode: string;
-  country: string;
-};
-
 type MediaAuthAddClientProps = {
-  memberId: number;
-  mediaCatSegment: MemberProfileMediaAuthSegment;
   mediaCatId: MediaCategoryId;
   title: string;
   description: string;
   dragDropText: string;
   blockedMediaTypeId: MediaTypeId | null;
   countries: CountryOption[];
+  viewRoute: string;
+  authPhotoPromptText?: string;
 };
 
 function formatCurrentDateLabel(date = new Date()): string {
@@ -95,14 +89,14 @@ function isTypeBlocked(optionTypeId: MediaTypeId, blockedTypeId: MediaTypeId | n
 }
 
 export function MediaAuthAddClient({
-  memberId,
-  mediaCatSegment,
   mediaCatId,
   title,
   description,
   dragDropText,
   blockedMediaTypeId,
-  countries
+  countries,
+  viewRoute,
+  authPhotoPromptText
 }: MediaAuthAddClientProps) {
   const typeOptions = useMemo(() => getTypeOptions(mediaCatId), [mediaCatId]);
   const firstAvailableType = useMemo(
@@ -121,8 +115,7 @@ export function MediaAuthAddClient({
   const [isPending, startTransition] = useTransition();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const inputId = `media-auth-upload-${mediaCatSegment}`;
-  const viewRoute = membersProfileMediaAuthViewRoute(memberId, mediaCatSegment);
+  const inputId = `media-auth-upload-${mediaCatId}`;
 
   const requiresDocumentType =
     mediaCatId === mediaCategory.PROOF_OF_ID || mediaCatId === mediaCategory.PROOF_OF_ADDRESS;
@@ -135,7 +128,7 @@ export function MediaAuthAddClient({
       selectedTypeId === mediaType.ADDR_DRIVING_LICENCE);
 
   const canUpload = Boolean(selectedFile) && !isPending;
-  const authPhotoPrompt = formatCurrentDateLabel();
+  const authPhotoPrompt = authPhotoPromptText ?? formatCurrentDateLabel();
 
   useEffect(() => {
     setSelectedTypeId(firstAvailableType);
@@ -150,10 +143,6 @@ export function MediaAuthAddClient({
       URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
-
-  function onBrowseClick(): void {
-    fileInputRef.current?.click();
-  }
 
   function handleFilePicked(file: File | null): void {
     setErrorMessage(null);
@@ -313,25 +302,15 @@ export function MediaAuthAddClient({
               {requiresIssuingCountry ? (
                 <div className="space-y-2">
                   <Label htmlFor="issuingCountry">Issuing Country</Label>
-                  <Select
+                  <CountrySearchSelect
+                    id="issuingCountry"
+                    countries={countries}
                     value={selectedCountryId}
                     onValueChange={(value) => {
                       setErrorMessage(null);
                       setSelectedCountryId(value);
                     }}
-                  >
-                    <SelectTrigger id="issuingCountry">
-                      <SelectValue placeholder="Not Selected" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="0">Not Selected</SelectItem>
-                      {countries.map((country) => (
-                        <SelectItem key={country.countryId} value={String(country.countryId)}>
-                          {country.country}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  />
                 </div>
               ) : null}
 
@@ -403,9 +382,6 @@ export function MediaAuthAddClient({
                 accept="image/*"
                 onChange={(event) => handleFilePicked(event.target.files?.[0] ?? null)}
               />
-              <Button type="button" variant="outline" onClick={onBrowseClick}>
-                Click or Drag and Drop
-              </Button>
             </div>
 
             {errorMessage ? (

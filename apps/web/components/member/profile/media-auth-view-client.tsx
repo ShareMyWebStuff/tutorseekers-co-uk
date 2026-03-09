@@ -4,20 +4,13 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FaCheckCircle, FaTrash } from "react-icons/fa";
 
-import {
-  mediaAuthDelete,
-  mediaAuthGet
-} from "@/lib/member/media-actions";
+import { mediaAuthDelete, mediaAuthGet } from "@/lib/member/media-actions";
 import {
   MEDIA_TYPE_LABELS,
   mediaCategory,
   type MediaCategoryId,
   type MediaTypeId
 } from "@/lib/member/media-constants";
-import {
-  membersProfileMediaAuthAddRoute,
-  type MemberProfileMediaAuthSegment
-} from "@/lib/member/profile-routes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,13 +25,13 @@ import {
 } from "@/components/ui/dialog";
 
 type MediaAuthViewClientProps = {
-  memberId: number;
-  mediaCatSegment: MemberProfileMediaAuthSegment;
   title: string;
   description: string;
   mediaCatId: MediaCategoryId;
   slotLimit: number | null;
   initialRows: MediaAuthRecord[];
+  addRoute: string;
+  backHref?: string;
 };
 
 type MediaAuthRecord = {
@@ -59,13 +52,13 @@ type MediaAuthRecord = {
 };
 
 export function MediaAuthViewClient({
-  memberId,
-  mediaCatSegment,
   title,
   description,
   mediaCatId,
   slotLimit,
-  initialRows
+  initialRows,
+  addRoute,
+  backHref
 }: MediaAuthViewClientProps) {
   const router = useRouter();
   const [rows, setRows] = useState<MediaAuthRecord[]>(initialRows);
@@ -73,7 +66,6 @@ export function MediaAuthViewClient({
   const [deleteTarget, setDeleteTarget] = useState<MediaAuthRecord | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const addRoute = membersProfileMediaAuthAddRoute(memberId, mediaCatSegment);
 
   const canAdd = slotLimit === null ? true : rows.length < slotLimit;
 
@@ -170,7 +162,18 @@ export function MediaAuthViewClient({
                           Verified
                         </Badge>
                       ) : null}
+
+                      {row.comment ? <Badge variant="warning">Changes requested</Badge> : null}
                     </div>
+
+                    {row.comment ? (
+                      <div className="rounded-md border border-[#e6b25c] bg-[#fff6e2] px-3 py-2">
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[#ad6704]">
+                          Review note
+                        </p>
+                        <p className="whitespace-pre-wrap text-sm text-[#1c4966]">{row.comment}</p>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -189,7 +192,12 @@ export function MediaAuthViewClient({
             ) : null}
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Button type="button" variant="outline" onClick={() => router.back()} className="w-full sm:w-auto">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => (backHref ? router.push(backHref) : router.back())}
+                className="w-full sm:w-auto"
+              >
                 Back
               </Button>
               <Button

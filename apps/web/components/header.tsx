@@ -24,16 +24,19 @@ const outlineButtonClass =
 export async function Header() {
   let isSignedIn = false;
   let logoHref = "/";
+  let homeHref = "/";
   try {
     const sessionMember = await getSessionMemberContext();
     isSignedIn = Boolean(sessionMember?.userId);
     if (sessionMember?.userId) {
       logoHref = memberActivityCenterRoute(sessionMember.userId);
+      homeHref = logoHref;
     }
   } catch {
     // Auth is optional for initial render; fall back to signed-out UI.
     isSignedIn = false;
     logoHref = "/";
+    homeHref = "/";
   }
 
   return (
@@ -75,6 +78,7 @@ export async function Header() {
           <HeaderMobileMenu
             isSignedIn={isSignedIn}
             outlineButtonClass={outlineButtonClass}
+            homeHref={homeHref}
           />
         </div>
       </div>
@@ -84,7 +88,7 @@ export async function Header() {
       <div className="mx-auto hidden w-full max-w-[1280px] px-4 sm:px-6 md:flex lg:px-8">
         <nav className="flex items-center gap-2 py-3" aria-label="Primary navigation">
           <Button asChild variant="ghost" className="justify-start px-3 text-primary-foreground hover:bg-primary-hover">
-            <Link href="/">Home</Link>
+            <Link href={homeHref}>Home</Link>
           </Button>
 
           <DropdownMenu>

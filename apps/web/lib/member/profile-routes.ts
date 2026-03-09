@@ -10,7 +10,9 @@ export type MemberProfileMediaAuthSegment =
   | "proof-of-id"
   | "proof-of-address"
   | "dbs"
-  | "photo";
+  | "photo"
+  | "references";
+export type MemberVerificationMediaSegment = MemberProfileMediaAuthSegment;
 
 function stringifyUserId(userId: number | string): string {
   return String(userId).trim();
@@ -27,6 +29,14 @@ export function parseMemberUserIdParam(rawUserId: string): number | null {
 
 export function memberActivityCenterRoute(userId: number | string): string {
   return `/member/${encodeURIComponent(stringifyUserId(userId))}/activity-center`;
+}
+
+export function memberVerificationRoute(userId: number | string): string {
+  return `/member/${encodeURIComponent(stringifyUserId(userId))}/verification`;
+}
+
+export function memberVerificationReferencesRoute(userId: number | string): string {
+  return `${memberVerificationRoute(userId)}/references`;
 }
 
 export function memberProfileRoute(userId: number | string): string {
@@ -86,6 +96,20 @@ export function membersProfileMediaAuthAddRoute(
   mediaCat: MemberProfileMediaAuthSegment
 ): string {
   return `/members/${encodeURIComponent(stringifyUserId(memberId))}/profile/media/auth/${mediaCat}/add`;
+}
+
+export function memberAuthMediaViewRoute(
+  memberId: number | string,
+  mediaCat: MemberVerificationMediaSegment
+): string {
+  return `/member/${encodeURIComponent(stringifyUserId(memberId))}/auth/media/${mediaCat}/view`;
+}
+
+export function memberAuthMediaAddRoute(
+  memberId: number | string,
+  mediaCat: MemberVerificationMediaSegment
+): string {
+  return `/member/${encodeURIComponent(stringifyUserId(memberId))}/auth/media/${mediaCat}/add`;
 }
 
 export function membersProfileMediaExamsViewRoute(memberId: number | string): string {

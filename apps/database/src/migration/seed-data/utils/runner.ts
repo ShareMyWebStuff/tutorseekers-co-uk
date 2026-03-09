@@ -4,6 +4,7 @@ import { logInfo, logSuccess } from "../../../logger.js";
 import { loadSeedConfig } from "../config/config.js";
 import { seedDummyProductData } from "../dummy.js";
 import { seedGeoData } from "../seed/seed-geo.js";
+import { seedTestUsers } from "../seed/seed-test-users.js";
 import { seedStaticData } from "../seed/seed-static.js";
 import { seedSubjects } from "../seed/seed-subject.js";
 import type { SeedDb, SeedMode } from "../types.js";
@@ -29,6 +30,12 @@ export async function runSeedCommand(mode: SeedMode): Promise<void> {
 
   if (mode === "geo") {
     await runStep("seedGeoData", () => seedGeoData(db, config));
+    logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+    return;
+  }
+
+  if (mode === "test-users") {
+    await runStep("seedTestUsers", () => seedTestUsers(db, config));
     logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
     return;
   }

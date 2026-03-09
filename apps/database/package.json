@@ -13,6 +13,7 @@
     "seed": "npm run build && node dist/index.js seed",
     "seed:geo": "npm run build && node dist/index.js seed:geo",
     "seed:all": "npm run build && node dist/index.js seed:all",
+    "seed:test-users": "npm run build && node dist/index.js seed:test-users",
     "lint": "echo database lint",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf dist"

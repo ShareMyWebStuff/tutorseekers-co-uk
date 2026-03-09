@@ -29,10 +29,13 @@ import {
   getProfileHeaderData,
   getVerifiedActiveProfilePhotoUrl
 } from "@/lib/member/profile-data";
+import { mediaCategory } from "@/lib/member/media-constants";
+import { getRejectedProfileMediaSummaries } from "@/lib/member/media-service";
 import { getSubjectsFromProcedureResult } from "@/lib/member/subject-data";
 import {
   memberActivityCenterRoute,
   memberProfileRoute,
+  membersProfileMediaProfileViewRoute,
   parseMemberUserIdParam
 } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
@@ -63,10 +66,10 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
   const profileLanguages = getLanguagesFromProcedureResult(profileProcedureResult);
   const profileSubjects = getSubjectsFromProcedureResult(profileProcedureResult);
   const profileHeader = getProfileHeaderData(profileProcedureResult);
-  const profilePhotoUrl = await getVerifiedActiveProfilePhotoUrl(
-    profileProcedureResult,
-    sessionMember.userId
-  );
+  const [profilePhotoUrl, rejectedProfileMedia] = await Promise.all([
+    getVerifiedActiveProfilePhotoUrl(profileProcedureResult, sessionMember.userId),
+    getRejectedProfileMediaSummaries(sessionMember.userId)
+  ]);
 
   const accountType = parseAccountType(sessionMember.accountType ?? undefined);
   const visibility = getProfileSectionVisibility(accountType);
@@ -100,6 +103,14 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
               : DEFAULT_PROFILE_HEADER_STATS
           }
           profilePhotoUrl={profilePhotoUrl}
+          mediaReviewNotes={rejectedProfileMedia.map((item) => ({
+            label: item.mediaCatId === mediaCategory.PROFILE_PHOTO ? "Profile photo" : "Profile video",
+            comment: item.comment,
+            href: membersProfileMediaProfileViewRoute(
+              sessionMember.userId,
+              item.mediaCatId === mediaCategory.PROFILE_PHOTO ? "photo" : "video"
+            )
+          }))}
         />
 
         <AboutSectionCard userId={sessionMember.userId} aboutData={aboutData} />

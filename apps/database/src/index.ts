@@ -6,10 +6,19 @@ import { logError, logInfo, toErrorMessage } from "./logger.js";
 import { runDeleteCommand, runMigrateCommand, runResetCommand } from "./migration/index.js";
 import { runSeedCommand } from "./migration/seed-data/index.js";
 
-type SupportedCommand = "migrate" | "delete" | "reset" | "seed" | "seed:geo" | "seed:all";
+type SupportedCommand =
+  | "migrate"
+  | "delete"
+  | "reset"
+  | "seed"
+  | "seed:geo"
+  | "seed:all"
+  | "seed:test-users";
 
 function printUsage(): void {
-  logInfo("Usage: node dist/index.js <migrate|delete|reset|seed|seed:geo|seed:all> [--force]");
+  logInfo(
+    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:geo|seed:all|seed:test-users> [--force]"
+  );
 }
 
 function toSupportedCommand(value: string | undefined): SupportedCommand | null {
@@ -19,7 +28,8 @@ function toSupportedCommand(value: string | undefined): SupportedCommand | null 
     value === "reset" ||
     value === "seed" ||
     value === "seed:geo" ||
-    value === "seed:all"
+    value === "seed:all" ||
+    value === "seed:test-users"
   ) {
     return value;
   }
@@ -61,6 +71,9 @@ async function runCli(argv: string[]): Promise<number> {
       return 0;
     case "seed:all":
       await runSeedCommand("all");
+      return 0;
+    case "seed:test-users":
+      await runSeedCommand("test-users");
       return 0;
     default:
       printUsage();

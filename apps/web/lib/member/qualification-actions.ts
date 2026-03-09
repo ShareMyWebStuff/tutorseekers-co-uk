@@ -189,6 +189,33 @@ export async function saveQualificationForSession(
 
     await connection.execute(
       `
+        UPDATE user_media_exam
+        SET status = 'U',
+            verifiedBy = NULL
+        WHERE userId = ?
+          AND mediaId = ?
+          AND mediaCatId = ?
+          AND mediaTypeId = ?
+      `,
+      [
+        sessionMember.userId,
+        payload.mediaId,
+        mediaCategory.EXAM_CERTIFICATE,
+        mediaType.EXAM_CERTIFICATE
+      ]
+    );
+
+    await connection.execute(
+      `
+        DELETE FROM user_media_exam_rejection
+        WHERE userId = ?
+          AND mediaId = ?
+      `,
+      [sessionMember.userId, payload.mediaId]
+    );
+
+    await connection.execute(
+      `
         INSERT INTO user_exam (
           userId,
           certificateId,

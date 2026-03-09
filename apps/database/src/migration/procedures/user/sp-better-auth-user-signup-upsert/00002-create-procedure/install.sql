@@ -4,6 +4,7 @@ PROCEDURE : sp_better_auth_user_signup_upsert
 DESCRIPTION:
     Recreates procedure with explicit collation handling for LIKE checks
     against geo_locations to avoid mixed-collation runtime errors.
+    Also initializes seed-style account support rows with false/default values.
 */
 DROP PROCEDURE IF EXISTS `sp_better_auth_user_signup_upsert`;
 
@@ -41,7 +42,6 @@ BEGIN
     SET v_postcode_lookup = NULLIF(REPLACE(TRIM(IFNULL(p_postcode, "")), " ", ""), "");
     SET v_town_lookup = NULLIF(TRIM(IFNULL(p_town, "")), "");
 
-    -- 1) location LIKE postcode
     IF (v_postcode_lookup IS NOT NULL) THEN
         SELECT  locationId
         INTO    v_location_id
@@ -51,7 +51,6 @@ BEGIN
         LIMIT 1;
     END IF;
 
-    -- 2) location LIKE CONCAT(postcode, '%', town, '%')
     IF (IFNULL(v_location_id, 0) = 0 AND v_postcode_lookup IS NOT NULL AND v_town_lookup IS NOT NULL) THEN
         SELECT  locationId
         INTO    v_location_id
@@ -61,7 +60,6 @@ BEGIN
         LIMIT 1;
     END IF;
 
-    -- 3) location LIKE town
     IF (IFNULL(v_location_id, 0) = 0 AND v_town_lookup IS NOT NULL) THEN
         SELECT  locationId
         INTO    v_location_id
@@ -143,10 +141,34 @@ BEGIN
     DELETE FROM user_verifications WHERE userId = v_user_id;
     INSERT INTO user_verifications (
         userId, outstanding, profilePhoto, profileVideo, photo_vs_photo_id, photo, photoId,
-        addressId, dbs, reference, groupName, addSubject, profileTitle, about
+        addressId, dbs, reference, groupName, addSubject, profileTitle, about, qualCert
     ) VALUES (
-        v_user_id, false, false, false, false, false, false, false, false, false, false, false, false, false
+        v_user_id, false, false, false, false, false, false, false, false, false, false, false, false, false, false
     );
+
+    INSERT INTO user_account_verification_status (
+        userId,
+        validatedMobile,
+        verified,
+        idVerified,
+        photoVerified,
+        idPhotoVerified,
+        addrVerified,
+        dbsVerified,
+        refsVerified
+    ) VALUES (
+        v_user_id,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+    )
+    ON DUPLICATE KEY UPDATE
+        userId = VALUES(userId);
 
     COMMIT;
 END

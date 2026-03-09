@@ -309,10 +309,6 @@ export function MediaProfileAddClient({
     setCrop(nextCrop);
   }
 
-  function onBrowseClick(): void {
-    fileInputRef.current?.click();
-  }
-
   function onUploadClick(): void {
     if (!selectedFile) {
       setErrorMessage("Select a file first.");
@@ -491,9 +487,6 @@ export function MediaProfileAddClient({
                   void onFilePicked(event.target.files?.[0] ?? null);
                 }}
               />
-              <Button type="button" variant="outline" onClick={onBrowseClick}>
-                Click or Drag and Drop
-              </Button>
             </div>
 
             {errorMessage ? (

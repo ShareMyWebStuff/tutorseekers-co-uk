@@ -32,7 +32,7 @@ function getProfileAddCopy(mediaCatId: number): { title: string; description: st
   return {
     title: "Profile Photo Upload",
     description:
-      'To upload a profile photo. You can either click or drag a photo to the "Click or Drag and Drop" area. This will display the selected photo which you can clip to the required size.\nWhen you are happy with the photo in the "Photo Preview", press Upload which may take a few seconds to save the photo.',
+      "To upload a profile photo, click or drag a photo into the upload area below. This will display the selected photo which you can clip to the required size.\nWhen you are happy with the photo in the \"Photo Preview\", press Upload which may take a few seconds to save the photo.",
     dragDropText:
       "Drag and drop some files here, or click to select files (up to 1 images, max 8MB each)"
   };

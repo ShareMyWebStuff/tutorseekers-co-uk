@@ -2,8 +2,8 @@
 PROCEDURE : sp_better_auth_user_signup_upsert
 
 DESCRIPTION:
-    Upserts user_details during Better Auth signup, resolves searchLocationId
-    from geo_locations, and initializes related unseen/verifications rows.
+    Recreates procedure with explicit collation handling for LIKE checks
+    against geo_locations to avoid mixed-collation runtime errors.
 */
 DROP PROCEDURE IF EXISTS `sp_better_auth_user_signup_upsert`;
 
@@ -29,8 +29,8 @@ CREATE PROCEDURE sp_better_auth_user_signup_upsert
 )
 BEGIN
     DECLARE v_location_id       INT UNSIGNED DEFAULT 0;
-    DECLARE v_postcode_lookup   VARCHAR(32) DEFAULT NULL;
-    DECLARE v_town_lookup       VARCHAR(80) DEFAULT NULL;
+    DECLARE v_postcode_lookup   VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL;
+    DECLARE v_town_lookup       VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL;
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -46,7 +46,7 @@ BEGIN
         SELECT  locationId
         INTO    v_location_id
         FROM    geo_locations
-        WHERE   location LIKE v_postcode_lookup
+        WHERE   location COLLATE utf8mb4_unicode_ci LIKE v_postcode_lookup COLLATE utf8mb4_unicode_ci
         ORDER BY locationId ASC
         LIMIT 1;
     END IF;
@@ -56,7 +56,7 @@ BEGIN
         SELECT  locationId
         INTO    v_location_id
         FROM    geo_locations
-        WHERE   location LIKE CONCAT(v_postcode_lookup, "%", v_town_lookup, "%")
+        WHERE   location COLLATE utf8mb4_unicode_ci LIKE CONCAT(v_postcode_lookup, "%", v_town_lookup, "%") COLLATE utf8mb4_unicode_ci
         ORDER BY locationId ASC
         LIMIT 1;
     END IF;
@@ -66,7 +66,7 @@ BEGIN
         SELECT  locationId
         INTO    v_location_id
         FROM    geo_locations
-        WHERE   location LIKE v_town_lookup
+        WHERE   location COLLATE utf8mb4_unicode_ci LIKE v_town_lookup COLLATE utf8mb4_unicode_ci
         ORDER BY locationId ASC
         LIMIT 1;
     END IF;

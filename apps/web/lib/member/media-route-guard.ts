@@ -5,11 +5,15 @@ import { redirect } from "next/navigation";
 import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   memberActivityCenterRoute,
+  memberVerificationRoute,
   parseMemberUserIdParam
 } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
-export async function requireTutorMediaRouteAccess(rawMemberId: string): Promise<{ userId: number }> {
+async function requireTutorOwnedRouteAccess(
+  rawMemberId: string,
+  redirectPathForUser: (userId: number) => string
+): Promise<{ userId: number }> {
   const sessionMember = await getSessionMemberContext();
   if (!sessionMember) {
     redirect("/");
@@ -17,7 +21,7 @@ export async function requireTutorMediaRouteAccess(rawMemberId: string): Promise
 
   const routeMemberId = parseMemberUserIdParam(rawMemberId);
   if (!routeMemberId || routeMemberId !== sessionMember.userId) {
-    redirect(`/members/${sessionMember.userId}/profile/media/profile/photo/view`);
+    redirect(redirectPathForUser(sessionMember.userId));
   }
 
   const roleFlags = getMemberRoleFlags(sessionMember.accountType);
@@ -26,4 +30,17 @@ export async function requireTutorMediaRouteAccess(rawMemberId: string): Promise
   }
 
   return { userId: sessionMember.userId };
+}
+
+export async function requireTutorMediaRouteAccess(rawMemberId: string): Promise<{ userId: number }> {
+  return requireTutorOwnedRouteAccess(
+    rawMemberId,
+    (userId) => `/members/${userId}/profile/media/profile/photo/view`
+  );
+}
+
+export async function requireTutorVerificationRouteAccess(
+  rawMemberId: string
+): Promise<{ userId: number }> {
+  return requireTutorOwnedRouteAccess(rawMemberId, memberVerificationRoute);
 }

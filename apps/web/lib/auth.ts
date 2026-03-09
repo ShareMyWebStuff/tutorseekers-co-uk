@@ -11,6 +11,7 @@ import {
   sendVerifyEmail,
   sendWelcomeEmail
 } from "@/lib/email/auth-email";
+import { ensureBootstrapRowsForAuthUserId } from "@/lib/member/account-bootstrap";
 
 const env = getAuthEnv();
 
@@ -112,5 +113,14 @@ export const auth = betterAuth({
       }
     }
   },
-  plugins: [nextCookies()]
+  plugins: [nextCookies()],
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          await ensureBootstrapRowsForAuthUserId(user.id);
+        }
+      }
+    }
+  }
 });
