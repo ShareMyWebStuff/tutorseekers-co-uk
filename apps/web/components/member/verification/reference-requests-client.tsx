@@ -58,9 +58,11 @@ function getStatusPresentation(
 ): { label: string; tone: "success" | "secondary" | "destructive"; note: string } {
   if (request.state === "completed") {
     return {
-      label: "Received",
-      tone: "success",
-      note: "This referee has completed the reference form."
+      label: request.isVerified ? "Verified" : "Received",
+      tone: request.isVerified ? "success" : "secondary",
+      note: request.isVerified
+        ? "This reference has been reviewed and accepted."
+        : "This referee has completed the reference form and it is waiting for review."
     };
   }
 
@@ -205,7 +207,9 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
         <AlertDescription>
           {progress.hasEnoughResponses
             ? "Your required references are complete."
-            : "Add at least two referees and send them a request so they can respond securely online."}
+            : progress.hasEnoughSubmittedResponses
+              ? "We have received the required references and the team will review them next."
+              : "Add at least two referees and send them a request so they can respond securely online."}
         </AlertDescription>
       </Alert>
 

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
+import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
 
 type FooterLinkGroup = {
   title: string;
@@ -34,12 +35,12 @@ const footerLinkGroups: FooterLinkGroup[] = [
   {
     title: "Popular Subjects",
     links: [
-      { label: "Maths", href: "/subjects/maths" },
-      { label: "English", href: "/subjects/english" },
-      { label: "Biology", href: "/subjects/biology" },
-      { label: "Chemistry", href: "/subjects/chemistry" },
-      { label: "Physics", href: "/subjects/physics" },
-      { label: "French", href: "/subjects/french" }
+      { label: "Maths", href: buildTutorSubjectRoute("maths") },
+      { label: "English", href: buildTutorSubjectRoute("english") },
+      { label: "Biology", href: buildTutorSubjectRoute("biology") },
+      { label: "Chemistry", href: buildTutorSubjectRoute("chemistry") },
+      { label: "Physics", href: buildTutorSubjectRoute("physics") },
+      { label: "French", href: buildTutorSubjectRoute("french") }
     ]
   }
 ];

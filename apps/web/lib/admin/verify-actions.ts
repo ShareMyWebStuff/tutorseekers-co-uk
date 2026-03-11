@@ -9,6 +9,14 @@ import {
   type MediaCategoryId,
   type MediaTypeId
 } from "@/lib/member/media-constants";
+import { syncReferenceVerificationState } from "@/lib/member/reference-data";
+import {
+  referenceHowLongOptions,
+  referenceRatingOptions,
+  referenceRelationshipOptions,
+  referenceTitleOptions,
+  referenceYesNoOptions
+} from "@/lib/member/reference-schema";
 import { createMediaDownloadSignedUrl } from "@/lib/member/media-storage";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import type {
@@ -19,6 +27,7 @@ import type {
   AdminVerifyDbsGroup,
   AdminVerifyMediaItem,
   AdminVerifyPhotoVsIdItem,
+  AdminVerifyReferenceItem,
   AdminVerifyProfileTitleItem,
   ValidateChangesCounts
 } from "@/lib/admin/verify-models";
@@ -73,6 +82,35 @@ type ProfileTitleRow = DbRow & {
   currentProfileTitle?: unknown;
   profileTitleNew?: unknown;
   profileTitleError?: unknown;
+};
+
+type ReferenceReviewRow = DbRow & {
+  referenceId?: unknown;
+  userId?: unknown;
+  refereeTitle?: unknown;
+  refereeFirstName?: unknown;
+  refereeLastName?: unknown;
+  refereeEmail?: unknown;
+  responseTitle?: unknown;
+  responseFirstName?: unknown;
+  responseLastName?: unknown;
+  address1?: unknown;
+  address2?: unknown;
+  town?: unknown;
+  county?: unknown;
+  postcode?: unknown;
+  phone?: unknown;
+  relationship?: unknown;
+  howLong?: unknown;
+  trustworthy?: unknown;
+  reliable?: unknown;
+  timekeeping?: unknown;
+  taughtBefore?: unknown;
+  lessons?: unknown;
+  favourable?: unknown;
+  safeguarding?: unknown;
+  comment?: unknown;
+  submittedDate?: unknown;
 };
 
 type CertificateRow = DbRow & {
@@ -197,6 +235,15 @@ const profileTitleRejectSchema = profileTitleAcceptSchema.extend({
   reason: z.string().trim().min(1).max(1000)
 });
 
+const referenceActionSchema = z.object({
+  referenceId: z.number().int().positive(),
+  userId: z.number().int().positive()
+});
+
+const referenceRejectSchema = referenceActionSchema.extend({
+  reason: z.string().trim().min(1).max(1000)
+});
+
 function toPositiveInteger(value: unknown): number | null {
   if (typeof value === "number" && Number.isInteger(value) && value > 0) {
     return value;
@@ -266,6 +313,30 @@ function toNullableDate(value: unknown): string | null {
   }
 
   return null;
+}
+
+function mapChoiceLabel(
+  options: ReadonlyArray<{ value: number; label: string }>,
+  value: unknown,
+  fallback = "Not provided"
+): string {
+  const normalizedValue =
+    typeof value === "number" ? value : Number.parseInt(toText(value), 10);
+  if (!Number.isInteger(normalizedValue)) {
+    return fallback;
+  }
+
+  return options.find((option) => option.value === normalizedValue)?.label ?? fallback;
+}
+
+function mapReferenceTitleLabel(value: unknown): string {
+  const normalizedValue =
+    typeof value === "number" ? value : Number.parseInt(toText(value), 10);
+  if (!Number.isInteger(normalizedValue) || normalizedValue < 1) {
+    return "";
+  }
+
+  return referenceTitleOptions[normalizedValue - 1] ?? "";
 }
 
 async function requireAdminActionUserId(): Promise<number> {
@@ -636,7 +707,18 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
             AND ul2.verified = false
         ) AS verifyAccPhotoCnt,
         SUM(CASE WHEN uv.addressId = true THEN 1 ELSE 0 END) AS verifyAccAddressCnt,
-        SUM(CASE WHEN uv.reference = true THEN 1 ELSE 0 END) AS verifyAccReferenceCnt,
+        (
+          SELECT COUNT(DISTINCT rr.userId)
+          FROM user_reference_requested rr
+          INNER JOIN user_reference_response rsp
+            ON rsp.referenceId = rr.referenceId
+           AND rsp.userId = rr.userId
+          LEFT JOIN user_reference_reject rj
+            ON rj.referenceId = rr.referenceId
+           AND rj.userId = rr.userId
+          WHERE rr.verifiedBy IS NULL
+            AND rj.referenceId IS NULL
+        ) AS verifyAccReferenceCnt,
         SUM(CASE WHEN uv.dbs = true THEN 1 ELSE 0 END) AS verifyDbsCnt,
         (
           SELECT COUNT(DISTINCT mp.userId)
@@ -1074,6 +1156,90 @@ export async function getVerifyProfileTitleItemsAction(): Promise<AdminVerifyPro
       };
     })
     .filter((row): row is AdminVerifyProfileTitleItem => row !== null);
+}
+
+export async function getVerifyReferenceItemsAction(): Promise<AdminVerifyReferenceItem[]> {
+  const rows = await query<ReferenceReviewRow>(
+    `
+      SELECT
+        rr.referenceId,
+        rr.userId,
+        rr.title AS refereeTitle,
+        rr.firstname AS refereeFirstName,
+        rr.lastname AS refereeLastName,
+        rr.email AS refereeEmail,
+        rsp.title AS responseTitle,
+        rsp.firstName AS responseFirstName,
+        rsp.lastName AS responseLastName,
+        rsp.address1,
+        rsp.address2,
+        rsp.town,
+        rsp.county,
+        rsp.postcode,
+        rsp.phone,
+        rsp.relationship,
+        rsp.howLong,
+        rsp.trustworthy,
+        rsp.reliable,
+        rsp.timekeeping,
+        rsp.taughtBefore,
+        rsp.lessons,
+        rsp.favourable,
+        rsp.safeguarding,
+        rsp.comment,
+        rsp.createDate AS submittedDate
+      FROM user_reference_requested rr
+      INNER JOIN user_reference_response rsp
+        ON rsp.referenceId = rr.referenceId
+       AND rsp.userId = rr.userId
+      LEFT JOIN user_reference_reject rj
+        ON rj.referenceId = rr.referenceId
+       AND rj.userId = rr.userId
+      WHERE rr.verifiedBy IS NULL
+        AND rj.referenceId IS NULL
+      ORDER BY rr.userId ASC, rr.referenceId ASC
+    `
+  );
+
+  return rows
+    .map((row) => {
+      const referenceId = toPositiveInteger(row.referenceId);
+      const userId = toPositiveInteger(row.userId);
+
+      if (!referenceId || !userId) {
+        return null;
+      }
+
+      return {
+        referenceId,
+        userId,
+        refereeTitle: toText(row.refereeTitle),
+        refereeFirstName: toText(row.refereeFirstName),
+        refereeLastName: toText(row.refereeLastName),
+        refereeEmail: toText(row.refereeEmail),
+        responseTitle: mapReferenceTitleLabel(row.responseTitle),
+        responseFirstName: toText(row.responseFirstName),
+        responseLastName: toText(row.responseLastName),
+        address1: toText(row.address1),
+        address2: toText(row.address2),
+        town: toText(row.town),
+        county: toText(row.county),
+        postcode: toText(row.postcode),
+        phone: toText(row.phone),
+        relationshipLabel: mapChoiceLabel(referenceRelationshipOptions, row.relationship),
+        howLongLabel: mapChoiceLabel(referenceHowLongOptions, row.howLong),
+        trustworthyLabel: mapChoiceLabel(referenceRatingOptions, row.trustworthy),
+        reliableLabel: mapChoiceLabel(referenceRatingOptions, row.reliable),
+        timekeepingLabel: mapChoiceLabel(referenceRatingOptions, row.timekeeping),
+        taughtBeforeLabel: mapChoiceLabel(referenceYesNoOptions, row.taughtBefore),
+        lessonsLabel: mapChoiceLabel(referenceYesNoOptions, row.lessons),
+        favourableLabel: mapChoiceLabel(referenceRatingOptions, row.favourable),
+        safeguardingLabel: mapChoiceLabel(referenceYesNoOptions, row.safeguarding),
+        comment: toText(row.comment),
+        submittedDate: toNullableDate(row.submittedDate)
+      };
+    })
+    .filter((row): row is AdminVerifyReferenceItem => row !== null);
 }
 
 export async function acceptVerifyProfilePhotoAction(input: unknown): Promise<AdminActionResult> {
@@ -1603,6 +1769,72 @@ export async function rejectVerifyCertificateAction(input: unknown): Promise<Adm
     );
 
     await setVerificationFlag(parsed.data.userId, "qualCert", await hasPendingCertificates(parsed.data.userId));
+  });
+}
+
+export async function acceptVerifyReferenceAction(input: unknown): Promise<AdminActionResult> {
+  const parsed = referenceActionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid reference payload." };
+  }
+
+  return withActionSafety(async (adminUserId) => {
+    await execute(
+      `
+        UPDATE user_reference_requested
+        SET status = 'V',
+            verifiedBy = ?
+        WHERE referenceId = ?
+          AND userId = ?
+      `,
+      [adminUserId, parsed.data.referenceId, parsed.data.userId]
+    );
+
+    await execute("DELETE FROM user_reference_reject WHERE userId = ? AND referenceId = ?", [
+      parsed.data.userId,
+      parsed.data.referenceId
+    ]);
+
+    await syncReferenceVerificationState(parsed.data.userId);
+  });
+}
+
+export async function rejectVerifyReferenceAction(input: unknown): Promise<AdminActionResult> {
+  const parsed = referenceRejectSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "A reject reason is required." };
+  }
+
+  return withActionSafety(async () => {
+    await execute(
+      `
+        INSERT INTO user_reference_reject (referenceId, userId, rejectReason)
+        VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          userId = VALUES(userId),
+          rejectReason = VALUES(rejectReason),
+          createDate = CURRENT_TIMESTAMP
+      `,
+      [parsed.data.referenceId, parsed.data.userId, parsed.data.reason]
+    );
+
+    await execute(
+      `
+        UPDATE user_reference_requested
+        SET status = 'N',
+            verifiedBy = NULL
+        WHERE referenceId = ?
+          AND userId = ?
+      `,
+      [parsed.data.referenceId, parsed.data.userId]
+    );
+
+    await execute(
+      "DELETE FROM user_reference_response WHERE referenceId = ? AND userId = ?",
+      [parsed.data.referenceId, parsed.data.userId]
+    );
+
+    await syncReferenceVerificationState(parsed.data.userId);
   });
 }
 

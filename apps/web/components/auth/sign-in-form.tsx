@@ -5,11 +5,10 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { resolvePostLoginRedirectPath } from "@/lib/auth-routes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-const postLoginRedirectPath = "/auth/post-login";
 
 function getReadableSignInErrorMessage(error: unknown): string {
   if (error && typeof error === "object" && "message" in error) {
@@ -22,10 +21,15 @@ function getReadableSignInErrorMessage(error: unknown): string {
   return "Incorrect email or password.";
 }
 
-export function SignInForm() {
+type SignInFormProps = {
+  redirectTo?: string | null;
+};
+
+export function SignInForm({ redirectTo }: SignInFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const postLoginRedirectPath = resolvePostLoginRedirectPath(redirectTo);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

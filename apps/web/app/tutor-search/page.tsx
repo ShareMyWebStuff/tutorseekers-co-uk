@@ -1,0 +1,82 @@
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+import { TutorSearchCard } from "@/components/search/tutor-search-card";
+import { TutorSearchForm } from "@/components/search/tutor-search-form";
+import { TutorSearchPagination } from "@/components/search/tutor-search-pagination";
+import { buildTutorSearchHref } from "@/lib/search/tutor-search-shared";
+import { getTutorSearchPageData } from "@/lib/search/tutor-search-service";
+
+type TutorSearchPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function TutorSearchPage({
+  searchParams
+}: TutorSearchPageProps) {
+  const pageData = await getTutorSearchPageData(await searchParams);
+  const returnHref = buildTutorSearchHref(pageData.criteria);
+
+  return (
+    <main className="flex-1 py-8 md:py-10">
+      <section className="mx-auto w-full max-w-[1280px] space-y-6 px-4 md:px-6">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-semibold text-[#1c4966]">Tutor Search</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">
+            Search by subject, level, format, price, and real teaching availability.
+          </p>
+        </div>
+
+        <TutorSearchForm
+          variant="filters"
+          initialCriteria={pageData.criteria}
+          initialSubject={pageData.selectedSubject}
+          initialLevels={pageData.levelOptions}
+        />
+
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-lg font-semibold text-[#1c4966]">
+              {pageData.totalCount} tutor{pageData.totalCount === 1 ? "" : "s"} found
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Page {pageData.currentPage} of {pageData.totalPages}
+            </p>
+          </div>
+
+          <TutorSearchPagination
+            criteria={pageData.criteria}
+            currentPage={pageData.currentPage}
+            totalPages={pageData.totalPages}
+          />
+        </div>
+
+        {pageData.results.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#d4dce4] bg-white p-8 text-center">
+            <h2 className="text-xl font-semibold text-[#1c4966]">No tutors matched this search</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Try widening the subject level, removing the location filter, or broadening the price range.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5">
+            {pageData.results.map((tutor) => (
+              <TutorSearchCard
+                key={tutor.userId}
+                tutor={tutor}
+                selectedSubjectLabel={pageData.selectedSubject?.subject ?? null}
+                returnHref={returnHref}
+              />
+            ))}
+          </div>
+        )}
+
+        <TutorSearchPagination
+          criteria={pageData.criteria}
+          currentPage={pageData.currentPage}
+          totalPages={pageData.totalPages}
+        />
+      </section>
+    </main>
+  );
+}

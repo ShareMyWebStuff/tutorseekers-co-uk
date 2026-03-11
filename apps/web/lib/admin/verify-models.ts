@@ -181,3 +181,31 @@ export type AdminVerifyProfileTitleItem = {
   profileTitleError: string | null;
 };
 
+export type AdminVerifyReferenceItem = {
+  referenceId: number;
+  userId: number;
+  refereeTitle: string;
+  refereeFirstName: string;
+  refereeLastName: string;
+  refereeEmail: string;
+  responseTitle: string;
+  responseFirstName: string;
+  responseLastName: string;
+  address1: string;
+  address2: string;
+  town: string;
+  county: string;
+  postcode: string;
+  phone: string;
+  relationshipLabel: string;
+  howLongLabel: string;
+  trustworthyLabel: string;
+  reliableLabel: string;
+  timekeepingLabel: string;
+  taughtBeforeLabel: string;
+  lessonsLabel: string;
+  favourableLabel: string;
+  safeguardingLabel: string;
+  comment: string;
+  submittedDate: string | null;
+};

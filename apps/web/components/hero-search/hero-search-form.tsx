@@ -27,24 +27,17 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
+import {
+  getTutorSubjectLevelsAction,
+  searchTutorSubjectsAction
+} from "@/lib/search/tutor-search-actions";
+import {
+  buildTutorSearchHref,
+  createTutorSubjectSlug,
+  type TutorSearchLevelGroup,
+  type TutorSearchSubjectSuggestion
+} from "@/lib/search/tutor-search-shared";
 import { cn } from "@/lib/utils";
-
-type SubjectSuggestion = {
-  subjectId: number;
-  subject: string;
-};
-
-type SubjectLevelItem = {
-  levelItemId: number;
-  levelItemTitle: string;
-  order: number;
-};
-
-type SubjectLevel = {
-  levelId: number;
-  levelTitle: string;
-  items: SubjectLevelItem[];
-};
 
 const heroSearchSchema = z
   .object({
@@ -74,6 +67,7 @@ export function HeroSearchForm() {
   const router = useRouter();
   const listboxId = useId();
   const blurTimeoutRef = useRef<number | null>(null);
+  const requestIdRef = useRef(0);
 
   const form = useForm<HeroSearchFormValues>({
     resolver: zodResolver(heroSearchSchema),
@@ -88,21 +82,22 @@ export function HeroSearchForm() {
   });
 
   const [subjectInput, setSubjectInput] = useState("");
-  const [subjectSuggestions, setSubjectSuggestions] = useState<SubjectSuggestion[]>([]);
-  const [selectedSubject, setSelectedSubject] = useState<SubjectSuggestion | null>(null);
+  const [subjectSuggestions, setSubjectSuggestions] = useState<TutorSearchSubjectSuggestion[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState<TutorSearchSubjectSuggestion | null>(null);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const [isSubjectsLoading, setIsSubjectsLoading] = useState(false);
-  const [subjectError, setSubjectError] = useState<string | null>(null);
+  const [subjectLookupError, setSubjectLookupError] = useState<string | null>(null);
 
-  const [levels, setLevels] = useState<SubjectLevel[]>([]);
+  const [levels, setLevels] = useState<TutorSearchLevelGroup[]>([]);
   const [isLevelsLoading, setIsLevelsLoading] = useState(false);
   const [levelsError, setLevelsError] = useState<string | null>(null);
 
   const locationMode = form.watch("locationMode");
   const postcodeValue = form.watch("postcode") ?? "";
+  const currentSubjectId = form.watch("subjectId");
+  const currentLevelId = form.watch("levelId");
   const isOnlineMode = locationMode === "online";
-
   const showSuggestionList = isSuggestionsOpen && subjectSuggestions.length > 0;
 
   async function fetchLevels(subjectId: number) {
@@ -110,34 +105,9 @@ export function HeroSearchForm() {
     setLevelsError(null);
 
     try {
-      const response = await fetch(`/api/subjects/${subjectId}/levels`, { method: "GET" });
-      if (!response.ok) {
-        throw new Error("Unable to load levels.");
-      }
-
-      const payload = (await response.json()) as {
-        levels: Array<{
-          levelId: number;
-          levelTitle: string;
-          items: Array<{ levelItemId: number; levelItemTitle: string; order: number }>;
-        }>;
-      };
-      setLevels(
-        payload.levels.map((level) => ({
-          levelId: level.levelId,
-          levelTitle: level.levelTitle,
-          items: level.items
-            .slice()
-            .sort((left, right) => left.order - right.order)
-            .map((item) => ({
-              levelItemId: item.levelItemId,
-              levelItemTitle: item.levelItemTitle,
-              order: item.order
-            }))
-        }))
-      );
-    } catch (error) {
-      console.error(error);
+      const nextLevels = await getTutorSubjectLevelsAction(subjectId);
+      setLevels(nextLevels);
+    } catch {
       setLevels([]);
       setLevelsError("Unable to load subject levels right now.");
     } finally {
@@ -154,13 +124,13 @@ export function HeroSearchForm() {
     setLevelsError(null);
   }
 
-  function selectSubject(subject: SubjectSuggestion) {
+  function selectSubject(subject: TutorSearchSubjectSuggestion) {
     setSelectedSubject(subject);
     setSubjectInput(subject.subject);
     setSubjectSuggestions([]);
     setIsSuggestionsOpen(false);
     setActiveSuggestionIndex(-1);
-    setSubjectError(null);
+    setSubjectLookupError(null);
     form.setValue("subjectId", String(subject.subjectId), {
       shouldValidate: form.formState.isSubmitted,
       shouldDirty: true
@@ -182,44 +152,43 @@ export function HeroSearchForm() {
       setActiveSuggestionIndex(-1);
       setIsSuggestionsOpen(false);
       setIsSubjectsLoading(false);
-      setSubjectError(null);
+      setSubjectLookupError(null);
       return;
     }
 
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(async () => {
+    const timerId = window.setTimeout(() => {
+      const currentRequestId = requestIdRef.current + 1;
+      requestIdRef.current = currentRequestId;
       setIsSubjectsLoading(true);
-      setSubjectError(null);
+      setSubjectLookupError(null);
 
-      try {
-        const response = await fetch(`/api/subjects/search?q=${encodeURIComponent(trimmed)}`, {
-          method: "GET",
-          signal: controller.signal
-        });
+      void (async () => {
+        try {
+          const results = await searchTutorSubjectsAction(trimmed);
+          if (requestIdRef.current !== currentRequestId) {
+            return;
+          }
 
-        if (!response.ok) {
-          throw new Error("Unable to search subjects.");
+          setSubjectSuggestions(results);
+          setIsSuggestionsOpen(true);
+          setActiveSuggestionIndex(results.length > 0 ? 0 : -1);
+        } catch {
+          if (requestIdRef.current !== currentRequestId) {
+            return;
+          }
+
+          setSubjectSuggestions([]);
+          setSubjectLookupError("Unable to fetch subjects right now.");
+        } finally {
+          if (requestIdRef.current === currentRequestId) {
+            setIsSubjectsLoading(false);
+          }
         }
-
-        const payload = (await response.json()) as { subjects: SubjectSuggestion[] };
-        setSubjectSuggestions(payload.subjects);
-        setIsSuggestionsOpen(true);
-        setActiveSuggestionIndex(payload.subjects.length > 0 ? 0 : -1);
-      } catch (error) {
-        if ((error as Error).name === "AbortError") {
-          return;
-        }
-        console.error(error);
-        setSubjectSuggestions([]);
-        setSubjectError("Unable to fetch subjects right now.");
-      } finally {
-        setIsSubjectsLoading(false);
-      }
+      })();
     }, 250);
 
     return () => {
-      controller.abort();
-      window.clearTimeout(timeoutId);
+      window.clearTimeout(timerId);
     };
   }, [selectedSubject, subjectInput]);
 
@@ -240,9 +209,6 @@ export function HeroSearchForm() {
     },
     []
   );
-
-  const currentSubjectId = form.watch("subjectId");
-  const currentLevelId = form.watch("levelId");
 
   const isLocationValid = useMemo(() => {
     if (isOnlineMode) {
@@ -295,8 +261,8 @@ export function HeroSearchForm() {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setActiveSuggestionIndex((index) => {
-        const next = index + 1;
-        return next >= subjectSuggestions.length ? 0 : next;
+        const nextIndex = index + 1;
+        return nextIndex >= subjectSuggestions.length ? 0 : nextIndex;
       });
       return;
     }
@@ -304,8 +270,8 @@ export function HeroSearchForm() {
     if (event.key === "ArrowUp") {
       event.preventDefault();
       setActiveSuggestionIndex((index) => {
-        const next = index - 1;
-        return next < 0 ? subjectSuggestions.length - 1 : next;
+        const nextIndex = index - 1;
+        return nextIndex < 0 ? subjectSuggestions.length - 1 : nextIndex;
       });
       return;
     }
@@ -314,6 +280,7 @@ export function HeroSearchForm() {
       if (activeSuggestionIndex < 0) {
         return;
       }
+
       event.preventDefault();
       const subject = subjectSuggestions[activeSuggestionIndex];
       if (subject) {
@@ -329,20 +296,6 @@ export function HeroSearchForm() {
     }
   }
 
-  function onSubmit(values: HeroSearchFormValues) {
-    const params = new URLSearchParams({
-      subjectId: values.subjectId,
-      levelId: values.levelId,
-      mode: values.locationMode
-    });
-
-    if (values.locationMode === "postcode") {
-      params.set("postcode", values.postcode?.trim() ?? "");
-    }
-
-    router.push(`/search?${params.toString()}`);
-  }
-
   function handleLocationModeChange(value: string) {
     if (value !== "postcode" && value !== "online") {
       return;
@@ -352,6 +305,27 @@ export function HeroSearchForm() {
       shouldValidate: form.formState.isSubmitted,
       shouldDirty: true
     });
+  }
+
+  function onSubmit(values: HeroSearchFormValues) {
+    const parsedLevelId =
+      values.levelId === "all"
+        ? null
+        : Number.parseInt(values.levelId, 10);
+    const levelId =
+      parsedLevelId !== null && Number.isInteger(parsedLevelId) && parsedLevelId > 0
+        ? parsedLevelId
+        : null;
+
+    router.push(
+      buildTutorSearchHref({
+        subjectSlug: selectedSubject ? createTutorSubjectSlug(selectedSubject.subject) : null,
+        levelId,
+        mode: values.locationMode === "online" ? "online" : "any",
+        location: values.locationMode === "postcode" ? values.postcode?.trim() ?? "" : "",
+        page: 1
+      })
+    );
   }
 
   return (
@@ -417,7 +391,7 @@ export function HeroSearchForm() {
             {isSubjectsLoading ? (
               <p className="mt-1 text-xs text-muted-foreground">Searching subjects...</p>
             ) : null}
-            {subjectError ? <p className="mt-1 text-xs text-error">{subjectError}</p> : null}
+            {subjectLookupError ? <p className="mt-1 text-xs text-error">{subjectLookupError}</p> : null}
             {form.formState.isSubmitted && form.formState.errors.subjectId ? (
               <p className="mt-1 text-xs text-error">{form.formState.errors.subjectId.message}</p>
             ) : null}
@@ -458,7 +432,7 @@ export function HeroSearchForm() {
                   <SelectGroup key={level.levelId}>
                     <SelectLabel>{level.levelTitle}</SelectLabel>
                     {level.items.map((item) => (
-                      <SelectItem key={item.levelItemId} value={`item:${item.levelItemId}`}>
+                      <SelectItem key={item.levelItemId} value={String(item.levelItemId)}>
                         {item.levelItemTitle}
                       </SelectItem>
                     ))}

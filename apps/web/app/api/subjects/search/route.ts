@@ -11,12 +11,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ subjects: [] });
   }
 
-  try {
-    const subjects = await searchSubjectsByQuery(q);
-    return NextResponse.json({ subjects });
-  } catch (error) {
-    console.error("[api/subjects/search] failed", error);
-    return NextResponse.json({ error: "Failed to search subjects." }, { status: 500 });
-  }
+  const subjects = await searchSubjectsByQuery(q);
+  return NextResponse.json({ subjects });
 }
-

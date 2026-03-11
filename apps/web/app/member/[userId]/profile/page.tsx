@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { FaArrowLeft } from "react-icons/fa";
 
 import { AboutSectionCard } from "@/components/member/profile/about-section-card";
+import { AvailabilitySectionCard } from "@/components/member/profile/availability-section-card";
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { LanguagesSectionCard } from "@/components/member/profile/languages-section-card";
 import { ProfileHeaderCard } from "@/components/member/profile/profile-header-card";
@@ -14,10 +15,12 @@ import { SectionCard } from "@/components/member/profile/section-card";
 import { StarRating } from "@/components/member/profile/star-rating";
 import { SubjectsSectionCard } from "@/components/member/profile/subjects-section-card";
 import { Button } from "@/components/ui/button";
+import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   getAboutFromProcedureResult,
   getProfileProcedureResult
 } from "@/lib/member/about-data";
+import { getTutorAvailabilitySummary } from "@/lib/member/availability-service";
 import { getLanguagesFromProcedureResult } from "@/lib/member/language-data";
 import { getQualificationsFromProcedureResult } from "@/lib/member/qualification-data";
 import {
@@ -60,18 +63,20 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
   }
 
   const profileProcedureResult = await getProfileProcedureResult(sessionMember.userId);
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  const accountType = parseAccountType(sessionMember.accountType ?? undefined);
 
   const aboutData = getAboutFromProcedureResult(profileProcedureResult);
   const qualifications = getQualificationsFromProcedureResult(profileProcedureResult);
   const profileLanguages = getLanguagesFromProcedureResult(profileProcedureResult);
   const profileSubjects = getSubjectsFromProcedureResult(profileProcedureResult);
   const profileHeader = getProfileHeaderData(profileProcedureResult);
-  const [profilePhotoUrl, rejectedProfileMedia] = await Promise.all([
+  const [profilePhotoUrl, rejectedProfileMedia, availabilitySummary] = await Promise.all([
     getVerifiedActiveProfilePhotoUrl(profileProcedureResult, sessionMember.userId),
-    getRejectedProfileMediaSummaries(sessionMember.userId)
+    getRejectedProfileMediaSummaries(sessionMember.userId),
+    roleFlags.isTutor ? getTutorAvailabilitySummary(sessionMember.userId) : Promise.resolve(null)
   ]);
 
-  const accountType = parseAccountType(sessionMember.accountType ?? undefined);
   const visibility = getProfileSectionVisibility(accountType);
   const profile = getMockMemberProfileData(sessionMember.userId, accountType);
 
@@ -116,6 +121,10 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
         <AboutSectionCard userId={sessionMember.userId} aboutData={aboutData} />
 
         <div className="space-y-5">
+          {availabilitySummary ? (
+            <AvailabilitySectionCard userId={sessionMember.userId} summary={availabilitySummary} />
+          ) : null}
+
           {visibility.showQualifications ? (
             <QualificationsSectionCard
               userId={sessionMember.userId}

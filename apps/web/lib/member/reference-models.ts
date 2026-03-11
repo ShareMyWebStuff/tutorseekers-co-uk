@@ -17,15 +17,19 @@ export type MemberReferenceRequest = {
   verifiedBy: number | null;
   rejectReason: string | null;
   hasResponse: boolean;
+  isVerified: boolean;
 };
 
 export type ReferenceProgress = {
   requests: MemberReferenceRequest[];
   completedCount: number;
+  verifiedCount: number;
+  pendingReviewCount: number;
   sentCount: number;
   draftCount: number;
   rejectedCount: number;
   requiredCount: number;
+  hasEnoughSubmittedResponses: boolean;
   hasEnoughResponses: boolean;
 };
 

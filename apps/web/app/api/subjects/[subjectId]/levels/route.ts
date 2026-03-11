@@ -16,16 +16,10 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Invalid subjectId." }, { status: 400 });
   }
 
-  try {
-    const data = await getSubjectLevelsBySubjectId(subjectId);
-    if (!data) {
-      return NextResponse.json({ error: "Subject not found." }, { status: 404 });
-    }
-
-    return NextResponse.json(data);
-  } catch (error) {
-    console.error("[api/subjects/[subjectId]/levels] failed", error);
-    return NextResponse.json({ error: "Failed to load subject levels." }, { status: 500 });
+  const data = await getSubjectLevelsBySubjectId(subjectId);
+  if (!data) {
+    return NextResponse.json({ error: "Subject not found." }, { status: 404 });
   }
-}
 
+  return NextResponse.json(data);
+}

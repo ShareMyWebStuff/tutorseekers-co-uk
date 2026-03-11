@@ -252,15 +252,34 @@ function summarizeReferences(
       description:
         "We ask for two professional or trusted referees so families can feel confident in who they are booking.",
       status: "verified",
-      statusLabel: `${Math.max(progress.completedCount, progress.requiredCount)} of ${progress.requiredCount} received`,
+      statusLabel: `${Math.max(progress.verifiedCount, progress.requiredCount)} of ${progress.requiredCount} verified`,
       statusTone: "success",
-      note: "The required reference responses have been received.",
+      note: "The required reference responses have been reviewed and approved.",
       completedCount: progress.completedCount,
       requiredCount: progress.requiredCount,
       action: {
         label: "Verified",
         href,
         disabled: true
+      }
+    };
+  }
+
+  if (progress.hasEnoughSubmittedResponses) {
+    return {
+      title: "References",
+      description:
+        "We ask for two professional or trusted referees so families can feel confident in who they are booking.",
+      status: "pending",
+      statusLabel: `${progress.completedCount} of ${progress.requiredCount} received`,
+      statusTone: "secondary",
+      note: "The required reference responses have been received and are waiting for review.",
+      completedCount: progress.completedCount,
+      requiredCount: progress.requiredCount,
+      action: {
+        label: "Manage",
+        href,
+        disabled: false
       }
     };
   }

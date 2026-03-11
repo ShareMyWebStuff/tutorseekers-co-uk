@@ -57,10 +57,30 @@ type CountryLookupRow = DbRow & {
   countryId: number | string | null;
 };
 
+type SubjectLookupRow = DbRow & {
+  subjectId: number | string | null;
+  subject: string | null;
+};
+
+type SubLevelLookupRow = DbRow & {
+  subLevelId: number | string | null;
+  levelItem: string | null;
+};
+
 type TownAssignment = {
   town: TownName;
   postcode: string;
 };
+
+type TutorSeedSubjectName =
+  | "Maths"
+  | "Physics"
+  | "English Language"
+  | "English Literature"
+  | "Chemistry"
+  | "Biology";
+
+type TutorSeedLevelName = "GCSE/Nats 3-5" | "A-Level/Highers" | "Degree+";
 
 type SyntheticUserRecord = {
   cohort: CohortConfig;
@@ -90,6 +110,18 @@ type SyntheticUserRecord = {
   dbsVerified: number;
 };
 
+type TutorSubjectCatalog = {
+  subjectIdsByName: Map<TutorSeedSubjectName, number>;
+  subLevelIdsByName: Map<TutorSeedLevelName, number>;
+};
+
+type TutorSubjectSeedRow = {
+  subjectName: TutorSeedSubjectName;
+  levelName: TutorSeedLevelName;
+  inPersonRate: number | null;
+  onlineRate: number;
+};
+
 type CohortStats = {
   requested: number;
   created: number;
@@ -101,6 +133,62 @@ type TownStats = {
   created: number;
   skipped: number;
 };
+
+const TUTOR_SUBJECT_TEMPLATES: readonly (readonly TutorSeedSubjectName[])[] = [
+  ["Maths", "Physics"],
+  ["Maths", "Chemistry"],
+  ["Biology", "Chemistry"],
+  ["English Language", "English Literature"],
+  ["Maths", "Biology"],
+  ["Physics", "Chemistry"],
+  ["English Language", "Biology"],
+  ["English Literature", "Chemistry"],
+  ["Maths", "Physics", "Chemistry"],
+  ["Biology", "English Language"]
+] as const;
+
+const TUTOR_SUBJECT_BASE_RATES: Record<
+  TutorSeedSubjectName,
+  { online: number; inPerson: number }
+> = {
+  Maths: { online: 30, inPerson: 36 },
+  Physics: { online: 32, inPerson: 38 },
+  "English Language": { online: 28, inPerson: 34 },
+  "English Literature": { online: 28, inPerson: 34 },
+  Chemistry: { online: 31, inPerson: 37 },
+  Biology: { online: 30, inPerson: 36 }
+};
+
+const TUTOR_LEVEL_RATE_OFFSETS: Record<TutorSeedLevelName, number> = {
+  "GCSE/Nats 3-5": 0,
+  "A-Level/Highers": 6,
+  "Degree+": 12
+};
+
+function formatOxfordList(values: readonly string[]): string {
+  if (values.length === 0) {
+    return "";
+  }
+
+  if (values.length === 1) {
+    return values[0] ?? "";
+  }
+
+  if (values.length === 2) {
+    return `${values[0]} and ${values[1]}`;
+  }
+
+  return `${values.slice(0, -1).join(", ")} and ${values[values.length - 1]}`;
+}
+
+function getTutorSubjectTemplate(index: number): readonly TutorSeedSubjectName[] {
+  return TUTOR_SUBJECT_TEMPLATES[(index - 1) % TUTOR_SUBJECT_TEMPLATES.length]!;
+}
+
+function buildTutorProfileTitle(index: number, town: TownName): string {
+  const subjectLabel = formatOxfordList(getTutorSubjectTemplate(index));
+  return `${subjectLabel} tutor offering GCSE, A-Level and Degree+ support in ${town}.`;
+}
 
 function toPositiveInteger(value: unknown): number | null {
   if (typeof value === "number" && Number.isInteger(value) && value > 0) {
@@ -178,8 +266,16 @@ function buildSyntheticUserRecord(
   const padded = String(index).padStart(3, "0");
   const preferredName = `${cohort.label}${padded}`;
   const isTutor = cohort.accountType === "T";
-  const travelOptions = [0, 1, 3, 5, 7, 10, 99] as const;
   const dbs = isTutor && index % 2 === 0 ? 2 : 1;
+  const tutoringMode = (index - 1) % 3;
+  const tutorsHome = isTutor && tutoringMode !== 1 ? 2 : 1;
+  const travelOptions = [3, 5, 7, 10] as const;
+  const tutorTravels =
+    !isTutor
+      ? 1
+      : tutoringMode === 0
+        ? 0
+        : travelOptions[(index - 1) % travelOptions.length]!;
 
   return {
     cohort,
@@ -196,12 +292,14 @@ function buildSyntheticUserRecord(
     town: assignment.town,
     county: "Testshire",
     postcode: assignment.postcode,
-    profileTitle: `Synthetic ${cohort.key} account in ${assignment.town}.`,
+    profileTitle: isTutor
+      ? buildTutorProfileTitle(index, assignment.town)
+      : `Synthetic ${cohort.key} account in ${assignment.town}.`,
     phone: index % 4 === 0 ? `01483${String(100000 + index).slice(-6)}` : null,
     mobile: index % 3 === 0 ? `07700${String(100000 + index).slice(-6)}` : null,
-    tutorsHome: isTutor && index % 2 === 0 ? 2 : 1,
-    tutorTravels: isTutor ? travelOptions[(index - 1) % travelOptions.length] : 1,
-    tutorOnline: isTutor && index % 3 === 0 ? 2 : 1,
+    tutorsHome,
+    tutorTravels,
+    tutorOnline: isTutor ? 2 : 1,
     teacher: isTutor && index % 4 === 0 ? 2 : 1,
     student: isTutor && index % 5 === 0 ? 2 : 1,
     degree: isTutor && index % 3 === 1 ? 2 : 1,
@@ -239,6 +337,168 @@ async function resolveUkCountryId(db: SeedDb): Promise<number> {
   }
 
   throw new Error("Unable to resolve United Kingdom countryId from geo_countries.");
+}
+
+async function resolveTutorSubjectCatalog(db: SeedDb): Promise<TutorSubjectCatalog> {
+  const subjectNames = [
+    "Maths",
+    "Physics",
+    "English Language",
+    "English Literature",
+    "Chemistry",
+    "Biology"
+  ] as const satisfies readonly TutorSeedSubjectName[];
+  const levelNames = [
+    "GCSE/Nats 3-5",
+    "A-Level/Highers",
+    "Degree+"
+  ] as const satisfies readonly TutorSeedLevelName[];
+
+  const subjectRows = await db.query<SubjectLookupRow>(
+    `
+      SELECT subjectId, subject
+      FROM sub_subject
+      WHERE subject IN (?, ?, ?, ?, ?, ?)
+    `,
+    [...subjectNames]
+  );
+  const subLevelRows = await db.query<SubLevelLookupRow>(
+    `
+      SELECT subLevelId, levelItem
+      FROM sub_level_item
+      WHERE levelItem IN (?, ?, ?)
+    `,
+    [...levelNames]
+  );
+
+  const subjectIdsByName = new Map<TutorSeedSubjectName, number>();
+  for (const row of subjectRows) {
+    const subjectId = toPositiveInteger(row.subjectId);
+    const subject = typeof row.subject === "string" ? row.subject.trim() : "";
+
+    if (!subjectId || subject.length === 0) {
+      continue;
+    }
+
+    if (subjectNames.includes(subject as TutorSeedSubjectName)) {
+      subjectIdsByName.set(subject as TutorSeedSubjectName, subjectId);
+    }
+  }
+
+  const subLevelIdsByName = new Map<TutorSeedLevelName, number>();
+  for (const row of subLevelRows) {
+    const subLevelId = toPositiveInteger(row.subLevelId);
+    const levelItem = typeof row.levelItem === "string" ? row.levelItem.trim() : "";
+
+    if (!subLevelId || levelItem.length === 0) {
+      continue;
+    }
+
+    if (levelNames.includes(levelItem as TutorSeedLevelName)) {
+      subLevelIdsByName.set(levelItem as TutorSeedLevelName, subLevelId);
+    }
+  }
+
+  const missingSubjects = subjectNames.filter((subject) => !subjectIdsByName.has(subject));
+  const missingLevels = levelNames.filter((level) => !subLevelIdsByName.has(level));
+
+  if (missingSubjects.length > 0 || missingLevels.length > 0) {
+    const details = [
+      missingSubjects.length > 0 ? `subjects: ${missingSubjects.join(", ")}` : null,
+      missingLevels.length > 0 ? `levels: ${missingLevels.join(", ")}` : null
+    ]
+      .filter((value): value is string => value !== null)
+      .join("; ");
+
+    throw new Error(
+      `Tutor test-user subject seeding requires subject data. Missing ${details}. Run the subject seed before seed:test-users.`
+    );
+  }
+
+  return {
+    subjectIdsByName,
+    subLevelIdsByName
+  };
+}
+
+function buildTutorSubjectSeedRows(record: SyntheticUserRecord): TutorSubjectSeedRow[] {
+  const subjectTemplate = getTutorSubjectTemplate(record.index);
+  const offersInPerson = record.tutorsHome === 2 || record.tutorTravels > 0;
+  const rows: TutorSubjectSeedRow[] = [];
+
+  for (let subjectIndex = 0; subjectIndex < subjectTemplate.length; subjectIndex += 1) {
+    const subjectName = subjectTemplate[subjectIndex]!;
+    const baseRates = TUTOR_SUBJECT_BASE_RATES[subjectName];
+    const rateVariation = ((record.index - 1) % 5) * 1.5;
+    const levelNames = new Set<TutorSeedLevelName>(["GCSE/Nats 3-5"]);
+
+    if (subjectIndex === 0 || record.index % 2 === 0) {
+      levelNames.add("A-Level/Highers");
+    }
+
+    if (record.degree === 2 && subjectIndex === 0) {
+      levelNames.add("Degree+");
+    }
+
+    if (record.index % 5 === 0 && subjectIndex === subjectTemplate.length - 1) {
+      levelNames.add("Degree+");
+    }
+
+    for (const levelName of levelNames) {
+      const levelOffset = TUTOR_LEVEL_RATE_OFFSETS[levelName];
+      rows.push({
+        subjectName,
+        levelName,
+        inPersonRate: offersInPerson ? baseRates.inPerson + levelOffset + rateVariation : null,
+        onlineRate: baseRates.online + levelOffset + rateVariation
+      });
+    }
+  }
+
+  return rows;
+}
+
+async function replaceTutorSubjects(
+  db: SeedDb,
+  userId: number,
+  record: SyntheticUserRecord,
+  catalog: TutorSubjectCatalog
+): Promise<void> {
+  await db.execute("DELETE FROM user_subject WHERE userId = ?", [userId]);
+
+  const seedRows = buildTutorSubjectSeedRows(record);
+  if (seedRows.length === 0) {
+    return;
+  }
+
+  const valuesSql = seedRows.map(() => "(?, ?, ?, ?, ?)").join(", ");
+  const params: Array<number | null> = [];
+
+  for (const row of seedRows) {
+    const subjectId = catalog.subjectIdsByName.get(row.subjectName);
+    const subLevelId = catalog.subLevelIdsByName.get(row.levelName);
+
+    if (!subjectId || !subLevelId) {
+      throw new Error(
+        `Missing tutor subject catalog entry for ${row.subjectName} / ${row.levelName}.`
+      );
+    }
+
+    params.push(userId, subjectId, subLevelId, row.inPersonRate, row.onlineRate);
+  }
+
+  await db.execute(
+    `
+      INSERT INTO user_subject (
+        userId,
+        subjectId,
+        subLevelId,
+        inPerson,
+        online
+      ) VALUES ${valuesSql}
+    `,
+    params
+  );
 }
 
 async function ensureAuthUser(
@@ -458,6 +718,7 @@ export async function seedTestUsers(db: SeedDb, _config: SeedConfig): Promise<vo
 
   const countryId = await resolveUkCountryId(db);
   const seedAuth = buildSeedAuth();
+  const tutorSubjectCatalog = await resolveTutorSubjectCatalog(db);
 
   const cohortStats = createCohortStats();
   const townStats = createTownStats();
@@ -473,6 +734,11 @@ export async function seedTestUsers(db: SeedDb, _config: SeedConfig): Promise<vo
       await applySignupUpsert(db, authResult.userId, countryId, record);
       await applyProfileDetails(db, authResult.userId, record);
       await applySeedAccountVerificationStatus(db, authResult.userId);
+      if (cohort.accountType === "T") {
+        await replaceTutorSubjects(db, authResult.userId, record, tutorSubjectCatalog);
+      } else {
+        await db.execute("DELETE FROM user_subject WHERE userId = ?", [authResult.userId]);
+      }
 
       if (authResult.created) {
         totalCreated += 1;

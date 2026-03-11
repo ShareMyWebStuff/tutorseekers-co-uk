@@ -4,6 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import {
+  knowledgeCentreRoute,
+  tutorCoursesRoute,
+  videoCoursesRoute
+} from "@/lib/service-routes";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 
 const servicesData = [
@@ -13,7 +18,7 @@ const servicesData = [
     header: "Tutor Lead Courses",
     para: "Looking for courses online or in your local area? Search our listings to see if we have what your looking for. Tutors and companies are encouraged to advertise free of charge, so whether it's learning to throw pottery or a crash course in algebra over a school holiday, we have it covered.",
     btnText: "View Courses",
-    href: "/services/courses"
+    href: tutorCoursesRoute
   },
   {
     img: "/landing/knowledge-icon.png",
@@ -21,7 +26,7 @@ const servicesData = [
     header: "Knowledge Center",
     para: "We welcome articles from tutors and students alike. Want to get something published or looking for help on a specific subject? Click on the link to have a look at the articles in a knowledge center. Each article is rated and feedback provided by other users and tutors.",
     btnText: "View Knowledge Center",
-    href: "/services/knowledge-center"
+    href: knowledgeCentreRoute
   },
   {
     img: "/landing/study-buddies.jpg",
@@ -29,7 +34,7 @@ const servicesData = [
     header: "Video Courses",
     para: "Students all learn different ways. With this in mind we have a selection of videos available for subscription. These videos are prepared by experts and designed to help students learn the required subject.",
     btnText: "View Videos",
-    href: "/services/videos"
+    href: videoCoursesRoute
   },
   {
     img: "/landing/question-and-answer.jpg",

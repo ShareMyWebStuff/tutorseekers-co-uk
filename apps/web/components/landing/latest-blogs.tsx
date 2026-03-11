@@ -1,4 +1,5 @@
 import { KnowledgeCenterBlogCard } from "@/components/landing/knowledge-center-blog-card";
+import { blogsRoute } from "@/lib/service-routes";
 
 const blogData = [
   {
@@ -12,7 +13,7 @@ const blogData = [
     title: "How to Build a Study Routine That Actually Sticks",
     description:
       "Simple planning methods and realistic weekly targets that help students stay consistent through exam season.",
-    href: "/knowledge-center"
+    href: blogsRoute
   },
   {
     key: "gcse-maths",
@@ -25,7 +26,7 @@ const blogData = [
     title: "How to Improve Language Learning Retention",
     description:
       "Practical methods for improving vocabulary retention and confidence when learning a new language.",
-    href: "/knowledge-center"
+    href: blogsRoute
   },
   {
     key: "online-lesson-setup",
@@ -38,7 +39,7 @@ const blogData = [
     title: "Approaching Physics Questions with Confidence",
     description:
       "A clear framework to break down complex physics questions and improve your exam performance.",
-    href: "/knowledge-center"
+    href: blogsRoute
   }
 ];
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { blogsRoute } from "@/lib/service-routes";
 import { cn } from "@/lib/utils";
 
 type KnowledgeCenterBlogCardProps = {
@@ -92,7 +93,7 @@ export function KnowledgeCenterBlogCard(props: KnowledgeCenterBlogCardProps) {
             variant="outline"
             className="border-[#e7e9ec] bg-transparent text-[#e7e9ec] hover:bg-[#e7e9ec] hover:text-[#1c4966]"
           >
-            <Link href={props.href ?? "/knowledge-center"}>View Blog</Link>
+            <Link href={props.href ?? blogsRoute}>View Blog</Link>
           </Button>
         </div>
       </div>

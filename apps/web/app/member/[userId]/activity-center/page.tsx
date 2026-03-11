@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
 import type { IconType } from "react-icons";
-import { FaBookReader, FaBusinessTime } from "react-icons/fa";
+import { FaBookReader, FaBusinessTime, FaGlobe } from "react-icons/fa";
 import { ImProfile } from "react-icons/im";
 
 import {
@@ -12,12 +12,18 @@ import {
 } from "@/components/member/activity-center-card";
 import { AccountVerificationAlert } from "@/components/member/account-verification-alert";
 import { ValidateChanges } from "@/components/member/validate-changes";
-import { getMemberRoleFlags } from "@/lib/member/account-type";
+import { Badge } from "@/components/ui/badge";
 import {
+  getMemberAccountTypeLabel,
+  getMemberRoleFlags
+} from "@/lib/member/account-type";
+import {
+  memberProfileSectionRoute,
   memberProfileRoute,
   memberVerificationRoute
 } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
+import { activityCenterServiceLinks } from "@/lib/service-routes";
 
 type ActivityCenterPageProps = {
   params: Promise<{ userId: string }>;
@@ -29,7 +35,7 @@ type ActivityCard = {
   icon: IconType;
 };
 
-function getActivityCards(userId: number): ActivityCard[] {
+function getActivityCards(userId: number, isTutor: boolean): ActivityCard[] {
   return [
     {
       title: "My Profile",
@@ -54,7 +60,22 @@ function getActivityCards(userId: number): ActivityCard[] {
     {
       title: "My Business",
       icon: FaBusinessTime,
-      links: [{ label: "Schedule or Diary", href: "/member/schedule" }]
+      links: [
+        isTutor
+          ? {
+              label: "Tutoring Availability",
+              href: memberProfileSectionRoute(userId, "availability")
+            }
+          : {
+              label: "Schedule or Diary",
+              href: "/member/schedule"
+            }
+      ]
+    },
+    {
+      title: "Other Services",
+      icon: FaGlobe,
+      links: activityCenterServiceLinks
     }
   ];
 }
@@ -82,7 +103,8 @@ export default async function ActivityCenterPage({ params }: ActivityCenterPageP
   }
 
   const roleFlags = getMemberRoleFlags(sessionMember.accountType);
-  const activityCards = getActivityCards(sessionMember.userId);
+  const accountTypeLabel = getMemberAccountTypeLabel(sessionMember.accountType);
+  const activityCards = getActivityCards(sessionMember.userId, roleFlags.isTutor);
 
   return (
     <main className="flex-1 py-8 md:py-10">
@@ -93,13 +115,16 @@ export default async function ActivityCenterPage({ params }: ActivityCenterPageP
             <p className="mt-2 text-sm text-muted-foreground">
               Manage your account activity, profile details, and member tools.
             </p>
+            <div className="mt-3">
+              <Badge variant="secondary">Account type: {accountTypeLabel}</Badge>
+            </div>
           </header>
 
           {roleFlags.isAdmin ? <ValidateChanges /> : null}
 
           {roleFlags.isTutor ? <AccountVerificationAlert /> : null}
 
-          <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
             {activityCards.map((card) => (
               <ActivityCenterCard key={card.title} title={card.title} icon={card.icon} links={card.links} />
             ))}

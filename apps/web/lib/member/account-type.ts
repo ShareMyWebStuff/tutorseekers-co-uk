@@ -1,6 +1,8 @@
 ﻿import "server-only";
 
 export const ACCOUNT_TYPE_ADMIN = "A";
+export const ACCOUNT_TYPE_PARENT = "P";
+export const ACCOUNT_TYPE_STUDENT = "S";
 export const ACCOUNT_TYPE_TUTOR = "T";
 
 export type MemberRoleFlags = {
@@ -27,4 +29,19 @@ export function getMemberRoleFlags(accountType: unknown): MemberRoleFlags {
     isAdmin: normalizedAccountType === ACCOUNT_TYPE_ADMIN,
     isTutor: normalizedAccountType === ACCOUNT_TYPE_TUTOR
   };
+}
+
+export function getMemberAccountTypeLabel(accountType: unknown): string {
+  switch (normalizeAccountType(accountType)) {
+    case ACCOUNT_TYPE_ADMIN:
+      return "Admin";
+    case ACCOUNT_TYPE_PARENT:
+      return "Parent / Guardian";
+    case ACCOUNT_TYPE_STUDENT:
+      return "Student";
+    case ACCOUNT_TYPE_TUTOR:
+      return "Tutor";
+    default:
+      return "Member";
+  }
 }

@@ -187,7 +187,8 @@ function mapReferenceRequestRow(row: ReferenceRequestRow): MemberReferenceReques
     sentCount: toPositiveInteger(row.sentCount) ?? 0,
     verifiedBy: toPositiveInteger(row.verifiedBy),
     rejectReason: toNullableTrimmedString(row.rejectReason),
-    hasResponse: state === "completed"
+    hasResponse: state === "completed",
+    isVerified: toPositiveInteger(row.verifiedBy) !== null
   };
 }
 
@@ -229,6 +230,10 @@ export async function getReferenceProgress(userId: number): Promise<ReferencePro
   const requests = await getReferenceRequestsForUser(userId);
 
   const completedCount = requests.filter((request) => request.state === "completed").length;
+  const verifiedCount = requests.filter((request) => request.hasResponse && request.isVerified).length;
+  const pendingReviewCount = requests.filter(
+    (request) => request.hasResponse && !request.isVerified
+  ).length;
   const sentCount = requests.filter((request) => request.state === "sent").length;
   const draftCount = requests.filter((request) => request.state === "draft").length;
   const rejectedCount = requests.filter((request) => request.state === "rejected").length;
@@ -236,11 +241,14 @@ export async function getReferenceProgress(userId: number): Promise<ReferencePro
   return {
     requests,
     completedCount,
+    verifiedCount,
+    pendingReviewCount,
     sentCount,
     draftCount,
     rejectedCount,
     requiredCount: MIN_REFERENCE_RESPONSES,
-    hasEnoughResponses: completedCount >= MIN_REFERENCE_RESPONSES
+    hasEnoughSubmittedResponses: completedCount >= MIN_REFERENCE_RESPONSES,
+    hasEnoughResponses: verifiedCount >= MIN_REFERENCE_RESPONSES
   };
 }
 
@@ -249,7 +257,7 @@ export async function syncReferenceVerificationState(userId: number): Promise<vo
   await ensureAccountVerificationRow(userId);
 
   const progress = await getReferenceProgress(userId);
-  const referencePending = progress.requests.length > 0 && !progress.hasEnoughResponses;
+  const referencePending = progress.pendingReviewCount > 0;
 
   await execute("UPDATE user_verifications SET reference = ? WHERE userId = ?", [
     referencePending ? 1 : 0,

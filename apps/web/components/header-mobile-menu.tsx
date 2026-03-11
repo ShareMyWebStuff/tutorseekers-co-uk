@@ -19,6 +19,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { servicesMenuLinks } from "@/lib/service-routes";
 
 type HeaderMobileMenuProps = {
   isSignedIn: boolean;
@@ -32,7 +33,7 @@ export function HeaderMobileMenu({
   homeHref,
 }: HeaderMobileMenuProps) {
   const [searchOpen, setSearchOpen] = useState(false);
-  const [studentsOpen, setStudentsOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
 
   return (
     <div className="md:hidden">
@@ -120,16 +121,16 @@ export function HeaderMobileMenu({
                       Courses
                     </Link>
                     <Link
-                      href="/search/tutors"
+                      href="/tutor-search"
                       className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
                     >
-                      Tutors
+                      Tutor Search
                     </Link>
                     <Link
-                      href="/search/resources"
+                      href="/subjects/maths"
                       className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
                     >
-                      Resources
+                      Maths Tutors
                     </Link>
                   </div>
                 ) : null}
@@ -139,36 +140,27 @@ export function HeaderMobileMenu({
                 <button
                   type="button"
                   className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left hover:bg-primary-hover"
-                  aria-expanded={studentsOpen}
-                  onClick={() => setStudentsOpen((v) => !v)}
+                  aria-expanded={servicesOpen}
+                  onClick={() => setServicesOpen((v) => !v)}
                 >
-                  <span>Students</span>
-                  {studentsOpen ? (
+                  <span>Services</span>
+                  {servicesOpen ? (
                     <ChevronDown className="h-4 w-4" />
                   ) : (
                     <ChevronRight className="h-4 w-4" />
                   )}
                 </button>
-                {studentsOpen ? (
+                {servicesOpen ? (
                   <div className="ml-3 mt-1 space-y-1 border-l border-[#e7e9ec] pl-3">
-                    <Link
-                      href="/students/dashboard"
-                      className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
-                    >
-                      Dashboard
-                    </Link>
-                    <Link
-                      href="/students/profile"
-                      className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
-                    >
-                      Profile
-                    </Link>
-                    <Link
-                      href="/students/settings"
-                      className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
-                    >
-                      Settings
-                    </Link>
+                    {servicesMenuLinks.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
                   </div>
                 ) : null}
               </div>

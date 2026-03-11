@@ -1,6 +1,7 @@
 export type MemberProfileSection =
   | "overview"
   | "about"
+  | "availability"
   | "qualifications"
   | "subjects"
   | "languages";
@@ -68,6 +69,22 @@ export function memberProfileSectionRoute(
   section: MemberProfileSection
 ): string {
   return `${memberProfileRoute(userId)}/${section}`;
+}
+
+export function membersTutorBookingRoute(memberId: number | string): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}/book`;
+}
+
+export function membersTutorProfileRoute(memberId: number | string): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}`;
+}
+
+export function membersTutorMessageRoute(memberId: number | string): string {
+  return `${membersTutorProfileRoute(memberId)}/message`;
+}
+
+export function membersTutorBlockBookingRoute(memberId: number | string): string {
+  return `${membersTutorProfileRoute(memberId)}/block-booking`;
 }
 
 export function membersProfileMediaProfileViewRoute(
