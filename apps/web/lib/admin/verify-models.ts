@@ -13,6 +13,8 @@ export type ValidateChangesCounts = {
   verifyProfileTitleCnt: number;
   verifyAboutCnt: number;
   verifyCertificateCnt: number;
+  verifyKnowledgeImageCnt: number;
+  verifyKnowledgeCourseCnt: number;
 };
 
 export type ValidateChangesCountKey = keyof ValidateChangesCounts;
@@ -66,6 +68,18 @@ export const validateChangesRouteItems: readonly ValidateChangesRouteItem[] = [
     countKey: "verifyCertificateCnt",
     href: "/admin/verify/check-certificate",
     column: 1
+  },
+  {
+    label: "Knowledge images",
+    countKey: "verifyKnowledgeImageCnt",
+    href: "/admin/verify/check-knowledge-centre-images",
+    column: 2
+  },
+  {
+    label: "Knowledge courses",
+    countKey: "verifyKnowledgeCourseCnt",
+    href: "/admin/verify/check-knowledge-centre-courses",
+    column: 3
   },
   {
     label: "DBS",
@@ -208,4 +222,20 @@ export type AdminVerifyReferenceItem = {
   safeguardingLabel: string;
   comment: string;
   submittedDate: string | null;
+};
+
+export type AdminVerifyKnowledgeCentreCourseItem = {
+  courseId: number;
+  createdByUserId: number;
+  title: string;
+  shortDescription: string;
+  subjectLabel: string;
+  visibilityScope: string;
+  publicationStatus: string;
+  submittedDate: string | null;
+  rejectionReason: string | null;
+  numberOfBlogsContained: number;
+  headerImagePreviewUrl: string | null;
+  tags: string[];
+  levelLabels: string[];
 };

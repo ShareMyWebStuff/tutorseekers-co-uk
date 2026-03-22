@@ -11,11 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 type TutorMessageFormProps = {
   tutorUserId: number;
   preferredName: string;
+  showIntroPanel?: boolean;
 };
 
 export function TutorMessageForm({
   tutorUserId,
-  preferredName
+  preferredName,
+  showIntroPanel = true
 }: TutorMessageFormProps) {
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -43,12 +45,14 @@ export function TutorMessageForm({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-        <h2 className="text-lg font-semibold text-[#1c4966]">Send a message</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Introduce yourself and tell {preferredName} what you need help with.
-        </p>
-      </div>
+      {showIntroPanel ? (
+        <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+          <h2 className="text-lg font-semibold text-[#1c4966]">Send a message</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Introduce yourself and tell {preferredName} what you need help with.
+          </p>
+        </div>
+      ) : null}
 
       {errorMessage ? (
         <Alert variant="destructive">
@@ -74,7 +78,7 @@ export function TutorMessageForm({
         />
       </div>
 
-      <Button type="button" onClick={onSubmit} disabled={isPending}>
+      <Button type="button" onClick={onSubmit} disabled={isPending || message.trim().length === 0}>
         {isPending ? "Sending..." : "Send message"}
       </Button>
     </div>

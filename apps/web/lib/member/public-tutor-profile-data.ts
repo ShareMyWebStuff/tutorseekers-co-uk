@@ -2,9 +2,14 @@ import "server-only";
 
 import { query, type DbRow } from "@acme/db";
 
-import type { TutorBookingPageData } from "@/lib/member/availability-models";
-import { getTutorBookingPageData } from "@/lib/member/availability-service";
-import { addDaysToDateOnly, getCurrentDateInTimeZone } from "@/lib/member/availability-time";
+import type {
+  TutorAvailabilityModeSummary,
+  TutorWeeklyAvailabilityView
+} from "@/lib/member/availability-models";
+import {
+  getTutorAvailabilityModeSummary,
+  getTutorWeekAvailabilityView
+} from "@/lib/member/availability-service";
 import type { UserLanguage } from "@/lib/member/language-data";
 import { getUserLanguagesForMember } from "@/lib/member/language-data";
 import { mediaCategory, mediaType } from "@/lib/member/media-constants";
@@ -86,24 +91,8 @@ export type PublicTutorProfileHeader = {
   dbsVerified: boolean;
 };
 
-export type PublicTutorAvailabilityDay = {
-  localDate: string;
-  weekdayLabel: string;
-  dateLabel: string;
-  slotCount: number;
-  firstTime: string | null;
-  lastTime: string | null;
-  slotRanges: string[];
-  isToday: boolean;
-};
-
-export type PublicTutorAvailabilityPanel = {
-  timeZone: string;
-  slotDurationMinutes: number;
-  totalSlots: number;
-  nextAvailableLabel: string | null;
-  days: PublicTutorAvailabilityDay[];
-};
+export type PublicTutorAvailabilityPanel = TutorWeeklyAvailabilityView &
+  TutorAvailabilityModeSummary;
 
 export type PublicTutorProfileData = {
   tutorUserId: number;
@@ -120,6 +109,7 @@ export type PublicTutorActionData = {
   tutorUserId: number;
   preferredName: string;
   subjects: UserSubject[];
+  availabilityModeSummary: TutorAvailabilityModeSummary;
 };
 
 function toPositiveInteger(value: unknown): number | null {
@@ -290,17 +280,6 @@ function buildLessonModes(row: TutorOverviewRow): string[] {
   }
 
   return modes;
-}
-
-function createDateLabelFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat("en-GB", {
-    ...options,
-    timeZone: "UTC"
-  });
-}
-
-function formatDateOnlyLabel(dateOnly: string, formatter: Intl.DateTimeFormat): string {
-  return formatter.format(new Date(`${dateOnly}T00:00:00Z`));
 }
 
 async function getTutorOverviewRow(userId: number): Promise<TutorOverviewRow | null> {
@@ -476,56 +455,6 @@ async function getPublicQualifications(userId: number): Promise<ProfileQualifica
   });
 }
 
-function buildAvailabilityPanel(bookingData: TutorBookingPageData): PublicTutorAvailabilityPanel {
-  const dayFormatter = createDateLabelFormatter({ weekday: "short" });
-  const dateFormatter = createDateLabelFormatter({ day: "numeric", month: "short" });
-  const today = getCurrentDateInTimeZone(bookingData.settings.timeZone);
-  const targetDates = Array.from({ length: 14 }, (_, index) => addDaysToDateOnly(today, index));
-  const targetDateSet = new Set(targetDates);
-
-  const slotsByDate = new Map<string, TutorBookingPageData["slots"]>();
-  for (const slot of bookingData.slots) {
-    if (!targetDateSet.has(slot.localDate)) {
-      continue;
-    }
-
-    const existing = slotsByDate.get(slot.localDate) ?? [];
-    existing.push(slot);
-    slotsByDate.set(slot.localDate, existing);
-  }
-
-  const days = targetDates.map((dateOnly) => {
-    const slots = (slotsByDate.get(dateOnly) ?? []).slice().sort((left, right) =>
-      left.localStartTime.localeCompare(right.localStartTime)
-    );
-
-    return {
-      localDate: dateOnly,
-      weekdayLabel: formatDateOnlyLabel(dateOnly, dayFormatter),
-      dateLabel: formatDateOnlyLabel(dateOnly, dateFormatter),
-      slotCount: slots.length,
-      firstTime: slots[0]?.localStartTime ?? null,
-      lastTime: slots.length > 0 ? slots[slots.length - 1]?.localEndTime ?? null : null,
-      slotRanges: slots.map((slot) => `${slot.localStartTime} - ${slot.localEndTime}`),
-      isToday: dateOnly === today
-    } satisfies PublicTutorAvailabilityDay;
-  });
-
-  const totalSlots = days.reduce((sum, day) => sum + day.slotCount, 0);
-  const nextAvailableDay = days.find((day) => day.slotCount > 0);
-
-  return {
-    timeZone: bookingData.settings.timeZone,
-    slotDurationMinutes: bookingData.settings.slotDurationMinutes,
-    totalSlots,
-    nextAvailableLabel:
-      nextAvailableDay && nextAvailableDay.firstTime
-        ? `${nextAvailableDay.weekdayLabel} ${nextAvailableDay.dateLabel} at ${nextAvailableDay.firstTime}`
-        : null,
-    days
-  };
-}
-
 export async function getPublicTutorProfileData(
   userId: number
 ): Promise<PublicTutorProfileData | null> {
@@ -536,14 +465,16 @@ export async function getPublicTutorProfileData(
 
   const photoMediaId = toPositiveInteger(overview.photoMediaId);
 
-  const [about, subjects, languages, reviews, qualifications, bookingData, profilePhotoUrl] =
+  const selectedDate = new Date().toISOString().slice(0, 10);
+  const [about, subjects, languages, reviews, qualifications, availability, availabilityModeSummary, profilePhotoUrl] =
     await Promise.all([
       getLiveAbout(userId),
       getUserSubjectsForMember(userId),
       getUserLanguagesForMember(userId),
       getUserReviewsForMember(userId),
       getPublicQualifications(userId),
-      getTutorBookingPageData(userId),
+      getTutorWeekAvailabilityView(userId, selectedDate),
+      getTutorAvailabilityModeSummary(userId),
       getVerifiedProfilePhotoUrl(userId, photoMediaId)
     ]);
 
@@ -572,7 +503,10 @@ export async function getPublicTutorProfileData(
       dbsVerified: toBooleanFlag(overview.dbsVerified)
     },
     about,
-    availability: buildAvailabilityPanel(bookingData),
+    availability: {
+      ...availability,
+      ...availabilityModeSummary
+    },
     qualifications,
     subjects,
     languages,
@@ -588,11 +522,15 @@ export async function getPublicTutorActionData(
     return null;
   }
 
-  const subjects = await getUserSubjectsForMember(userId);
+  const [subjects, availabilityModeSummary] = await Promise.all([
+    getUserSubjectsForMember(userId),
+    getTutorAvailabilityModeSummary(userId)
+  ]);
 
   return {
     tutorUserId: userId,
     preferredName: toText(overview.preferredName) || `Tutor ${userId}`,
-    subjects
+    subjects,
+    availabilityModeSummary
   };
 }

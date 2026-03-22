@@ -37,7 +37,7 @@ export default async function ProfileAvailabilityPage({
     <EditPageShell
       userId={sessionMember.userId}
       title="Tutoring Availability"
-      description="Manage your recurring teaching hours, one-off availability, and blocked periods."
+      description="Manage your recurring teaching hours and one-off extra availability."
     >
       <AvailabilityEditorPage initialData={editorData} />
     </EditPageShell>

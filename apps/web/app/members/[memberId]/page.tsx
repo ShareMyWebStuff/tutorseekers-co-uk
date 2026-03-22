@@ -78,6 +78,7 @@ export default async function PublicTutorProfilePage({
 
   const groupedSubjects = groupSubjects(profileData.subjects);
   const backToSearchHref = getBackToSearchHref(rawSearchParams);
+  const showActionCard = sessionMember !== null && sessionMember.userId !== profileData.tutorUserId;
 
   return (
     <main className="flex-1 py-8 md:py-10">
@@ -97,13 +98,19 @@ export default async function PublicTutorProfilePage({
             Public tutor profile
           </h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Browse the tutor&apos;s profile, review public qualifications and languages, and use the action panel to message or book.
+            Browse the tutor&apos;s profile, review public qualifications and languages, and explore availability before getting in touch.
           </p>
         </div>
 
         <PublicTutorHeader header={profileData.header} />
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+        <div
+          className={
+            showActionCard
+              ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start"
+              : "space-y-6"
+          }
+        >
           <div className="space-y-6">
             <SectionCard title="About You">
               {profileData.about.isEmpty ? (
@@ -276,13 +283,15 @@ export default async function PublicTutorProfilePage({
             </SectionCard>
           </div>
 
-          <div className="space-y-6">
-            <PublicTutorActionCard
-              tutorUserId={profileData.tutorUserId}
-              preferredName={profileData.header.preferredName}
-              sessionMember={sessionMember}
-            />
-          </div>
+          {showActionCard ? (
+            <div className="space-y-6">
+              <PublicTutorActionCard
+                tutorUserId={profileData.tutorUserId}
+                preferredName={profileData.header.preferredName}
+                availabilityModeSummary={profileData.availability}
+              />
+            </div>
+          ) : null}
         </div>
       </section>
     </main>

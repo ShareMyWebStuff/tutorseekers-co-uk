@@ -1,9 +1,35 @@
+import { parseDateOnly } from "@/lib/member/availability-time";
+import { WEEKDAY_OPTIONS } from "@/lib/member/availability-models";
+
 export const TUTOR_SEARCH_PAGE_SIZE = 20;
 const DEFAULT_PAGE = 1;
+const DEFAULT_MIN_PRICE = 5;
+const DEFAULT_MAX_PRICE = 150;
 
-export type TutorSearchMode = "any" | "online" | "in-person";
-export type TutorAvailabilityFilter = "any" | "green" | "yellow" | "red";
-export type TutorAvailabilityStatus = Exclude<TutorAvailabilityFilter, "any">;
+export type TutorSearchSort =
+  | "price-low"
+  | "price-high"
+  | "rating-high"
+  | "distance-near";
+export type TutorSearchGenderFilter = "both" | "female" | "male";
+export type TutorSearchInternationalFilter = "all" | "uk" | "international";
+export type TutorSearchExperienceFilter = "teacher" | "student" | "degree";
+export type TutorSearchAvailabilityTimeFilter = "before-12" | "12-4" | "after-4";
+
+export const TUTOR_SEARCH_AVAILABILITY_DAY_OPTIONS = WEEKDAY_OPTIONS.map((option) => ({
+  value: option.value,
+  label: option.label,
+  shortLabel: option.label.slice(0, 3)
+})) as Array<{ value: number; label: string; shortLabel: string }>;
+
+export const TUTOR_SEARCH_AVAILABILITY_TIME_OPTIONS: Array<{
+  value: TutorSearchAvailabilityTimeFilter;
+  label: string;
+}> = [
+  { value: "before-12", label: "Before 12" },
+  { value: "12-4", label: "12 - 4" },
+  { value: "after-4", label: "After 4pm" }
+];
 
 export type TutorSearchSubjectSuggestion = {
   subjectId: number;
@@ -29,24 +55,121 @@ export type TutorSearchLevelGroup = {
 export type TutorSearchCriteria = {
   subjectSlug: string | null;
   levelId: number | null;
-  mode: TutorSearchMode;
   location: string;
-  minRate: number | null;
-  maxRate: number | null;
-  availability: TutorAvailabilityFilter;
+  lessonStarting: string;
+  availabilityDays: number[];
+  availabilityTimes: TutorSearchAvailabilityTimeFilter[];
+  minPrice: number;
+  maxPrice: number;
+  gender: TutorSearchGenderFilter;
+  international: TutorSearchInternationalFilter;
+  experience: TutorSearchExperienceFilter[];
+  rating: number;
+  sort: TutorSearchSort;
   page: number;
 };
 
-export const DEFAULT_TUTOR_SEARCH_CRITERIA: TutorSearchCriteria = {
-  subjectSlug: null,
-  levelId: null,
-  mode: "any",
-  location: "",
-  minRate: null,
-  maxRate: null,
-  availability: "any",
-  page: DEFAULT_PAGE
-};
+export const TUTOR_SEARCH_MIN_PRICE = DEFAULT_MIN_PRICE;
+export const TUTOR_SEARCH_MAX_PRICE = DEFAULT_MAX_PRICE;
+export const TUTOR_SEARCH_PRICE_OPTIONS = Array.from(
+  { length: (DEFAULT_MAX_PRICE - DEFAULT_MIN_PRICE) / 5 + 1 },
+  (_, index) => DEFAULT_MIN_PRICE + index * 5
+);
+
+function getTodayDateOnly(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function getDefaultTutorSearchAvailabilityDays(): number[] {
+  return TUTOR_SEARCH_AVAILABILITY_DAY_OPTIONS.map((option) => option.value);
+}
+
+export function getDefaultTutorSearchAvailabilityTimes(): TutorSearchAvailabilityTimeFilter[] {
+  return TUTOR_SEARCH_AVAILABILITY_TIME_OPTIONS.map((option) => option.value);
+}
+
+function sortAvailabilityDays(days: number[]): number[] {
+  const order = new Map(
+    getDefaultTutorSearchAvailabilityDays().map((value, index) => [value, index])
+  );
+
+  return [...new Set(days)]
+    .filter((value) => order.has(value))
+    .sort((left, right) => (order.get(left) ?? 0) - (order.get(right) ?? 0));
+}
+
+function normalizeAvailabilityDays(value: unknown): number[] {
+  if (typeof value !== "string") {
+    return getDefaultTutorSearchAvailabilityDays();
+  }
+
+  const days = value
+    .split(",")
+    .map((item) => item.trim())
+    .map((item) => Number.parseInt(item, 10))
+    .filter((item) => Number.isInteger(item));
+
+  const normalized = sortAvailabilityDays(days);
+  return normalized.length > 0 ? normalized : getDefaultTutorSearchAvailabilityDays();
+}
+
+function normalizeAvailabilityTimes(value: unknown): TutorSearchAvailabilityTimeFilter[] {
+  if (typeof value !== "string") {
+    return getDefaultTutorSearchAvailabilityTimes();
+  }
+
+  const values = value
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(
+      (item): item is TutorSearchAvailabilityTimeFilter =>
+        item === "before-12" || item === "12-4" || item === "after-4"
+    );
+
+  const normalized = sortAvailabilityTimes(values);
+
+  return normalized.length > 0 ? normalized : getDefaultTutorSearchAvailabilityTimes();
+}
+
+function sortAvailabilityTimes(
+  values: TutorSearchAvailabilityTimeFilter[]
+): TutorSearchAvailabilityTimeFilter[] {
+  return TUTOR_SEARCH_AVAILABILITY_TIME_OPTIONS
+    .map((option) => option.value)
+    .filter((option) => values.includes(option));
+}
+
+export function hasDefaultTutorSearchAvailabilityFilter(criteria: Pick<
+  TutorSearchCriteria,
+  "availabilityDays" | "availabilityTimes"
+>): boolean {
+  const defaultDays = getDefaultTutorSearchAvailabilityDays();
+  const defaultTimes = getDefaultTutorSearchAvailabilityTimes();
+
+  return (
+    sortAvailabilityDays(criteria.availabilityDays).join(",") === defaultDays.join(",") &&
+    sortAvailabilityTimes(criteria.availabilityTimes).join(",") === defaultTimes.join(",")
+  );
+}
+
+export function getDefaultTutorSearchCriteria(): TutorSearchCriteria {
+  return {
+    subjectSlug: null,
+    levelId: null,
+    location: "",
+    lessonStarting: getTodayDateOnly(),
+    availabilityDays: getDefaultTutorSearchAvailabilityDays(),
+    availabilityTimes: getDefaultTutorSearchAvailabilityTimes(),
+    minPrice: DEFAULT_MIN_PRICE,
+    maxPrice: DEFAULT_MAX_PRICE,
+    gender: "both",
+    international: "all",
+    experience: [],
+    rating: 0,
+    sort: "rating-high",
+    page: DEFAULT_PAGE
+  };
+}
 
 export function createTutorSubjectSlug(value: string): string {
   return value
@@ -54,40 +177,10 @@ export function createTutorSubjectSlug(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
-    .replace(/['’]/g, "")
+    .replace(/['â€™]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .replace(/-{2,}/g, "-");
-}
-
-export function normalizeTutorSearchMode(value: unknown): TutorSearchMode {
-  if (typeof value !== "string") {
-    return "any";
-  }
-
-  const normalized = value.trim().toLowerCase();
-  if (normalized === "online") {
-    return "online";
-  }
-
-  if (normalized === "in-person" || normalized === "inperson" || normalized === "in_person") {
-    return "in-person";
-  }
-
-  return "any";
-}
-
-export function normalizeTutorAvailabilityFilter(value: unknown): TutorAvailabilityFilter {
-  if (typeof value !== "string") {
-    return "any";
-  }
-
-  const normalized = value.trim().toLowerCase();
-  if (normalized === "green" || normalized === "yellow" || normalized === "red") {
-    return normalized;
-  }
-
-  return "any";
 }
 
 export function parseTutorSearchInteger(value: unknown): number | null {
@@ -108,34 +201,8 @@ export function parseTutorSearchInteger(value: unknown): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function parseTutorSearchRate(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
-    return value;
-  }
-
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  const trimmed = value.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-
-  const parsed = Number.parseFloat(trimmed);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    return null;
-  }
-
-  return Math.round(parsed * 100) / 100;
-}
-
 export function normalizeTutorSearchLocation(value: unknown): string {
-  if (typeof value !== "string") {
-    return "";
-  }
-
-  return value.trim();
+  return typeof value === "string" ? value.trim() : "";
 }
 
 export function readTutorSearchParamValue(
@@ -153,11 +220,86 @@ export function readTutorSearchParamValue(
   return undefined;
 }
 
+function normalizeLessonStarting(value: unknown): string {
+  if (typeof value === "string" && parseDateOnly(value)) {
+    return value;
+  }
+
+  return getTodayDateOnly();
+}
+
+function normalizePriceBoundary(value: unknown, fallback: number): number {
+  const parsed = parseTutorSearchInteger(value);
+  if (!parsed) {
+    return fallback;
+  }
+
+  return Math.max(DEFAULT_MIN_PRICE, Math.min(DEFAULT_MAX_PRICE, parsed));
+}
+
+function normalizeGender(value: unknown): TutorSearchGenderFilter {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (normalized === "female" || normalized === "male") {
+    return normalized;
+  }
+
+  return "both";
+}
+
+function normalizeInternational(value: unknown): TutorSearchInternationalFilter {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (normalized === "uk" || normalized === "international") {
+    return normalized;
+  }
+
+  return "all";
+}
+
+function normalizeExperience(value: unknown): TutorSearchExperienceFilter[] {
+  if (typeof value !== "string") {
+    return [];
+  }
+
+  const values = value
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter((item): item is TutorSearchExperienceFilter =>
+      item === "teacher" || item === "student" || item === "degree"
+    );
+
+  return [...new Set(values)];
+}
+
+function normalizeRating(value: unknown): number {
+  const parsed = parseTutorSearchInteger(value);
+  if (!parsed) {
+    return 0;
+  }
+
+  return Math.max(0, Math.min(5, parsed));
+}
+
+function normalizeSort(value: unknown): TutorSearchSort {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+
+  if (
+    normalized === "price-low" ||
+    normalized === "price-high" ||
+    normalized === "rating-high" ||
+    normalized === "distance-near"
+  ) {
+    return normalized;
+  }
+
+  return "rating-high";
+}
+
 export function parseTutorSearchParams(
   rawParams:
     | Record<string, string | string[] | undefined>
     | URLSearchParams
 ): TutorSearchCriteria {
+  const defaults = getDefaultTutorSearchCriteria();
   const get = (key: string): string | undefined => {
     if (rawParams instanceof URLSearchParams) {
       return readTutorSearchParamValue(rawParams.getAll(key));
@@ -167,36 +309,35 @@ export function parseTutorSearchParams(
   };
 
   const subjectSlug = get("subject") ?? null;
-  const mode = normalizeTutorSearchMode(get("mode"));
-  const location = mode === "online" ? "" : normalizeTutorSearchLocation(get("location"));
-  const availability = normalizeTutorAvailabilityFilter(get("availability"));
-  let minRate = parseTutorSearchRate(get("minRate"));
-  let maxRate = parseTutorSearchRate(get("maxRate"));
-
-  if (minRate !== null && maxRate !== null && minRate > maxRate) {
-    const lower = maxRate;
-    maxRate = minRate;
-    minRate = lower;
-  }
-
   const parsedPage = parseTutorSearchInteger(get("page"));
   const parsedLevelId = subjectSlug ? parseTutorSearchInteger(get("level")) : null;
+  const parsedMinPrice = normalizePriceBoundary(get("minPrice"), DEFAULT_MIN_PRICE);
+  const parsedMaxPrice = normalizePriceBoundary(get("maxPrice"), DEFAULT_MAX_PRICE);
+  const minPrice = Math.min(parsedMinPrice, parsedMaxPrice);
+  const maxPrice = Math.max(parsedMinPrice, parsedMaxPrice);
 
   return {
     subjectSlug,
     levelId: parsedLevelId,
-    mode,
-    location,
-    minRate,
-    maxRate,
-    availability,
-    page: parsedPage ?? DEFAULT_PAGE
+    location: normalizeTutorSearchLocation(get("location")),
+    lessonStarting: normalizeLessonStarting(get("lessonStarting")),
+    availabilityDays: normalizeAvailabilityDays(get("availabilityDays")),
+    availabilityTimes: normalizeAvailabilityTimes(get("availabilityTimes")),
+    minPrice,
+    maxPrice,
+    gender: normalizeGender(get("gender")),
+    international: normalizeInternational(get("international")),
+    experience: normalizeExperience(get("experience")),
+    rating: normalizeRating(get("rating")),
+    sort: normalizeSort(get("sort")),
+    page: parsedPage ?? defaults.page
   };
 }
 
 export function buildTutorSearchHref(input: Partial<TutorSearchCriteria>): string {
+  const defaults = getDefaultTutorSearchCriteria();
   const criteria: TutorSearchCriteria = {
-    ...DEFAULT_TUTOR_SEARCH_CRITERIA,
+    ...defaults,
     ...input
   };
 
@@ -210,24 +351,48 @@ export function buildTutorSearchHref(input: Partial<TutorSearchCriteria>): strin
     params.set("level", String(criteria.levelId));
   }
 
-  if (criteria.mode !== "any") {
-    params.set("mode", criteria.mode);
-  }
-
-  if (criteria.mode !== "online" && criteria.location.trim().length > 0) {
+  if (criteria.location.trim().length > 0) {
     params.set("location", criteria.location.trim());
   }
 
-  if (criteria.minRate !== null) {
-    params.set("minRate", String(criteria.minRate));
+  if (criteria.lessonStarting !== defaults.lessonStarting) {
+    params.set("lessonStarting", criteria.lessonStarting);
   }
 
-  if (criteria.maxRate !== null) {
-    params.set("maxRate", String(criteria.maxRate));
+  if (sortAvailabilityDays(criteria.availabilityDays).join(",") !== defaults.availabilityDays.join(",")) {
+    params.set("availabilityDays", sortAvailabilityDays(criteria.availabilityDays).join(","));
   }
 
-  if (criteria.availability !== "any") {
-    params.set("availability", criteria.availability);
+  if (sortAvailabilityTimes(criteria.availabilityTimes).join(",") !== defaults.availabilityTimes.join(",")) {
+    params.set("availabilityTimes", sortAvailabilityTimes(criteria.availabilityTimes).join(","));
+  }
+
+  if (criteria.minPrice !== defaults.minPrice) {
+    params.set("minPrice", String(criteria.minPrice));
+  }
+
+  if (criteria.maxPrice !== defaults.maxPrice) {
+    params.set("maxPrice", String(criteria.maxPrice));
+  }
+
+  if (criteria.gender !== defaults.gender) {
+    params.set("gender", criteria.gender);
+  }
+
+  if (criteria.international !== defaults.international) {
+    params.set("international", criteria.international);
+  }
+
+  if (criteria.experience.length > 0) {
+    params.set("experience", criteria.experience.join(","));
+  }
+
+  if (criteria.rating !== defaults.rating) {
+    params.set("rating", String(criteria.rating));
+  }
+
+  if (criteria.sort !== defaults.sort) {
+    params.set("sort", criteria.sort);
   }
 
   if (criteria.page > DEFAULT_PAGE) {
@@ -242,44 +407,9 @@ export function buildTutorSubjectRoute(
   subjectSlug: string,
   input: Partial<TutorSearchCriteria> = {}
 ): string {
-  const criteria: TutorSearchCriteria = {
-    ...DEFAULT_TUTOR_SEARCH_CRITERIA,
+  return buildTutorSearchHref({
     ...input,
-    subjectSlug
-  };
-
-  const params = new URLSearchParams();
-
-  if (criteria.levelId) {
-    params.set("level", String(criteria.levelId));
-  }
-
-  if (criteria.mode !== "any") {
-    params.set("mode", criteria.mode);
-  }
-
-  if (criteria.mode !== "online" && criteria.location.trim().length > 0) {
-    params.set("location", criteria.location.trim());
-  }
-
-  if (criteria.minRate !== null) {
-    params.set("minRate", String(criteria.minRate));
-  }
-
-  if (criteria.maxRate !== null) {
-    params.set("maxRate", String(criteria.maxRate));
-  }
-
-  if (criteria.availability !== "any") {
-    params.set("availability", criteria.availability);
-  }
-
-  if (criteria.page > DEFAULT_PAGE) {
-    params.set("page", String(criteria.page));
-  }
-
-  const queryString = params.toString();
-  return queryString.length > 0
-    ? `/subjects/${encodeURIComponent(subjectSlug)}?${queryString}`
-    : `/subjects/${encodeURIComponent(subjectSlug)}`;
+    subjectSlug,
+    page: 1
+  });
 }

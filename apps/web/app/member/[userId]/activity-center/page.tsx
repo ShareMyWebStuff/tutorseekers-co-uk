@@ -18,6 +18,7 @@ import {
   getMemberRoleFlags
 } from "@/lib/member/account-type";
 import {
+  memberProfileHolidaysIllnessRoute,
   memberProfileSectionRoute,
   memberProfileRoute,
   memberVerificationRoute
@@ -60,17 +61,23 @@ function getActivityCards(userId: number, isTutor: boolean): ActivityCard[] {
     {
       title: "My Business",
       icon: FaBusinessTime,
-      links: [
-        isTutor
-          ? {
+      links: isTutor
+        ? [
+            {
               label: "Tutoring Availability",
               href: memberProfileSectionRoute(userId, "availability")
+            },
+            {
+              label: "Holidays / Illness",
+              href: memberProfileHolidaysIllnessRoute(userId)
             }
-          : {
+          ]
+        : [
+            {
               label: "Schedule or Diary",
               href: "/member/schedule"
             }
-      ]
+          ]
     },
     {
       title: "Other Services",

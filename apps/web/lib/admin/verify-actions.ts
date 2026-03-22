@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   mediaCategory,
+  mediaType,
   type MediaCategoryId,
   type MediaTypeId
 } from "@/lib/member/media-constants";
@@ -25,6 +26,7 @@ import type {
   AdminVerifyCertificateExam,
   AdminVerifyCertificateItem,
   AdminVerifyDbsGroup,
+  AdminVerifyKnowledgeCentreCourseItem,
   AdminVerifyMediaItem,
   AdminVerifyPhotoVsIdItem,
   AdminVerifyReferenceItem,
@@ -51,6 +53,8 @@ type VerifySummaryRow = DbRow & {
   verifyProfileTitleCnt?: unknown;
   verifyAboutCnt?: unknown;
   verifyCertificateCnt?: unknown;
+  verifyKnowledgeImageCnt?: unknown;
+  verifyKnowledgeCourseCnt?: unknown;
 };
 
 type MediaRow = DbRow & {
@@ -131,6 +135,23 @@ type CertificateRow = DbRow & {
   rejectedBy?: unknown;
   subject?: unknown;
   grade?: unknown;
+};
+
+type KnowledgeCentreCourseRow = DbRow & {
+  courseId?: unknown;
+  createdByUserId?: unknown;
+  title?: unknown;
+  shortDescription?: unknown;
+  subject?: unknown;
+  visibilityScope?: unknown;
+  publicationStatus?: unknown;
+  submittedAt?: unknown;
+  rejectionReason?: unknown;
+  numberOfBlogsContained?: unknown;
+  headerImageMediaId?: unknown;
+  imageUserId?: unknown;
+  imageFileSuffix?: unknown;
+  imageStatus?: unknown;
 };
 
 type MediaCategoryRow = DbRow & {
@@ -241,6 +262,14 @@ const referenceActionSchema = z.object({
 });
 
 const referenceRejectSchema = referenceActionSchema.extend({
+  reason: z.string().trim().min(1).max(1000)
+});
+
+const knowledgeCourseActionSchema = z.object({
+  courseId: z.number().int().positive()
+});
+
+const knowledgeCourseRejectSchema = knowledgeCourseActionSchema.extend({
   reason: z.string().trim().min(1).max(1000)
 });
 
@@ -748,7 +777,20 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
           WHERE me3.mediaCatId = ?
             AND me3.status = 'U'
             AND mer3.comment IS NULL
-        ) AS verifyCertificateCnt
+        ) AS verifyCertificateCnt,
+        (
+          SELECT COUNT(*)
+          FROM user_media_profile mp3
+          LEFT JOIN user_media_profile_rejection mpr3 ON mp3.mediaId = mpr3.mediaId
+          WHERE mp3.mediaCatId = ?
+            AND mp3.status = 'U'
+            AND mpr3.comment IS NULL
+        ) AS verifyKnowledgeImageCnt,
+        (
+          SELECT COUNT(*)
+          FROM knowledge_centre_course kc2
+          WHERE kc2.publicationStatus = 'P'
+        ) AS verifyKnowledgeCourseCnt
       FROM user_verifications uv
       INNER JOIN user_account_verification_status ul ON uv.userId = ul.userId
       WHERE uv.outstanding = true
@@ -757,7 +799,8 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
       mediaCategory.AUTH_PHOTO,
       mediaCategory.PROFILE_PHOTO,
       mediaCategory.TUTOR_VIDEO,
-      mediaCategory.EXAM_CERTIFICATE
+      mediaCategory.EXAM_CERTIFICATE,
+      mediaCategory.BLOG_IMAGES
     ]
   );
 
@@ -777,7 +820,9 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
     verifyAddSubjectCnt: toCount(row.verifyAddSubjectCnt),
     verifyProfileTitleCnt: toCount(row.verifyProfileTitleCnt),
     verifyAboutCnt: toCount(row.verifyAboutCnt),
-    verifyCertificateCnt: toCount(row.verifyCertificateCnt)
+    verifyCertificateCnt: toCount(row.verifyCertificateCnt),
+    verifyKnowledgeImageCnt: toCount(row.verifyKnowledgeImageCnt),
+    verifyKnowledgeCourseCnt: toCount(row.verifyKnowledgeCourseCnt)
   };
 }
 
@@ -833,6 +878,176 @@ export async function getVerifyTutorVideoItemsAction(): Promise<AdminVerifyMedia
   );
 
   return mapRowsToMediaItems(rows);
+}
+
+export async function getVerifyKnowledgeCentreImageItemsAction(): Promise<AdminVerifyMediaItem[]> {
+  const rows = await query<MediaRow>(
+    `
+      SELECT
+        mp.mediaId,
+        mp.userId,
+        mp.mediaCatId,
+        mp.mediaTypeId,
+        mp.slotNo,
+        mp.fileSuffix,
+        mp.status,
+        mp.verifiedBy,
+        mpr.comment,
+        mpr.rejectedBy
+      FROM user_media_profile mp
+      LEFT JOIN user_media_profile_rejection mpr ON mp.mediaId = mpr.mediaId
+      WHERE mp.mediaCatId = ?
+        AND mp.status = 'U'
+        AND mpr.comment IS NULL
+      ORDER BY mp.mediaId ASC
+    `,
+    [mediaCategory.BLOG_IMAGES]
+  );
+
+  return mapRowsToMediaItems(rows);
+}
+
+async function getKnowledgeCentreCourseTagsMap(courseIds: number[]): Promise<Map<number, string[]>> {
+  if (courseIds.length === 0) {
+    return new Map();
+  }
+
+  const placeholders = courseIds.map(() => "?").join(", ");
+  const rows = await query<DbRow & { courseId?: unknown; tagValue?: unknown }>(
+    `
+      SELECT courseId, tagValue
+      FROM knowledge_centre_course_tag
+      WHERE courseId IN (${placeholders})
+      ORDER BY tagValue ASC
+    `,
+    [...courseIds]
+  );
+
+  const map = new Map<number, string[]>();
+  for (const row of rows) {
+    const courseId = toPositiveInteger(row.courseId);
+    const tagValue = toNullableText(row.tagValue);
+    if (!courseId || !tagValue) {
+      continue;
+    }
+
+    const existing = map.get(courseId) ?? [];
+    existing.push(tagValue);
+    map.set(courseId, existing);
+  }
+
+  return map;
+}
+
+async function getKnowledgeCentreCourseLevelsMap(courseIds: number[]): Promise<Map<number, string[]>> {
+  if (courseIds.length === 0) {
+    return new Map();
+  }
+
+  const placeholders = courseIds.map(() => "?").join(", ");
+  const rows = await query<DbRow & { courseId?: unknown; levelItem?: unknown }>(
+    `
+      SELECT cl.courseId, sli.levelItem
+      FROM knowledge_centre_course_level cl
+      INNER JOIN sub_level_item sli ON sli.subLevelId = cl.subLevelId
+      WHERE cl.courseId IN (${placeholders})
+      ORDER BY sli.orderAsc ASC, sli.levelItem ASC
+    `,
+    [...courseIds]
+  );
+
+  const map = new Map<number, string[]>();
+  for (const row of rows) {
+    const courseId = toPositiveInteger(row.courseId);
+    const levelItem = toNullableText(row.levelItem);
+    if (!courseId || !levelItem) {
+      continue;
+    }
+
+    const existing = map.get(courseId) ?? [];
+    existing.push(levelItem);
+    map.set(courseId, existing);
+  }
+
+  return map;
+}
+
+export async function getVerifyKnowledgeCentreCourseItemsAction(): Promise<AdminVerifyKnowledgeCentreCourseItem[]> {
+  const rows = await query<KnowledgeCentreCourseRow>(
+    `
+      SELECT
+        kc.courseId,
+        kc.createdByUserId,
+        kc.title,
+        kc.shortDescription,
+        ss.subject,
+        kc.visibilityScope,
+        kc.publicationStatus,
+        kc.submittedAt,
+        kc.rejectionReason,
+        kc.numberOfBlogsContained,
+        kc.headerImageMediaId,
+        img.userId AS imageUserId,
+        img.fileSuffix AS imageFileSuffix
+      FROM knowledge_centre_course kc
+      INNER JOIN sub_subject ss ON ss.subjectId = kc.subjectId
+      LEFT JOIN user_media_profile img ON img.mediaId = kc.headerImageMediaId
+      WHERE kc.publicationStatus = 'P'
+      ORDER BY kc.submittedAt ASC, kc.courseId ASC
+    `
+  );
+
+  const courseIds = rows
+    .map((row) => toPositiveInteger(row.courseId))
+    .filter((value): value is number => Boolean(value));
+  const [tagsByCourseId, levelsByCourseId] = await Promise.all([
+    getKnowledgeCentreCourseTagsMap(courseIds),
+    getKnowledgeCentreCourseLevelsMap(courseIds)
+  ]);
+
+  const items = await Promise.all(
+    rows.map(async (row) => {
+      const courseId = toPositiveInteger(row.courseId);
+      const createdByUserId = toPositiveInteger(row.createdByUserId);
+      const title = toNullableText(row.title);
+      const shortDescription = toNullableText(row.shortDescription);
+      const subjectLabel = toNullableText(row.subject);
+
+      if (!courseId || !createdByUserId || !title || !shortDescription || !subjectLabel) {
+        return null;
+      }
+
+      const headerImageMediaId = toPositiveInteger(row.headerImageMediaId);
+      const headerImagePreviewUrl =
+        headerImageMediaId && toPositiveInteger(row.imageUserId) && toNullableText(row.imageFileSuffix)
+          ? await buildPreviewUrl({
+              mediaCatId: mediaCategory.BLOG_IMAGES,
+              userId: toPositiveInteger(row.imageUserId) ?? 0,
+              mediaTypeId: mediaType.BLOG_IMAGE,
+              mediaId: headerImageMediaId,
+              fileSuffix: toText(row.imageFileSuffix)
+            }).catch(() => null)
+          : null;
+
+      return {
+        courseId,
+        createdByUserId,
+        title,
+        shortDescription,
+        subjectLabel,
+        visibilityScope: toText(row.visibilityScope),
+        publicationStatus: toText(row.publicationStatus),
+        submittedDate: toNullableDate(row.submittedAt),
+        rejectionReason: toNullableText(row.rejectionReason),
+        numberOfBlogsContained: toPositiveInteger(row.numberOfBlogsContained) ?? 0,
+        headerImagePreviewUrl,
+        tags: tagsByCourseId.get(courseId) ?? [],
+        levelLabels: levelsByCourseId.get(courseId) ?? []
+      } satisfies AdminVerifyKnowledgeCentreCourseItem;
+    })
+  );
+
+  return items.filter((item): item is AdminVerifyKnowledgeCentreCourseItem => item !== null);
 }
 
 async function getVerifyAuthMediaItemsByCategory(
@@ -1353,6 +1568,112 @@ export async function rejectVerifyTutorVideoAction(input: unknown): Promise<Admi
     );
 
     await refreshProfileMediaFlag(parsed.data.userId, mediaCategory.TUTOR_VIDEO);
+  });
+}
+
+export async function acceptVerifyKnowledgeCentreImageAction(
+  input: unknown
+): Promise<AdminActionResult> {
+  const parsed = singleMediaSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid Knowledge Centre image payload." };
+  }
+
+  return withActionSafety(async (adminUserId) => {
+    await execute(
+      `
+        UPDATE user_media_profile
+        SET status = 'V',
+            verifiedBy = ?
+        WHERE mediaId = ?
+          AND userId = ?
+          AND mediaCatId = ?
+      `,
+      [adminUserId, parsed.data.mediaId, parsed.data.userId, mediaCategory.BLOG_IMAGES]
+    );
+
+    await execute("DELETE FROM user_media_profile_rejection WHERE mediaId = ?", [parsed.data.mediaId]);
+  });
+}
+
+export async function rejectVerifyKnowledgeCentreImageAction(
+  input: unknown
+): Promise<AdminActionResult> {
+  const parsed = singleMediaRejectSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "A reject reason is required." };
+  }
+
+  return withActionSafety(async (adminUserId) => {
+    await execute(
+      `
+        INSERT INTO user_media_profile_rejection (mediaId, userId, comment, rejectedBy)
+        VALUES (?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          userId = VALUES(userId),
+          comment = VALUES(comment),
+          rejectedBy = VALUES(rejectedBy)
+      `,
+      [parsed.data.mediaId, parsed.data.userId, parsed.data.reason, adminUserId]
+    );
+
+    await execute(
+      `
+        UPDATE user_media_profile
+        SET status = 'E',
+            verifiedBy = NULL
+        WHERE mediaId = ?
+          AND userId = ?
+          AND mediaCatId = ?
+      `,
+      [parsed.data.mediaId, parsed.data.userId, mediaCategory.BLOG_IMAGES]
+    );
+  });
+}
+
+export async function acceptVerifyKnowledgeCentreCourseAction(
+  input: unknown
+): Promise<AdminActionResult> {
+  const parsed = knowledgeCourseActionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid Knowledge Centre course payload." };
+  }
+
+  return withActionSafety(async (adminUserId) => {
+    await execute(
+      `
+        UPDATE knowledge_centre_course
+        SET publicationStatus = 'A',
+            rejectionReason = NULL,
+            verifiedByUserId = ?,
+            verifiedAt = UTC_TIMESTAMP()
+        WHERE courseId = ?
+      `,
+      [adminUserId, parsed.data.courseId]
+    );
+  });
+}
+
+export async function rejectVerifyKnowledgeCentreCourseAction(
+  input: unknown
+): Promise<AdminActionResult> {
+  const parsed = knowledgeCourseRejectSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "A reject reason is required." };
+  }
+
+  return withActionSafety(async (adminUserId) => {
+    await execute(
+      `
+        UPDATE knowledge_centre_course
+        SET publicationStatus = 'R',
+            rejectionReason = ?,
+            verifiedByUserId = ?,
+            verifiedAt = UTC_TIMESTAMP()
+        WHERE courseId = ?
+      `,
+      [parsed.data.reason, adminUserId, parsed.data.courseId]
+    );
   });
 }
 

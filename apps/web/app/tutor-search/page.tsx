@@ -23,7 +23,7 @@ export default async function TutorSearchPage({
         <div className="space-y-2">
           <h1 className="text-3xl font-semibold text-[#1c4966]">Tutor Search</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Search by subject, level, format, price, and real teaching availability.
+            Search by subject, level, location, and lesson start date, then refine the results with filters and weekly availability.
           </p>
         </div>
 

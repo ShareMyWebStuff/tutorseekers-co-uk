@@ -7,8 +7,7 @@ import type {
   BookLessonResult,
   TutorAvailabilityBlock,
   TutorAvailabilityEditorData,
-  TutorAvailabilityOverride,
-  TutorAvailabilityRule
+  TutorAvailabilityOverride
 } from "@/lib/member/availability-models";
 import {
   availabilityBlockSchema,
@@ -24,7 +23,12 @@ import {
   getTutorAvailabilityEditorData
 } from "@/lib/member/availability-service";
 import {
-  compareDateOnly,
+  rulesOverlap,
+  toAvailabilityBookingModeCode,
+  toAvailabilityRecurrenceCode,
+  weekdayMaskFromWeekdays
+} from "@/lib/member/availability-rules";
+import {
   localDateTimeToUtc,
   rangesOverlap
 } from "@/lib/member/availability-time";
@@ -37,61 +41,6 @@ type AvailabilityMutationResult =
 type LessonBookingActionResult =
   | { ok: true; booking: BookLessonResult }
   | { ok: false; message: string };
-
-function dateRangesOverlap(
-  leftStart: string | null,
-  leftEnd: string | null,
-  rightStart: string | null,
-  rightEnd: string | null
-): boolean {
-  const effectiveStart =
-    leftStart === null
-      ? rightStart
-      : rightStart === null
-        ? leftStart
-        : compareDateOnly(leftStart, rightStart) > 0
-          ? leftStart
-          : rightStart;
-
-  const effectiveEnd =
-    leftEnd === null ? rightEnd : rightEnd === null ? leftEnd : compareDateOnly(leftEnd, rightEnd) < 0 ? leftEnd : rightEnd;
-
-  if (effectiveStart === null || effectiveEnd === null) {
-    return true;
-  }
-
-  return compareDateOnly(effectiveStart, effectiveEnd) <= 0;
-}
-
-function ruleTimeRangesOverlap(
-  existing: TutorAvailabilityRule,
-  proposed: {
-    weekday: number;
-    startTimeLocal: string;
-    endTimeLocal: string;
-    effectiveStartDate: string | null;
-    effectiveEndDate: string | null;
-  }
-): boolean {
-  if (existing.weekday !== proposed.weekday) {
-    return false;
-  }
-
-  if (
-    !dateRangesOverlap(
-      existing.effectiveStartDate,
-      existing.effectiveEndDate,
-      proposed.effectiveStartDate,
-      proposed.effectiveEndDate
-    )
-  ) {
-    return false;
-  }
-
-  const existingStart = existing.startTimeLocal;
-  const existingEnd = existing.endTimeLocal;
-  return existingStart < proposed.endTimeLocal && proposed.startTimeLocal < existingEnd;
-}
 
 function hasUtcRangeConflict(
   existingRows: Array<
@@ -131,11 +80,6 @@ async function requireBookerSession(): Promise<{ userId: number; accountType: st
   const sessionMember = await getSessionMemberContext();
   if (!sessionMember) {
     throw new Error("You must be signed in to book a lesson.");
-  }
-
-  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
-  if (roleFlags.isTutor) {
-    throw new Error("Tutor accounts cannot book lessons from this flow.");
   }
 
   return sessionMember;
@@ -179,30 +123,45 @@ export async function saveTutorAvailabilityRuleForSession(
       return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid recurring availability." };
     }
 
+    const effectiveEndDate =
+      parsed.data.recurrenceType === "once"
+        ? parsed.data.effectiveStartDate
+        : parsed.data.effectiveEndDate;
+    const weekdayMask = weekdayMaskFromWeekdays(parsed.data.weekdays);
     const conflictState = await getAvailabilityConflictState(userId);
     const hasConflict = conflictState.rules.some((rule) => {
       if (parsed.data.availabilityRuleId && rule.availabilityRuleId === parsed.data.availabilityRuleId) {
         return false;
       }
 
-      return ruleTimeRangesOverlap(rule, parsed.data);
+      return rulesOverlap(rule, {
+        recurrenceType: parsed.data.recurrenceType,
+        weekdayMask,
+        weekdays: parsed.data.weekdays,
+        startTimeLocal: parsed.data.startTimeLocal,
+        endTimeLocal: parsed.data.endTimeLocal,
+        effectiveStartDate: parsed.data.effectiveStartDate,
+        effectiveEndDate
+      });
     });
 
     if (hasConflict) {
       return {
         ok: false,
-        message: "This recurring availability overlaps an existing recurring availability rule."
+        message: "This availability rule overlaps an existing rule."
       };
     }
 
-    await query("CALL spUpsertTutorAvailabilityRule(?, ?, ?, ?, ?, ?, ?, ?)", [
+    await query("CALL spUpsertTutorAvailabilityRule(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
       userId,
       parsed.data.availabilityRuleId ?? 0,
-      parsed.data.weekday,
+      toAvailabilityRecurrenceCode(parsed.data.recurrenceType),
+      weekdayMask,
       parsed.data.startTimeLocal,
       parsed.data.endTimeLocal,
       parsed.data.effectiveStartDate,
-      parsed.data.effectiveEndDate,
+      effectiveEndDate,
+      toAvailabilityBookingModeCode(parsed.data.bookingMode),
       parsed.data.isActive ? 1 : 0
     ]);
 

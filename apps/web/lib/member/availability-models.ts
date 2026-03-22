@@ -22,6 +22,24 @@ export const SLOT_DURATION_OPTIONS = [
   { value: 120, label: "120 minutes" }
 ] as const;
 
+export const AVAILABILITY_RECURRENCE_OPTIONS = [
+  { value: "once", label: "One-off" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+  { value: "yearly", label: "Yearly" }
+] as const;
+
+export const AVAILABILITY_BOOKING_MODE_OPTIONS = [
+  { value: "direct", label: "Request bookings directly" },
+  { value: "message", label: "Message for availability" }
+] as const;
+
+export type TutorAvailabilityRecurrenceType =
+  typeof AVAILABILITY_RECURRENCE_OPTIONS[number]["value"];
+export type TutorAvailabilityBookingMode =
+  typeof AVAILABILITY_BOOKING_MODE_OPTIONS[number]["value"];
+
 export type TutorAvailabilitySetting = {
   userId: number;
   timeZone: string;
@@ -31,12 +49,16 @@ export type TutorAvailabilitySetting = {
 export type TutorAvailabilityRule = {
   availabilityRuleId: number;
   userId: number;
-  weekday: number;
+  recurrenceType: TutorAvailabilityRecurrenceType;
+  weekdayMask: number;
+  weekdays: number[];
   startTimeLocal: string;
   endTimeLocal: string;
-  effectiveStartDate: string | null;
+  effectiveStartDate: string;
   effectiveEndDate: string | null;
+  bookingMode: TutorAvailabilityBookingMode;
   isActive: boolean;
+  bookedLessonCount: number;
 };
 
 export type TutorAvailabilityBlock = {
@@ -89,6 +111,7 @@ export type TutorBookingPageData = {
   tutorUserId: number;
   settings: TutorAvailabilitySetting;
   slots: TutorAvailabilitySlot[];
+  bookingAccess: "direct" | "message-only" | "unavailable";
 };
 
 export type BookLessonResult = {
@@ -96,4 +119,39 @@ export type BookLessonResult = {
   tutorUserId: number;
   bookedStartUtc: string;
   bookedEndUtc: string;
+};
+
+export type TutorWeeklyAvailabilityWindow = {
+  startTimeLocal: string;
+  endTimeLocal: string;
+  bookingMode: TutorAvailabilityBookingMode;
+};
+
+export type TutorWeeklyAvailabilityDay = {
+  localDate: string;
+  weekdayLabel: string;
+  dateLabel: string;
+  compactLabel: string;
+  isSelectedDate: boolean;
+  windows: TutorWeeklyAvailabilityWindow[];
+  directWindowCount: number;
+  messageWindowCount: number;
+};
+
+export type TutorWeeklyAvailabilityView = {
+  timeZone: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  selectedDate: string;
+  totalWindowCount: number;
+  directWindowCount: number;
+  messageWindowCount: number;
+  bookingState: "direct" | "message-only" | "mixed" | "unavailable";
+  days: TutorWeeklyAvailabilityDay[];
+};
+
+export type TutorAvailabilityModeSummary = {
+  hasDirectAvailability: boolean;
+  hasMessageAvailability: boolean;
+  activeRuleCount: number;
 };

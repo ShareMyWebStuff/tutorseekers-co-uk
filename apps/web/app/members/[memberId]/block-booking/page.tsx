@@ -22,11 +22,6 @@ type TutorBlockBookingPageProps = {
   params: Promise<{ memberId: string }>;
 };
 
-function isParentOrStudentAccountType(accountType: string | null): boolean {
-  const normalized = accountType?.trim().toUpperCase();
-  return normalized === "P" || normalized === "S";
-}
-
 export default async function TutorBlockBookingPage({
   params
 }: TutorBlockBookingPageProps) {
@@ -41,11 +36,9 @@ export default async function TutorBlockBookingPage({
     redirect(buildSignInRoute(membersTutorBlockBookingRoute(tutorUserId)));
   }
 
-  if (!isParentOrStudentAccountType(sessionMember.accountType)) {
+  if (sessionMember.userId === tutorUserId) {
     redirect(
-      sessionMember.userId === tutorUserId
-        ? memberProfileRoute(sessionMember.userId)
-        : membersTutorProfileRoute(tutorUserId)
+      memberProfileRoute(sessionMember.userId)
     );
   }
 
@@ -66,9 +59,9 @@ export default async function TutorBlockBookingPage({
 
         <Card className="border-[#d4dce4] bg-white shadow-sm">
           <CardHeader className="space-y-2">
-            <CardTitle className="text-2xl text-[#1c4966]">Block booking request</CardTitle>
+            <CardTitle className="text-2xl text-[#1c4966]">Lesson series request</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Plan a longer run of lessons with {actionData.preferredName}.
+              Propose a recurring weekly schedule with {actionData.preferredName}.
             </p>
           </CardHeader>
           <CardContent>

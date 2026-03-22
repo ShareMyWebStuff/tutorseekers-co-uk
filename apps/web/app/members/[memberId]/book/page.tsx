@@ -1,15 +1,16 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { TutorBookingClient } from "@/components/member/booking/tutor-booking-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildSignInRoute } from "@/lib/auth-routes";
-import { getMemberRoleFlags } from "@/lib/member/account-type";
 import { getTutorBookingPageData } from "@/lib/member/availability-service";
 import {
   memberProfileRoute,
+  membersTutorBookingOptionsRoute,
   membersTutorBookingRoute,
   parseMemberUserIdParam
 } from "@/lib/member/profile-routes";
@@ -31,8 +32,7 @@ export default async function TutorBookingPage({ params }: TutorBookingPageProps
     redirect(buildSignInRoute(membersTutorBookingRoute(tutorUserId)));
   }
 
-  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
-  if (roleFlags.isTutor) {
+  if (sessionMember.userId === tutorUserId) {
     redirect(memberProfileRoute(sessionMember.userId));
   }
 
@@ -47,9 +47,27 @@ export default async function TutorBookingPage({ params }: TutorBookingPageProps
             <p className="text-sm text-muted-foreground">
               All times use the tutor&apos;s configured time zone: {bookingData.settings.timeZone}.
             </p>
+            {bookingData.bookingAccess === "direct" ? (
+              <p className="text-sm text-muted-foreground">
+                Need a longer run of lessons instead? Open {""}
+                <Link
+                  href={membersTutorBookingOptionsRoute(tutorUserId)}
+                  className="font-medium text-[#1c4966] underline underline-offset-4"
+                >
+                  booking options
+                </Link>
+                {" "}to choose a lesson series.
+              </p>
+            ) : null}
           </CardHeader>
           <CardContent>
-            <TutorBookingClient tutorUserId={tutorUserId} initialData={bookingData} />
+            {bookingData.bookingAccess === "direct" ? (
+              <TutorBookingClient tutorUserId={tutorUserId} initialData={bookingData} />
+            ) : (
+              <div className="rounded-2xl border border-dashed border-[#d4dce4] bg-[#f8fafc] p-6 text-sm text-muted-foreground">
+                This tutor currently uses message-first availability, so direct lesson booking is not available on this page.
+              </div>
+            )}
           </CardContent>
         </Card>
       </section>

@@ -24,24 +24,18 @@ export function AvailabilitySectionCard({
       <div className="space-y-3">
         {hasAvailability ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#1c4966]">
-                  Weekly rules
+                  Recurring rules
                 </p>
                 <p className="mt-1 text-2xl font-semibold text-[#1c4966]">{summary.ruleCount}</p>
               </div>
               <div className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#1c4966]">
-                  One-off blocks
+                  One-off availability
                 </p>
                 <p className="mt-1 text-2xl font-semibold text-[#1c4966]">{summary.blockCount}</p>
-              </div>
-              <div className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#1c4966]">
-                  Blocked periods
-                </p>
-                <p className="mt-1 text-2xl font-semibold text-[#1c4966]">{summary.overrideCount}</p>
               </div>
             </div>
 

@@ -4,11 +4,13 @@ import { useState, useTransition } from "react";
 
 import {
   acceptVerifyAuthPhotoAction,
+  acceptVerifyKnowledgeCentreImageAction,
   acceptVerifyProfilePhotoAction,
   acceptVerifyProofOfAddressAction,
   acceptVerifyProofOfIdAction,
   acceptVerifyTutorVideoAction,
   rejectVerifyAuthPhotoAction,
+  rejectVerifyKnowledgeCentreImageAction,
   rejectVerifyProfilePhotoAction,
   rejectVerifyProofOfAddressAction,
   rejectVerifyProofOfIdAction,
@@ -26,7 +28,8 @@ type VerifyMediaMode =
   | "tutor-video"
   | "proof-of-id"
   | "auth-photo"
-  | "proof-of-address";
+  | "proof-of-address"
+  | "knowledge-centre-image";
 
 type VerifyMediaReviewClientProps = {
   mode: VerifyMediaMode;
@@ -71,6 +74,11 @@ export function VerifyMediaReviewClient({ mode, initialItems }: VerifyMediaRevie
       });
     } else if (mode === "proof-of-address") {
       result = await acceptVerifyProofOfAddressAction({
+        mediaId: current.mediaId,
+        userId: current.userId
+      });
+    } else if (mode === "knowledge-centre-image") {
+      result = await acceptVerifyKnowledgeCentreImageAction({
         mediaId: current.mediaId,
         userId: current.userId
       });
@@ -124,6 +132,12 @@ export function VerifyMediaReviewClient({ mode, initialItems }: VerifyMediaRevie
       });
     } else if (mode === "proof-of-address") {
       result = await rejectVerifyProofOfAddressAction({
+        mediaId: current.mediaId,
+        userId: current.userId,
+        reason
+      });
+    } else if (mode === "knowledge-centre-image") {
+      result = await rejectVerifyKnowledgeCentreImageAction({
         mediaId: current.mediaId,
         userId: current.userId,
         reason

@@ -2,24 +2,36 @@ import "server-only";
 
 import { cache } from "react";
 
-import { getPool, query, type DbRow } from "@acme/db";
+import { query, type DbRow } from "@acme/db";
 
 import { getSubjectLevelsBySubjectId } from "@/lib/db/subjects";
+import { getWeekdayForDateOnly, parseTimeLocal } from "@/lib/member/availability-time";
+import type { TutorAvailabilityModeSummary, TutorWeeklyAvailabilityView } from "@/lib/member/availability-models";
+import {
+  getTutorAvailabilityModeSummaries,
+  getTutorWeekAvailabilityViews
+} from "@/lib/member/availability-service";
 import { mediaCategory, mediaType } from "@/lib/member/media-constants";
 import { createMediaDownloadSignedUrl } from "@/lib/member/media-storage";
 import {
-  membersTutorBookingRoute,
+  membersTutorBookingOptionsRoute,
+  membersTutorMessageRoute,
   membersTutorProfileRoute
 } from "@/lib/member/profile-routes";
 import {
   buildTutorSearchHref,
   createTutorSubjectSlug,
+  getDefaultTutorSearchCriteria,
+  TUTOR_SEARCH_MAX_PRICE,
+  TUTOR_SEARCH_MIN_PRICE,
+  hasDefaultTutorSearchAvailabilityFilter,
   parseTutorSearchInteger,
   parseTutorSearchParams,
   readTutorSearchParamValue,
   TUTOR_SEARCH_PAGE_SIZE,
-  type TutorAvailabilityStatus,
+  type TutorSearchAvailabilityTimeFilter,
   type TutorSearchCriteria,
+  type TutorSearchExperienceFilter,
   type TutorSearchLevelGroup,
   type TutorSearchSubjectSelection
 } from "@/lib/search/tutor-search-shared";
@@ -27,10 +39,6 @@ import {
 type SubjectRow = DbRow & {
   subjectId: number | string;
   subject: string;
-};
-
-type SearchCountRow = DbRow & {
-  totalCount?: unknown;
 };
 
 type SearchTutorRow = DbRow & {
@@ -47,6 +55,7 @@ type SearchTutorRow = DbRow & {
   tutorTravels?: unknown;
   tutorOnline?: unknown;
   teacher?: unknown;
+  student?: unknown;
   degree?: unknown;
   dbsVerified?: unknown;
   lastOnlineMinutes?: unknown;
@@ -54,9 +63,13 @@ type SearchTutorRow = DbRow & {
   maxInPersonRate?: unknown;
   minOnlineRate?: unknown;
   maxOnlineRate?: unknown;
-  availabilitySlotCount?: unknown;
   photoMediaId?: unknown;
   photoFileSuffix?: unknown;
+  distanceMiles?: unknown;
+};
+
+type CountRow = DbRow & {
+  totalCount?: unknown;
 };
 
 type TutorSubjectRow = DbRow & {
@@ -69,6 +82,25 @@ type TutorSubjectRow = DbRow & {
   online: number | string | null;
 };
 
+type GeoLocationRow = DbRow & {
+  locationId?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
+};
+
+type CountryRow = DbRow & {
+  countryId?: unknown;
+};
+
+const AVAILABILITY_TIME_RANGES: Record<
+  TutorSearchAvailabilityTimeFilter,
+  { startMinutes: number; endMinutes: number }
+> = {
+  "before-12": { startMinutes: 0, endMinutes: 12 * 60 },
+  "12-4": { startMinutes: 12 * 60, endMinutes: 16 * 60 },
+  "after-4": { startMinutes: 16 * 60, endMinutes: 24 * 60 }
+};
+
 export type TutorSearchCardSubject = {
   subjectId: number;
   subject: string;
@@ -76,13 +108,6 @@ export type TutorSearchCardSubject = {
   levelItem: string;
   inPerson: number | null;
   online: number | null;
-};
-
-export type TutorSearchAvailabilitySummary = {
-  status: TutorAvailabilityStatus;
-  slotCount: number;
-  label: string;
-  detail: string;
 };
 
 export type TutorSearchCardData = {
@@ -100,13 +125,17 @@ export type TutorSearchCardData = {
   offersInPerson: boolean;
   offersOnline: boolean;
   teacher: boolean;
+  student: boolean;
   degree: boolean;
   dbsVerified: boolean;
-  availability: TutorSearchAvailabilitySummary;
+  distanceMiles: number | null;
+  weeklyAvailability: TutorWeeklyAvailabilityView;
+  availabilityModeSummary: TutorAvailabilityModeSummary;
   profilePhotoUrl: string | null;
   subjects: TutorSearchCardSubject[];
   profileHref: string;
-  bookHref: string;
+  primaryCtaHref: string;
+  primaryCtaLabel: string;
 };
 
 export type TutorSearchPageData = {
@@ -187,12 +216,8 @@ function toRate(value: unknown): number | null {
   return Math.round(numeric * 100) / 100;
 }
 
-function extractProcedureRowSets(rawProcedureResult: unknown): Array<DbRow[]> {
-  if (!Array.isArray(rawProcedureResult)) {
-    return [];
-  }
-
-  return rawProcedureResult.filter((item): item is DbRow[] => Array.isArray(item));
+function createPlaceholderList(length: number): string {
+  return Array.from({ length }, () => "?").join(", ");
 }
 
 function formatLastOnlineLabel(minutesValue: unknown): string {
@@ -215,34 +240,51 @@ function formatLastOnlineLabel(minutesValue: unknown): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-function getAvailabilitySummary(slotCountValue: unknown): TutorSearchAvailabilitySummary {
-  const numericSlotCount = toNumber(slotCountValue);
-  const slotCount = numericSlotCount !== null && numericSlotCount > 0 ? Math.round(numericSlotCount) : 0;
-
-  if (slotCount >= 8) {
-    return {
-      status: "green",
-      slotCount,
-      label: "Good availability",
-      detail: `${slotCount} open slots in the next 14 days`
-    };
+function toLocalMinutes(value: string): number | null {
+  const parsed = parseTimeLocal(value);
+  if (!parsed) {
+    return null;
   }
 
-  if (slotCount >= 1) {
-    return {
-      status: "yellow",
-      slotCount,
-      label: "Limited availability",
-      detail: `${slotCount} open slot${slotCount === 1 ? "" : "s"} in the next 14 days`
-    };
+  return parsed.hour * 60 + parsed.minute;
+}
+
+function tutorMatchesAvailabilityCriteria(
+  availability: TutorWeeklyAvailabilityView,
+  criteria: Pick<TutorSearchCriteria, "availabilityDays" | "availabilityTimes">
+): boolean {
+  if (criteria.availabilityDays.length === 0 || criteria.availabilityTimes.length === 0) {
+    return false;
   }
 
-  return {
-    status: "red",
-    slotCount: 0,
-    label: "No current availability",
-    detail: "No open slots in the next 14 days"
-  };
+  const selectedDays = new Set(criteria.availabilityDays);
+  const selectedRanges = criteria.availabilityTimes
+    .map((value) => AVAILABILITY_TIME_RANGES[value])
+    .filter((value) => value !== undefined);
+
+  if (selectedRanges.length === 0) {
+    return false;
+  }
+
+  return availability.days.some((day) => {
+    const weekday = getWeekdayForDateOnly(day.localDate);
+    if (!selectedDays.has(weekday)) {
+      return false;
+    }
+
+    return day.windows.some((window) => {
+      const startMinutes = toLocalMinutes(window.startTimeLocal);
+      const endMinutes = toLocalMinutes(window.endTimeLocal);
+
+      if (startMinutes === null || endMinutes === null) {
+        return false;
+      }
+
+      return selectedRanges.some(
+        (range) => startMinutes < range.endMinutes && endMinutes > range.startMinutes
+      );
+    });
+  });
 }
 
 function buildLocationLabel(row: SearchTutorRow): string {
@@ -323,10 +365,7 @@ export async function getTutorSearchLevelGroupsBySubjectId(
   }));
 }
 
-function findLevelLabel(
-  levelGroups: TutorSearchLevelGroup[],
-  levelId: number | null
-): string | null {
+function findLevelLabel(levelGroups: TutorSearchLevelGroup[], levelId: number | null): string | null {
   if (!levelId) {
     return null;
   }
@@ -341,42 +380,267 @@ function findLevelLabel(
   return null;
 }
 
-async function runTutorSearchProcedure(
-  criteria: TutorSearchCriteria,
-  subjectId: number | null,
-  levelId: number | null
-): Promise<{ totalCount: number; rows: SearchTutorRow[] }> {
-  const offset = Math.max(0, (criteria.page - 1) * TUTOR_SEARCH_PAGE_SIZE);
-  const [rawResult] = await getPool().query(
-    "CALL `spSearchTutors`(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [
-      0,
-      subjectId ?? 0,
-      levelId ?? 0,
-      criteria.location,
-      criteria.mode === "online" ? "O" : criteria.mode === "in-person" ? "P" : "A",
-      criteria.minRate,
-      criteria.maxRate,
-      criteria.availability === "green"
-        ? "G"
-        : criteria.availability === "yellow"
-          ? "Y"
-          : criteria.availability === "red"
-            ? "R"
-            : "A",
-      offset,
-      TUTOR_SEARCH_PAGE_SIZE
-    ]
+async function getUkCountryId(): Promise<number | null> {
+  const rows = await query<CountryRow>(
+    "SELECT countryId FROM geo_countries WHERE ctryCode = 'GB' LIMIT 1"
+  );
+  return toPositiveInteger(rows[0]?.countryId);
+}
+
+async function resolveSearchLocation(location: string): Promise<{ latitude: number; longitude: number } | null> {
+  if (location.trim().length === 0) {
+    return null;
+  }
+
+  const locationLookup = location.replace(/\s+/g, "");
+  const rows = await query<GeoLocationRow>(
+    `
+      SELECT locationId, latitude, longitude
+      FROM geo_locations
+      WHERE location COLLATE utf8mb4_unicode_ci LIKE CONCAT(?, '%') COLLATE utf8mb4_unicode_ci
+         OR REPLACE(location, ' ', '') COLLATE utf8mb4_unicode_ci LIKE CONCAT(?, '%') COLLATE utf8mb4_unicode_ci
+      ORDER BY
+        CASE
+          WHEN REPLACE(location, ' ', '') COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci THEN 0
+          ELSE 1
+        END,
+        locationId ASC
+      LIMIT 1
+    `,
+    [location, locationLookup, locationLookup]
   );
 
-  const rowSets = extractProcedureRowSets(rawResult);
-  const countRows = (rowSets[0] ?? []) as SearchCountRow[];
-  const resultRows = (rowSets[1] ?? []) as SearchTutorRow[];
-  const totalCountValue = toNumber(countRows[0]?.totalCount);
+  const latitude = toNumber(rows[0]?.latitude);
+  const longitude = toNumber(rows[0]?.longitude);
+  return latitude !== null && longitude !== null ? { latitude, longitude } : null;
+}
+
+function buildSearchQuery(criteria: TutorSearchCriteria, input: {
+  subjectId: number | null;
+  levelId: number | null;
+  ukCountryId: number | null;
+  searchLocation: { latitude: number; longitude: number } | null;
+  countOnly: boolean;
+  applyPagination: boolean;
+}): { sql: string; params: Array<number | string> } {
+  const subjectWhere: string[] = [];
+  const params: Array<number | string> = [];
+
+  if (input.subjectId) {
+    subjectWhere.push("us.subjectId = ?");
+    params.push(input.subjectId);
+  }
+
+  if (input.levelId) {
+    subjectWhere.push("us.subLevelId = ?");
+    params.push(input.levelId);
+  }
+
+  const filters: string[] = ["u.accountType = 'T'"];
+  const locationLookup = criteria.location.replace(/\s+/g, "");
+
+  if (
+    criteria.minPrice > TUTOR_SEARCH_MIN_PRICE ||
+    criteria.maxPrice < TUTOR_SEARCH_MAX_PRICE
+  ) {
+    filters.push(
+      `
+        (
+          (
+            subject_rates.minInPersonRate IS NOT NULL
+            AND subject_rates.maxInPersonRate IS NOT NULL
+            AND subject_rates.minInPersonRate <= ?
+            AND subject_rates.maxInPersonRate >= ?
+          )
+          OR
+          (
+            subject_rates.minOnlineRate IS NOT NULL
+            AND subject_rates.maxOnlineRate IS NOT NULL
+            AND subject_rates.minOnlineRate <= ?
+            AND subject_rates.maxOnlineRate >= ?
+          )
+        )
+      `
+    );
+    params.push(
+      criteria.maxPrice,
+      criteria.minPrice,
+      criteria.maxPrice,
+      criteria.minPrice
+    );
+  }
+
+  if (criteria.gender === "female") {
+    filters.push("ud.gender = 1");
+  } else if (criteria.gender === "male") {
+    filters.push("ud.gender = 2");
+  }
+
+  if (criteria.international === "uk" && input.ukCountryId) {
+    filters.push("ud.countryId = ?");
+    params.push(input.ukCountryId);
+  } else if (criteria.international === "international" && input.ukCountryId) {
+    filters.push("ud.countryId <> ?");
+    params.push(input.ukCountryId);
+  }
+
+  const experienceFilters = criteria.experience as TutorSearchExperienceFilter[];
+  if (experienceFilters.includes("teacher")) {
+    filters.push("ud.teacher = 2");
+  }
+  if (experienceFilters.includes("student")) {
+    filters.push("ud.student = 2");
+  }
+  if (experienceFilters.includes("degree")) {
+    filters.push("ud.degree = 2");
+  }
+
+  if (criteria.rating > 0) {
+    filters.push("IFNULL(ud.avgRating, 0) >= ?");
+    params.push(criteria.rating);
+  }
+
+  if (criteria.location.trim().length > 0) {
+    filters.push(
+      `
+        (
+          REPLACE(IFNULL(ud.postcode, ''), ' ', '') COLLATE utf8mb4_unicode_ci LIKE CONCAT(?, '%') COLLATE utf8mb4_unicode_ci
+          OR IFNULL(ud.town, '') COLLATE utf8mb4_unicode_ci LIKE CONCAT(?, '%') COLLATE utf8mb4_unicode_ci
+          OR IFNULL(ud.county, '') COLLATE utf8mb4_unicode_ci LIKE CONCAT(?, '%') COLLATE utf8mb4_unicode_ci
+          OR IFNULL(gl.location, '') COLLATE utf8mb4_unicode_ci LIKE CONCAT(?, '%') COLLATE utf8mb4_unicode_ci
+          OR subject_rates.minOnlineRate IS NOT NULL
+        )
+      `
+    );
+    params.push(locationLookup, criteria.location, criteria.location, criteria.location);
+  }
+
+  const distanceSql = input.searchLocation
+    ? `
+        CASE
+          WHEN gl.latitude IS NOT NULL AND gl.longitude IS NOT NULL THEN
+            3959 * ACOS(
+              LEAST(
+                1,
+                GREATEST(
+                  -1,
+                  COS(RADIANS(?)) * COS(RADIANS(gl.latitude)) * COS(RADIANS(gl.longitude) - RADIANS(?))
+                  + SIN(RADIANS(?)) * SIN(RADIANS(gl.latitude))
+                )
+              )
+            )
+          ELSE NULL
+        END AS distanceMiles
+      `
+    : "NULL AS distanceMiles";
+
+  if (input.searchLocation) {
+    params.push(input.searchLocation.latitude, input.searchLocation.longitude, input.searchLocation.latitude);
+  }
+
+  const baseFrom = `
+    FROM (
+      SELECT
+        us.userId,
+        MIN(us.inPerson) AS minInPersonRate,
+        MAX(us.inPerson) AS maxInPersonRate,
+        MIN(us.online) AS minOnlineRate,
+        MAX(us.online) AS maxOnlineRate
+      FROM user_subject us
+      ${subjectWhere.length > 0 ? `WHERE ${subjectWhere.join(" AND ")}` : ""}
+      GROUP BY us.userId
+    ) subject_rates
+    INNER JOIN \`user\` u
+      ON u.userId = subject_rates.userId
+    INNER JOIN user_details ud
+      ON ud.userId = subject_rates.userId
+    LEFT JOIN geo_locations gl
+      ON gl.locationId = ud.searchLocationId
+    LEFT JOIN user_media_profile photo
+      ON photo.mediaId = ud.photoMediaId
+     AND photo.userId = ud.userId
+     AND photo.mediaCatId = 1
+     AND photo.status = 'A'
+     AND photo.verifiedBy IS NOT NULL
+    WHERE ${filters.join(" AND ")}
+  `;
+
+  if (input.countOnly) {
+    return {
+      sql: `SELECT COUNT(*) AS totalCount ${baseFrom}`,
+      params
+    };
+  }
+
+  let orderBy = "ORDER BY IFNULL(ud.avgRating, 0) DESC, IFNULL(ud.noRatings, 0) DESC, ud.preferredName ASC";
+  if (criteria.sort === "price-low") {
+    orderBy = `
+      ORDER BY
+        (
+          CASE
+            WHEN subject_rates.minInPersonRate IS NULL THEN subject_rates.minOnlineRate
+            WHEN subject_rates.minOnlineRate IS NULL THEN subject_rates.minInPersonRate
+            ELSE LEAST(subject_rates.minInPersonRate, subject_rates.minOnlineRate)
+          END
+        ) ASC,
+        IFNULL(ud.avgRating, 0) DESC,
+        ud.preferredName ASC
+    `;
+  } else if (criteria.sort === "price-high") {
+    orderBy = `
+      ORDER BY
+        (
+          CASE
+            WHEN subject_rates.minInPersonRate IS NULL THEN subject_rates.minOnlineRate
+            WHEN subject_rates.minOnlineRate IS NULL THEN subject_rates.minInPersonRate
+            ELSE LEAST(subject_rates.minInPersonRate, subject_rates.minOnlineRate)
+          END
+        ) DESC,
+        IFNULL(ud.avgRating, 0) DESC,
+        ud.preferredName ASC
+    `;
+  } else if (criteria.sort === "rating-high") {
+    orderBy = "ORDER BY IFNULL(ud.avgRating, 0) DESC, IFNULL(ud.noRatings, 0) DESC, ud.preferredName ASC";
+  } else if (criteria.sort === "distance-near" && input.searchLocation) {
+    orderBy = "ORDER BY distanceMiles IS NULL ASC, distanceMiles ASC, IFNULL(ud.avgRating, 0) DESC, ud.preferredName ASC";
+  }
 
   return {
-    totalCount: totalCountValue !== null ? Math.max(0, Math.round(totalCountValue)) : 0,
-    rows: resultRows
+    sql: `
+      SELECT
+        u.userId,
+        ud.preferredName,
+        ud.profileTitle,
+        ud.town,
+        ud.county,
+        ud.postcode,
+        gl.location AS searchLocation,
+        ud.avgRating,
+        ud.noRatings,
+        ud.tutorsHome,
+        ud.tutorTravels,
+        ud.tutorOnline,
+        ud.teacher,
+        ud.student,
+        ud.degree,
+        ud.dbsVerified,
+        TIMESTAMPDIFF(MINUTE, ud.lastOnline, UTC_TIMESTAMP()) AS lastOnlineMinutes,
+        subject_rates.minInPersonRate,
+        subject_rates.maxInPersonRate,
+        subject_rates.minOnlineRate,
+        subject_rates.maxOnlineRate,
+        photo.mediaId AS photoMediaId,
+        photo.fileSuffix AS photoFileSuffix,
+        ${distanceSql}
+        ${baseFrom}
+        ${orderBy}
+        ${
+          input.applyPagination
+            ? `LIMIT ${Math.max(0, (criteria.page - 1) * TUTOR_SEARCH_PAGE_SIZE)}, ${TUTOR_SEARCH_PAGE_SIZE}`
+            : ""
+        }
+    `,
+    params
   };
 }
 
@@ -388,9 +652,7 @@ async function getSubjectsForTutorCards(
     return new Map<number, TutorSearchCardSubject[]>();
   }
 
-  const placeholders = userIds.map(() => "?").join(", ");
   const params: Array<number> = [...userIds];
-
   let sql = `
     SELECT
       us.userId,
@@ -403,7 +665,7 @@ async function getSubjectsForTutorCards(
     FROM user_subject us
     INNER JOIN sub_subject ss ON ss.subjectId = us.subjectId
     INNER JOIN sub_level_item sli ON sli.subLevelId = us.subLevelId
-    WHERE us.userId IN (${placeholders})
+    WHERE us.userId IN (${createPlaceholderList(userIds.length)})
   `;
 
   if (selectedSubjectId) {
@@ -412,11 +674,7 @@ async function getSubjectsForTutorCards(
   }
 
   sql += `
-    ORDER BY
-      us.userId ASC,
-      ss.subject ASC,
-      sli.orderAsc ASC,
-      us.subLevelId ASC
+    ORDER BY us.userId ASC, ss.subject ASC, sli.orderAsc ASC, us.subLevelId ASC
   `;
 
   const rows = await query<TutorSubjectRow>(sql, params);
@@ -477,7 +735,6 @@ export async function getTutorSearchPageData(
   const selectedSubject = requestedCriteria.subjectSlug
     ? await getTutorSearchSubjectBySlug(requestedCriteria.subjectSlug)
     : null;
-
   const levelOptions = selectedSubject
     ? await getTutorSearchLevelGroupsBySubjectId(selectedSubject.subjectId)
     : [];
@@ -498,47 +755,117 @@ export async function getTutorSearchPageData(
         : null
   };
 
-  let searchResult = await runTutorSearchProcedure(
-    effectiveCriteria,
-    selectedSubject?.subjectId ?? null,
-    effectiveCriteria.levelId
-  );
+  const [ukCountryId, searchLocation] = await Promise.all([
+    getUkCountryId(),
+    resolveSearchLocation(effectiveCriteria.location)
+  ]);
 
-  let totalPages = Math.max(1, Math.ceil(searchResult.totalCount / TUTOR_SEARCH_PAGE_SIZE));
-  let currentPage = Math.min(effectiveCriteria.page, totalPages);
+  const hasAvailabilityFilter = !hasDefaultTutorSearchAvailabilityFilter(effectiveCriteria);
 
-  if (currentPage !== effectiveCriteria.page) {
-    const adjustedCriteria = { ...effectiveCriteria, page: currentPage };
-    searchResult = await runTutorSearchProcedure(
-      adjustedCriteria,
-      selectedSubject?.subjectId ?? null,
-      effectiveCriteria.levelId
+  let totalCount = 0;
+  let totalPages = 1;
+  let currentPage = effectiveCriteria.page;
+  let rowsForPage: SearchTutorRow[] = [];
+  let weekViewsByUserId = new Map<number, TutorWeeklyAvailabilityView>();
+
+  if (hasAvailabilityFilter) {
+    const resultQuery = buildSearchQuery(effectiveCriteria, {
+      subjectId: selectedSubject?.subjectId ?? null,
+      levelId: effectiveCriteria.levelId,
+      ukCountryId,
+      searchLocation,
+      countOnly: false,
+      applyPagination: false
+    });
+    const allRows = await query<SearchTutorRow>(resultQuery.sql, resultQuery.params);
+    const allUserIds = allRows
+      .map((row) => toPositiveInteger(row.userId))
+      .filter((value): value is number => value !== null);
+
+    weekViewsByUserId = await getTutorWeekAvailabilityViews(allUserIds, effectiveCriteria.lessonStarting);
+
+    const filteredRows = allRows.filter((row) => {
+      const userId = toPositiveInteger(row.userId);
+      if (!userId) {
+        return false;
+      }
+
+      const weeklyAvailability = weekViewsByUserId.get(userId);
+      return weeklyAvailability
+        ? tutorMatchesAvailabilityCriteria(weeklyAvailability, effectiveCriteria)
+        : false;
+    });
+
+    totalCount = filteredRows.length;
+    totalPages = Math.max(1, Math.ceil(totalCount / TUTOR_SEARCH_PAGE_SIZE));
+    currentPage = Math.min(effectiveCriteria.page, totalPages);
+
+    const offset = Math.max(0, (currentPage - 1) * TUTOR_SEARCH_PAGE_SIZE);
+    rowsForPage = filteredRows.slice(offset, offset + TUTOR_SEARCH_PAGE_SIZE);
+  } else {
+    const countQuery = buildSearchQuery(effectiveCriteria, {
+      subjectId: selectedSubject?.subjectId ?? null,
+      levelId: effectiveCriteria.levelId,
+      ukCountryId,
+      searchLocation,
+      countOnly: true,
+      applyPagination: false
+    });
+    const countRows = await query<CountRow>(countQuery.sql, countQuery.params);
+    totalCount = toPositiveInteger(countRows[0]?.totalCount) ?? 0;
+    totalPages = Math.max(1, Math.ceil(totalCount / TUTOR_SEARCH_PAGE_SIZE));
+    currentPage = Math.min(effectiveCriteria.page, totalPages);
+
+    const resultQuery = buildSearchQuery(
+      { ...effectiveCriteria, page: currentPage },
+      {
+        subjectId: selectedSubject?.subjectId ?? null,
+        levelId: effectiveCriteria.levelId,
+        ukCountryId,
+        searchLocation,
+        countOnly: false,
+        applyPagination: true
+      }
     );
+    rowsForPage = await query<SearchTutorRow>(resultQuery.sql, resultQuery.params);
   }
 
-  totalPages = Math.max(1, Math.ceil(searchResult.totalCount / TUTOR_SEARCH_PAGE_SIZE));
-  currentPage = Math.min(effectiveCriteria.page, totalPages);
-
-  const userIds = searchResult.rows
+  const userIds = rowsForPage
     .map((row) => toPositiveInteger(row.userId))
     .filter((value): value is number => value !== null);
-
-  const subjectsByUserId = await getSubjectsForTutorCards(
-    userIds,
-    selectedSubject?.subjectId ?? null
-  );
+  const [subjectsByUserId, pagedWeekViewsByUserId, modeSummariesByUserId] = await Promise.all([
+    getSubjectsForTutorCards(userIds, selectedSubject?.subjectId ?? null),
+    hasAvailabilityFilter
+      ? Promise.resolve(weekViewsByUserId)
+      : getTutorWeekAvailabilityViews(userIds, effectiveCriteria.lessonStarting),
+    getTutorAvailabilityModeSummaries(userIds)
+  ]);
 
   const results = await Promise.all(
-    searchResult.rows.map(async (row) => {
+    rowsForPage.map(async (row) => {
       const userId = toPositiveInteger(row.userId);
       if (!userId) {
         return null;
       }
 
+      const weeklyAvailability = pagedWeekViewsByUserId.get(userId);
+      if (!weeklyAvailability) {
+        return null;
+      }
+
+      const availabilityModeSummary = modeSummariesByUserId.get(userId) ?? {
+        hasDirectAvailability: false,
+        hasMessageAvailability: false,
+        activeRuleCount: 0
+      };
       const minInPersonRate = toRate(row.minInPersonRate);
       const maxInPersonRate = toRate(row.maxInPersonRate);
       const minOnlineRate = toRate(row.minOnlineRate);
       const maxOnlineRate = toRate(row.maxOnlineRate);
+      const primaryCtaLabel =
+        weeklyAvailability.bookingState === "message-only" || !availabilityModeSummary.hasDirectAvailability
+          ? "Message tutor"
+          : "Request lesson";
 
       return {
         userId,
@@ -557,9 +884,12 @@ export async function getTutorSearchPageData(
           (toBooleanFlag(row.tutorsHome) || toTravelFlag(row.tutorTravels)),
         offersOnline: minOnlineRate !== null && toBooleanFlag(row.tutorOnline),
         teacher: toBooleanFlag(row.teacher),
+        student: toBooleanFlag(row.student),
         degree: toBooleanFlag(row.degree),
         dbsVerified: toBooleanFlag(row.dbsVerified),
-        availability: getAvailabilitySummary(row.availabilitySlotCount),
+        distanceMiles: toNumber(row.distanceMiles),
+        weeklyAvailability,
+        availabilityModeSummary,
         profilePhotoUrl: await buildProfilePhotoUrl(
           userId,
           toPositiveInteger(row.photoMediaId),
@@ -567,7 +897,11 @@ export async function getTutorSearchPageData(
         ),
         subjects: (subjectsByUserId.get(userId) ?? []).slice(0, 4),
         profileHref: membersTutorProfileRoute(userId),
-        bookHref: membersTutorBookingRoute(userId)
+        primaryCtaHref:
+          primaryCtaLabel === "Message tutor"
+            ? membersTutorMessageRoute(userId)
+            : membersTutorBookingOptionsRoute(userId),
+        primaryCtaLabel
       } satisfies TutorSearchCardData;
     })
   );
@@ -580,7 +914,7 @@ export async function getTutorSearchPageData(
     selectedSubject,
     levelOptions,
     selectedLevelLabel: findLevelLabel(levelOptions, effectiveCriteria.levelId),
-    totalCount: searchResult.totalCount,
+    totalCount,
     totalPages,
     currentPage,
     results: results.filter((row): row is TutorSearchCardData => row !== null)
@@ -590,45 +924,29 @@ export async function getTutorSearchPageData(
 export async function resolveLegacyTutorSearchHref(
   rawSearchParams: Record<string, string | string[] | undefined>
 ): Promise<string> {
-  const canonicalCriteria = parseTutorSearchParams(rawSearchParams);
-  let subjectSlug = canonicalCriteria.subjectSlug;
-
+  const defaults = getDefaultTutorSearchCriteria();
+  let subjectSlug = parseTutorSearchParams(rawSearchParams).subjectSlug;
   const legacySubjectId = parseTutorSearchInteger(
     readTutorSearchParamValue(rawSearchParams.subjectId)
   );
+
   if (!subjectSlug && legacySubjectId) {
     subjectSlug = (await getTutorSearchSubjectById(legacySubjectId))?.slug ?? null;
   }
 
-  let levelId = canonicalCriteria.levelId;
+  let levelId = parseTutorSearchParams(rawSearchParams).levelId;
   if (!levelId) {
     const legacyLevelRaw = readTutorSearchParamValue(rawSearchParams.levelId);
     if (legacyLevelRaw && legacyLevelRaw.toLowerCase() !== "all") {
-      const levelToken = legacyLevelRaw.startsWith("item:")
-        ? legacyLevelRaw.slice(5)
-        : legacyLevelRaw;
-      levelId = parseTutorSearchInteger(levelToken);
+      levelId = parseTutorSearchInteger(legacyLevelRaw.startsWith("item:") ? legacyLevelRaw.slice(5) : legacyLevelRaw);
     }
   }
 
-  const legacyModeRaw = readTutorSearchParamValue(rawSearchParams.mode);
-  const mode =
-    legacyModeRaw?.toLowerCase() === "online"
-      ? "online"
-      : canonicalCriteria.mode;
-
-  const legacyLocation = readTutorSearchParamValue(rawSearchParams.postcode);
-  const location =
-    mode === "online"
-      ? ""
-      : canonicalCriteria.location || legacyLocation || "";
-
   return buildTutorSearchHref({
-    ...canonicalCriteria,
     subjectSlug,
     levelId,
-    mode,
-    location,
+    location: readTutorSearchParamValue(rawSearchParams.postcode) ?? "",
+    lessonStarting: defaults.lessonStarting,
     page: 1
   });
 }

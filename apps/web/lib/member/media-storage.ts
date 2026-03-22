@@ -20,6 +20,7 @@ export function resolveMediaBucketName(mediaCatId: MediaCategoryId): string {
   switch (mediaCatId) {
     case mediaCategory.PROFILE_PHOTO:
     case mediaCategory.TUTOR_VIDEO:
+    case mediaCategory.BLOG_IMAGES:
       return env.buckets.public;
     case mediaCategory.PROOF_OF_ID:
     case mediaCategory.PROOF_OF_ADDRESS:

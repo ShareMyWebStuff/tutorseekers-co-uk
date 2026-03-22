@@ -22,11 +22,6 @@ type TutorMessagePageProps = {
   params: Promise<{ memberId: string }>;
 };
 
-function isParentOrStudentAccountType(accountType: string | null): boolean {
-  const normalized = accountType?.trim().toUpperCase();
-  return normalized === "P" || normalized === "S";
-}
-
 export default async function TutorMessagePage({ params }: TutorMessagePageProps) {
   const { memberId: rawMemberId } = await params;
   const tutorUserId = parseMemberUserIdParam(rawMemberId);
@@ -39,11 +34,9 @@ export default async function TutorMessagePage({ params }: TutorMessagePageProps
     redirect(buildSignInRoute(membersTutorMessageRoute(tutorUserId)));
   }
 
-  if (!isParentOrStudentAccountType(sessionMember.accountType)) {
+  if (sessionMember.userId === tutorUserId) {
     redirect(
-      sessionMember.userId === tutorUserId
-        ? memberProfileRoute(sessionMember.userId)
-        : membersTutorProfileRoute(tutorUserId)
+      memberProfileRoute(sessionMember.userId)
     );
   }
 

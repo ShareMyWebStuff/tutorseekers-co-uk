@@ -6,6 +6,12 @@ import {
   parseDateOnly,
   parseTimeLocal
 } from "@/lib/member/availability-time";
+import {
+  AVAILABILITY_BOOKING_MODE_OPTIONS,
+  AVAILABILITY_RECURRENCE_OPTIONS,
+  type TutorAvailabilityBookingMode,
+  type TutorAvailabilityRecurrenceType
+} from "@/lib/member/availability-models";
 
 function optionalPositiveInt() {
   return z
@@ -53,6 +59,14 @@ const dateOnlySchema = z
     message: "Enter a valid date."
   });
 
+const recurrenceTypeValues = AVAILABILITY_RECURRENCE_OPTIONS.map(
+  (option) => option.value
+) as [TutorAvailabilityRecurrenceType, ...TutorAvailabilityRecurrenceType[]];
+
+const bookingModeValues = AVAILABILITY_BOOKING_MODE_OPTIONS.map(
+  (option) => option.value
+) as [TutorAvailabilityBookingMode, ...TutorAvailabilityBookingMode[]];
+
 export const availabilitySettingsSchema = z.object({
   timeZone: timeZoneSchema,
   slotDurationMinutes: z
@@ -70,15 +84,23 @@ export const availabilityRuleSchema = z
     availabilityRuleId: optionalPositiveInt(),
     timeZone: timeZoneSchema,
     slotDurationMinutes: availabilitySettingsSchema.shape.slotDurationMinutes,
-    weekday: z
-      .number()
-      .int("Select a day.")
-      .min(0, "Select a day.")
-      .max(6, "Select a day."),
+    recurrenceType: z.enum(recurrenceTypeValues, {
+      message: "Select a recurrence pattern."
+    }),
+    weekdays: z.array(
+      z
+        .number()
+        .int("Select a valid weekday.")
+        .min(0, "Select a valid weekday.")
+        .max(6, "Select a valid weekday.")
+    ),
     startTimeLocal: timeLocalSchema,
     endTimeLocal: timeLocalSchema,
-    effectiveStartDate: optionalDateText(),
+    effectiveStartDate: dateOnlySchema,
     effectiveEndDate: optionalDateText(),
+    bookingMode: z.enum(bookingModeValues, {
+      message: "Select how learners can request lessons."
+    }),
     isActive: z.boolean().optional().default(true)
   })
   .superRefine((value, context) => {
@@ -99,15 +121,27 @@ export const availabilityRuleSchema = z
       });
     }
 
-    if (
-      value.effectiveStartDate !== null &&
-      value.effectiveEndDate !== null &&
-      value.effectiveEndDate < value.effectiveStartDate
-    ) {
+    if (value.effectiveEndDate !== null && value.effectiveEndDate < value.effectiveStartDate) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["effectiveEndDate"],
         message: "End date must be on or after the start date."
+      });
+    }
+
+    if (value.recurrenceType === "weekly" && value.weekdays.length === 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["weekdays"],
+        message: "Select at least one weekday for a weekly rule."
+      });
+    }
+
+    if (value.recurrenceType !== "weekly" && value.weekdays.length > 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["weekdays"],
+        message: "Weekday selection is only used for weekly rules."
       });
     }
   });

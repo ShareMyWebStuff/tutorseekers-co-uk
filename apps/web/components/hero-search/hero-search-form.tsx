@@ -321,7 +321,6 @@ export function HeroSearchForm() {
       buildTutorSearchHref({
         subjectSlug: selectedSubject ? createTutorSubjectSlug(selectedSubject.subject) : null,
         levelId,
-        mode: values.locationMode === "online" ? "online" : "any",
         location: values.locationMode === "postcode" ? values.postcode?.trim() ?? "" : "",
         page: 1
       })

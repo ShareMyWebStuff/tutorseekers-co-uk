@@ -5,6 +5,7 @@ import { loadRootEnvFile } from "./env.js";
 import { logError, logInfo, toErrorMessage } from "./logger.js";
 import { runDeleteCommand, runMigrateCommand, runResetCommand } from "./migration/index.js";
 import { runSeedCommand } from "./migration/seed-data/index.js";
+import { runRepairKnowledgeCentreImagesCommand } from "./repair/index.js";
 
 type SupportedCommand =
   | "migrate"
@@ -13,11 +14,12 @@ type SupportedCommand =
   | "seed"
   | "seed:geo"
   | "seed:all"
-  | "seed:test-users";
+  | "seed:test-users"
+  | "repair:knowledge-centre-images";
 
 function printUsage(): void {
   logInfo(
-    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:geo|seed:all|seed:test-users> [--force]"
+    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:geo|seed:all|seed:test-users|repair:knowledge-centre-images> [--force] [--apply]"
   );
 }
 
@@ -29,7 +31,8 @@ function toSupportedCommand(value: string | undefined): SupportedCommand | null 
     value === "seed" ||
     value === "seed:geo" ||
     value === "seed:all" ||
-    value === "seed:test-users"
+    value === "seed:test-users" ||
+    value === "repair:knowledge-centre-images"
   ) {
     return value;
   }
@@ -74,6 +77,9 @@ async function runCli(argv: string[]): Promise<number> {
       return 0;
     case "seed:test-users":
       await runSeedCommand("test-users");
+      return 0;
+    case "repair:knowledge-centre-images":
+      await runRepairKnowledgeCentreImagesCommand({ apply: flags.has("--apply") });
       return 0;
     default:
       printUsage();

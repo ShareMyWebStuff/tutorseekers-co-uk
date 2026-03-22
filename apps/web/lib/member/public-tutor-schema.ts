@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { SLOT_DURATION_OPTIONS } from "@/lib/member/availability-models";
+import { minutesBetweenTimes, parseDateOnly, parseTimeLocal } from "@/lib/member/availability-time";
 
 const slotDurationValues = new Set<number>(SLOT_DURATION_OPTIONS.map((option) => option.value));
 
@@ -53,8 +54,32 @@ export const blockBookingRequestSchema = z
     preferredStartDate: z
       .string()
       .trim()
+      .min(1, "Select a preferred start date."),
+    preferredEndDate: z
+      .string()
+      .trim()
       .optional()
       .transform((value) => (value && value.length > 0 ? value : null)),
+    noEndDate: z.boolean().optional().default(false),
+    weekdays: z.array(
+      z
+        .number()
+        .int("Select a valid weekday.")
+        .min(0, "Select a valid weekday.")
+        .max(6, "Select a valid weekday.")
+    ),
+    preferredStartTimeLocal: z
+      .string()
+      .trim()
+      .refine((value) => parseTimeLocal(value) !== null, {
+        message: "Select a valid preferred start time."
+      }),
+    preferredEndTimeLocal: z
+      .string()
+      .trim()
+      .refine((value) => parseTimeLocal(value) !== null, {
+        message: "Select a valid preferred end time."
+      }),
     note: z
       .string()
       .trim()
@@ -70,15 +95,56 @@ export const blockBookingRequestSchema = z
       });
     }
 
-    if (value.preferredStartDate !== null) {
-      const parsed = new Date(`${value.preferredStartDate}T00:00:00Z`);
-      if (Number.isNaN(parsed.getTime())) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["preferredStartDate"],
-          message: "Enter a valid start date."
-        });
-      }
+    if (parseDateOnly(value.preferredStartDate) === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["preferredStartDate"],
+        message: "Enter a valid start date."
+      });
+    }
+
+    if (!value.noEndDate && value.preferredEndDate === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["preferredEndDate"],
+        message: "Select an end date or choose no end date."
+      });
+    }
+
+    if (value.preferredEndDate !== null && parseDateOnly(value.preferredEndDate) === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["preferredEndDate"],
+        message: "Enter a valid end date."
+      });
+    }
+
+    if (
+      value.preferredEndDate !== null &&
+      parseDateOnly(value.preferredStartDate) !== null &&
+      value.preferredEndDate < value.preferredStartDate
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["preferredEndDate"],
+        message: "End date must be on or after the start date."
+      });
+    }
+
+    if (value.weekdays.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["weekdays"],
+        message: "Select at least one weekday."
+      });
+    }
+
+    if (minutesBetweenTimes(value.preferredStartTimeLocal, value.preferredEndTimeLocal) <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["preferredEndTimeLocal"],
+        message: "Preferred end time must be after the start time."
+      });
     }
   });
 

@@ -9,7 +9,8 @@ export const mediaCategory = {
   EXAM_CERTIFICATE: 8,
   RECEIPTS: 9,
   TRAINING_VIDEOS: 10,
-  TRAINING_PHOTOS: 11
+  TRAINING_PHOTOS: 11,
+  BLOG_IMAGES: 12
 } as const;
 
 export const mediaType = {
@@ -34,7 +35,8 @@ export const mediaType = {
   EXAM_CERTIFICATE: 90,
   TUTOR_RECEIPTS: 100,
   TRAINING_VIDEOS: 110,
-  TRAINING_PHOTOS: 120
+  TRAINING_PHOTOS: 120,
+  BLOG_IMAGE: 130
 } as const;
 
 export type MediaCategoryId = (typeof mediaCategory)[keyof typeof mediaCategory];
@@ -63,7 +65,8 @@ export const MEDIA_CATEGORY_ALLOWED_TYPES: Record<MediaCategoryId, readonly Medi
   [mediaCategory.EXAM_CERTIFICATE]: [mediaType.EXAM_CERTIFICATE],
   [mediaCategory.RECEIPTS]: [mediaType.TUTOR_RECEIPTS],
   [mediaCategory.TRAINING_VIDEOS]: [mediaType.TRAINING_VIDEOS],
-  [mediaCategory.TRAINING_PHOTOS]: [mediaType.TRAINING_PHOTOS]
+  [mediaCategory.TRAINING_PHOTOS]: [mediaType.TRAINING_PHOTOS],
+  [mediaCategory.BLOG_IMAGES]: [mediaType.BLOG_IMAGE]
 };
 
 export const MEDIA_CATEGORY_SLOT_LIMITS: Record<MediaCategoryId, number | null> = {
@@ -77,7 +80,8 @@ export const MEDIA_CATEGORY_SLOT_LIMITS: Record<MediaCategoryId, number | null> 
   [mediaCategory.EXAM_CERTIFICATE]: 10,
   [mediaCategory.RECEIPTS]: null,
   [mediaCategory.TRAINING_VIDEOS]: null,
-  [mediaCategory.TRAINING_PHOTOS]: null
+  [mediaCategory.TRAINING_PHOTOS]: null,
+  [mediaCategory.BLOG_IMAGES]: null
 };
 
 export const PROFILE_MEDIA_CAT_SEGMENTS = {
@@ -115,5 +119,6 @@ export const MEDIA_TYPE_LABELS: Record<MediaTypeId, string> = {
   [mediaType.EXAM_CERTIFICATE]: "Exam certificate",
   [mediaType.TUTOR_RECEIPTS]: "Tutor receipt",
   [mediaType.TRAINING_VIDEOS]: "Training video",
-  [mediaType.TRAINING_PHOTOS]: "Training photo"
+  [mediaType.TRAINING_PHOTOS]: "Training photo",
+  [mediaType.BLOG_IMAGE]: "Blog image"
 };

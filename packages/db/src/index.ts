@@ -11,7 +11,15 @@ type DbConfig = {
 type QueryParam = string | number | boolean | Date | null;
 export type DbRow = RowDataPacket & Record<string, unknown>;
 
-let pool: Pool | null = null;
+declare global {
+  var __acmeDbPool: Pool | undefined;
+}
+
+const globalForDb = globalThis as typeof globalThis & {
+  __acmeDbPool?: Pool;
+};
+
+let pool: Pool | null = globalForDb.__acmeDbPool ?? null;
 
 const SKIP_ENV_VALIDATION =
   process.env.SKIP_ENV_VALIDATION === "1" ||
@@ -75,6 +83,16 @@ function assertServerRuntime(): void {
   }
 }
 
+function setSharedPool(nextPool: Pool | null): void {
+  pool = nextPool;
+  if (nextPool) {
+    globalForDb.__acmeDbPool = nextPool;
+    return;
+  }
+
+  delete globalForDb.__acmeDbPool;
+}
+
 export function getPool(): Pool {
   assertServerRuntime();
 
@@ -84,7 +102,7 @@ export function getPool(): Pool {
 
   const config = readConfigFromEnv();
 
-  pool = createPool({
+  const nextPool = createPool({
     host: config.host,
     user: config.user,
     password: config.password,
@@ -98,7 +116,9 @@ export function getPool(): Pool {
     timezone: "Z"
   });
 
-  return pool;
+  // Next.js dev can re-evaluate server modules during HMR. Keep one pool per process.
+  setSharedPool(nextPool);
+  return nextPool;
 }
 
 export async function query<T extends DbRow = DbRow>(
@@ -123,7 +143,7 @@ export async function closePool(): Promise<void> {
   }
 
   await pool.end();
-  pool = null;
+  setSharedPool(null);
 }
 
 export type { QueryParam };

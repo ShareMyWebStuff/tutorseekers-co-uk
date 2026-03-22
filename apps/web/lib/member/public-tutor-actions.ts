@@ -1,7 +1,10 @@
 "use server";
 
 import { query } from "@acme/db";
+import { revalidatePath } from "next/cache";
 
+import { sendMailMessageForUser } from "@/lib/mail/service";
+import { weekdayMaskFromWeekdays } from "@/lib/member/availability-rules";
 import {
   blockBookingRequestSchema,
   tutorMessageSchema
@@ -13,19 +16,10 @@ type PublicTutorActionResult =
   | { ok: true; message: string }
   | { ok: false; message: string };
 
-function isParentOrStudentAccountType(accountType: string | null): boolean {
-  const normalized = accountType?.trim().toUpperCase();
-  return normalized === "P" || normalized === "S";
-}
-
-async function requireParentOrStudentSession(): Promise<{ userId: number; accountType: string | null }> {
+async function requireAuthenticatedSession(): Promise<{ userId: number; accountType: string | null }> {
   const sessionMember = await getSessionMemberContext();
   if (!sessionMember) {
     throw new Error("You must be signed in.");
-  }
-
-  if (!isParentOrStudentAccountType(sessionMember.accountType)) {
-    throw new Error("Parent or student access is required.");
   }
 
   return sessionMember;
@@ -36,7 +30,7 @@ export async function sendTutorMessageForSession(
   input: unknown
 ): Promise<PublicTutorActionResult> {
   try {
-    const sessionMember = await requireParentOrStudentSession();
+    const sessionMember = await requireAuthenticatedSession();
     if (sessionMember.userId === tutorUserId) {
       return { ok: false, message: "You cannot message your own tutor profile." };
     }
@@ -46,12 +40,14 @@ export async function sendTutorMessageForSession(
       return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid message." };
     }
 
-    await query("CALL spCreateTutorMessage(?, ?, ?, ?)", [
-      tutorUserId,
-      sessionMember.userId,
-      sessionMember.userId,
-      parsed.data.message
-    ]);
+    await sendMailMessageForUser({
+      senderUserId: sessionMember.userId,
+      recipientId: tutorUserId,
+      recipientKind: "user",
+      message: parsed.data.message
+    });
+
+    revalidatePath("/member/messages");
 
     return {
       ok: true,
@@ -70,7 +66,7 @@ export async function createBlockBookingRequestForSession(
   input: unknown
 ): Promise<PublicTutorActionResult> {
   try {
-    const sessionMember = await requireParentOrStudentSession();
+    const sessionMember = await requireAuthenticatedSession();
     if (sessionMember.userId === tutorUserId) {
       return {
         ok: false,
@@ -104,7 +100,7 @@ export async function createBlockBookingRequestForSession(
       }
     }
 
-    await query("CALL spCreateBlockBookingRequest(?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+    await query("CALL spCreateBlockBookingRequest(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
       tutorUserId,
       sessionMember.userId,
       0,
@@ -113,6 +109,11 @@ export async function createBlockBookingRequestForSession(
       parsed.data.lessonsRequested,
       parsed.data.lessonDurationMinutes,
       parsed.data.preferredStartDate,
+      parsed.data.preferredEndDate,
+      parsed.data.noEndDate ? 1 : 0,
+      weekdayMaskFromWeekdays(parsed.data.weekdays),
+      parsed.data.preferredStartTimeLocal,
+      parsed.data.preferredEndTimeLocal,
       parsed.data.note
     ]);
 

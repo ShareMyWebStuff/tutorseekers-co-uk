@@ -12,12 +12,12 @@ export function isMediaCategoryId(value: unknown): value is MediaCategoryId {
     typeof value === "number" &&
     Number.isInteger(value) &&
     value >= mediaCategory.PROFILE_PHOTO &&
-    value <= mediaCategory.TRAINING_PHOTOS
+    value <= mediaCategory.BLOG_IMAGES
   );
 }
 
 export function isMediaTypeId(value: unknown): value is MediaTypeId {
-  return typeof value === "number" && Number.isInteger(value) && value >= 10 && value <= 120;
+  return typeof value === "number" && Number.isInteger(value) && value >= 10 && value <= 130;
 }
 
 export function getAllowedTypesForCategory(mediaCatId: MediaCategoryId): readonly MediaTypeId[] {

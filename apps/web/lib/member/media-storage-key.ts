@@ -37,6 +37,8 @@ export function getCategoryPrefix(mediaCatId: MediaCategoryId): string {
       return "videos";
     case mediaCategory.TRAINING_PHOTOS:
       return "photos";
+    case mediaCategory.BLOG_IMAGES:
+      return "blogImages";
     default:
       return "media";
   }

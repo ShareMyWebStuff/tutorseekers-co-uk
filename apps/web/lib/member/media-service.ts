@@ -235,7 +235,11 @@ function ensureMediaTypeId(value: unknown): MediaTypeId {
 }
 
 function resolveMediaTable(mediaCatId: MediaCategoryId): MediaTableMetadata {
-  if (mediaCatId === mediaCategory.PROFILE_PHOTO || mediaCatId === mediaCategory.TUTOR_VIDEO) {
+  if (
+    mediaCatId === mediaCategory.PROFILE_PHOTO ||
+    mediaCatId === mediaCategory.TUTOR_VIDEO ||
+    mediaCatId === mediaCategory.BLOG_IMAGES
+  ) {
     return {
       tableName: "user_media_profile",
       rejectionTableName: "user_media_profile_rejection"

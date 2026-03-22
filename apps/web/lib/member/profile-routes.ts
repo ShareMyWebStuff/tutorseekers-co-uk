@@ -71,8 +71,16 @@ export function memberProfileSectionRoute(
   return `${memberProfileRoute(userId)}/${section}`;
 }
 
+export function memberProfileHolidaysIllnessRoute(userId: number | string): string {
+  return `${memberProfileRoute(userId)}/holidays-illness`;
+}
+
 export function membersTutorBookingRoute(memberId: number | string): string {
   return `/members/${encodeURIComponent(stringifyUserId(memberId))}/book`;
+}
+
+export function membersTutorBookingOptionsRoute(memberId: number | string): string {
+  return `/members/${encodeURIComponent(stringifyUserId(memberId))}/booking`;
 }
 
 export function membersTutorProfileRoute(memberId: number | string): string {
