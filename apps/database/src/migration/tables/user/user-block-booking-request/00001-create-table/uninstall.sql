@@ -1,3 +1,1 @@
-ALTER TABLE `user_block_booking_request`
-    DROP COLUMN `tutorDeletedAt`,
-    DROP COLUMN `requesterDeletedAt`;
+DROP TABLE IF EXISTS `user_block_booking_request`;
