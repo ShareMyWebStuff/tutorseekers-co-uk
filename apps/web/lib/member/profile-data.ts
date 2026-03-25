@@ -303,19 +303,40 @@ export async function getVerifiedActiveProfilePhotoUrl(
   }
 
   const mediaRows = visitProcedureResult(rawProcedureResult, isProfileMediaRow);
-  const activePhotoRow = mediaRows.find((row) => {
-    const mediaId = sanitizePositiveInteger(row.mediaId);
-    const mediaCatId = sanitizePositiveInteger(row.mediaCatId);
-    const mediaTypeId = sanitizePositiveInteger(row.mediaTypeId);
-    const verifiedBy = sanitizePositiveInteger(row.verifiedBy);
+  const verifiedPhotoRows = mediaRows
+    .map((row) => {
+      const mediaId = sanitizePositiveInteger(row.mediaId);
+      const mediaCatId = sanitizePositiveInteger(row.mediaCatId);
+      const mediaTypeId = sanitizePositiveInteger(row.mediaTypeId);
+      const verifiedBy = sanitizePositiveInteger(row.verifiedBy);
+      const fileSuffix = toText(row.fileSuffix);
 
-    return (
-      mediaId === photoMediaId &&
-      mediaCatId === mediaCategory.PROFILE_PHOTO &&
-      mediaTypeId === mediaType.PROFILE_PHOTO &&
-      verifiedBy !== null
-    );
-  });
+      if (
+        mediaId === null ||
+        mediaCatId !== mediaCategory.PROFILE_PHOTO ||
+        mediaTypeId !== mediaType.PROFILE_PHOTO ||
+        verifiedBy === null ||
+        fileSuffix.length === 0
+      ) {
+        return null;
+      }
+
+      return {
+        mediaId,
+        fileSuffix,
+        isActive: mediaId === photoMediaId
+      };
+    })
+    .filter((row): row is { mediaId: number; fileSuffix: string; isActive: boolean } => row !== null)
+    .sort((left, right) => {
+      if (left.isActive !== right.isActive) {
+        return left.isActive ? -1 : 1;
+      }
+
+      return right.mediaId - left.mediaId;
+    });
+
+  const activePhotoRow = verifiedPhotoRows[0] ?? null;
 
   if (!activePhotoRow) {
     return null;
@@ -326,8 +347,8 @@ export async function getVerifiedActiveProfilePhotoUrl(
       mediaCatId: mediaCategory.PROFILE_PHOTO,
       userId,
       mediaTypeId: mediaType.PROFILE_PHOTO,
-      mediaId: photoMediaId,
-      fileSuffix: toText(activePhotoRow.fileSuffix)
+      mediaId: activePhotoRow.mediaId,
+      fileSuffix: activePhotoRow.fileSuffix
     });
   } catch {
     return null;

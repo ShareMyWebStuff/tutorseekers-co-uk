@@ -19,7 +19,7 @@ export default async function TutorSearchPage({
 
   return (
     <main className="flex-1 py-8 md:py-10">
-      <section className="mx-auto w-full max-w-[1280px] space-y-6 px-4 md:px-6">
+      <section className="mx-auto w-full max-w-[1680px] space-y-6 px-4 md:px-6">
         <div className="space-y-2">
           <h1 className="text-3xl font-semibold text-[#1c4966]">Tutor Search</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
@@ -59,12 +59,11 @@ export default async function TutorSearchPage({
             </p>
           </div>
         ) : (
-          <div className="grid gap-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {pageData.results.map((tutor) => (
               <TutorSearchCard
                 key={tutor.userId}
                 tutor={tutor}
-                selectedSubjectLabel={pageData.selectedSubject?.subject ?? null}
                 returnHref={returnHref}
               />
             ))}

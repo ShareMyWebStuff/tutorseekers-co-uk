@@ -1,10 +1,11 @@
 "use server";
 
-import { query } from "@acme/db";
 import { revalidatePath } from "next/cache";
 
+import { createBookingRequest } from "@/lib/member/booking-request-service";
+import { getPublicTutorAvailabilityPanel } from "@/lib/member/public-tutor-profile-data";
+import type { PublicTutorAvailabilityPanel } from "@/lib/member/public-tutor-profile-data";
 import { sendMailMessageForUser } from "@/lib/mail/service";
-import { weekdayMaskFromWeekdays } from "@/lib/member/availability-rules";
 import {
   blockBookingRequestSchema,
   tutorMessageSchema
@@ -14,6 +15,10 @@ import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type PublicTutorActionResult =
   | { ok: true; message: string }
+  | { ok: false; message: string };
+
+type PublicTutorAvailabilityActionResult =
+  | { ok: true; availability: PublicTutorAvailabilityPanel }
   | { ok: false; message: string };
 
 async function requireAuthenticatedSession(): Promise<{ userId: number; accountType: string | null }> {
@@ -61,6 +66,31 @@ export async function sendTutorMessageForSession(
   }
 }
 
+export async function getPublicTutorAvailabilityForWeek(
+  tutorUserId: number,
+  selectedDate: string
+): Promise<PublicTutorAvailabilityActionResult> {
+  try {
+    const availability = await getPublicTutorAvailabilityPanel(tutorUserId, selectedDate);
+    if (!availability) {
+      return {
+        ok: false,
+        message: "Tutor availability could not be loaded."
+      };
+    }
+
+    return {
+      ok: true,
+      availability
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "Unable to load tutor availability."
+    };
+  }
+}
+
 export async function createBlockBookingRequestForSession(
   tutorUserId: number,
   input: unknown
@@ -100,22 +130,28 @@ export async function createBlockBookingRequestForSession(
       }
     }
 
-    await query("CALL spCreateBlockBookingRequest(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+    await createBookingRequest({
       tutorUserId,
-      sessionMember.userId,
-      0,
-      parsed.data.subjectId ?? 0,
-      parsed.data.subLevelId ?? 0,
-      parsed.data.lessonsRequested,
-      parsed.data.lessonDurationMinutes,
-      parsed.data.preferredStartDate,
-      parsed.data.preferredEndDate,
-      parsed.data.noEndDate ? 1 : 0,
-      weekdayMaskFromWeekdays(parsed.data.weekdays),
-      parsed.data.preferredStartTimeLocal,
-      parsed.data.preferredEndTimeLocal,
-      parsed.data.note
-    ]);
+      requesterUserId: sessionMember.userId,
+      studentUserId: null,
+      subjectId: parsed.data.subjectId,
+      subLevelId: parsed.data.subLevelId,
+      lessonsRequested: parsed.data.lessonsRequested,
+      lessonDurationMinutes: parsed.data.lessonDurationMinutes,
+      preferredStartDate: parsed.data.preferredStartDate,
+      preferredEndDate: parsed.data.preferredEndDate,
+      noEndDate: parsed.data.noEndDate,
+      weekdays: parsed.data.weekdays,
+      preferredStartTimeLocal: parsed.data.preferredStartTimeLocal,
+      preferredEndTimeLocal: parsed.data.preferredEndTimeLocal,
+      repeatEveryWeeks: parsed.data.repeatEveryWeeks,
+      repeatUnit: parsed.data.weekdays.length > 0 ? "weeks" : null,
+      message: parsed.data.note
+    });
+
+    revalidatePath("/member/requests");
+    revalidatePath("/member/schedule");
+    revalidatePath("/", "layout");
 
     return {
       ok: true,

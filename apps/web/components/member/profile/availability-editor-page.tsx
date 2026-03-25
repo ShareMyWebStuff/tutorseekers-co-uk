@@ -61,6 +61,10 @@ type BlockFormState = {
   endTimeLocal: string;
 };
 
+const RULE_EDITOR_RECURRENCE_OPTIONS = AVAILABILITY_RECURRENCE_OPTIONS.filter(
+  (option) => option.value !== "yearly"
+);
+
 function getTodayDateOnly(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -429,8 +433,8 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
 
             <div className="space-y-3">
               <Label>Recurrence pattern</Label>
-              <div className="grid gap-2 sm:grid-cols-5">
-                {AVAILABILITY_RECURRENCE_OPTIONS.map((option) => (
+              <div className="grid gap-2 sm:grid-cols-4">
+                {RULE_EDITOR_RECURRENCE_OPTIONS.map((option) => (
                   <button
                     key={option.value}
                     type="button"

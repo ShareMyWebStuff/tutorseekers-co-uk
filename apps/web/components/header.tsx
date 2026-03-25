@@ -7,6 +7,7 @@ import {
 
 import { HeaderDesktopNavDropdown } from "@/components/header-desktop-nav-dropdown";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { HeaderBookingRequestNotifications } from "@/components/header-booking-request-notifications";
 import { HeaderMobileMenu } from "@/components/header-mobile-menu";
 import { Button } from "@/components/ui/button";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
@@ -19,18 +20,21 @@ const outlineButtonClass =
 
 export async function Header() {
   let isSignedIn = false;
+  let signedInUserId: number | null = null;
   let logoHref = "/";
   let homeHref = "/";
   try {
     const sessionMember = await getSessionMemberContext();
     isSignedIn = Boolean(sessionMember?.userId);
     if (sessionMember?.userId) {
+      signedInUserId = sessionMember.userId;
       logoHref = memberActivityCenterRoute(sessionMember.userId);
       homeHref = logoHref;
     }
   } catch {
     // Auth is optional for initial render; fall back to signed-out UI.
     isSignedIn = false;
+    signedInUserId = null;
     logoHref = "/";
     homeHref = "/";
   }
@@ -81,7 +85,7 @@ export async function Header() {
 
       <div className="w-full border-t border-[#e7e9ec]" />
 
-      <div className="mx-auto hidden w-full max-w-[1280px] px-4 sm:px-6 md:flex lg:px-8">
+      <div className="mx-auto hidden w-full max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 md:flex lg:px-8">
         <nav className="flex items-center gap-2 py-3" aria-label="Primary navigation">
           <Button asChild variant="ghost" className="justify-start px-3 text-primary-foreground hover:bg-primary-hover">
             <Link href={homeHref}>Home</Link>
@@ -101,6 +105,12 @@ export async function Header() {
             items={servicesMenuLinks}
           />
         </nav>
+
+        {signedInUserId ? (
+          <div className="py-3">
+            <HeaderBookingRequestNotifications userId={signedInUserId} />
+          </div>
+        ) : null}
       </div>
     </header>
   );

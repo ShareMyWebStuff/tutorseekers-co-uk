@@ -6,6 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 
 import { getAuthEnv } from "@/lib/auth-env";
 import {
+  sendChangeEmailConfirmationEmail,
   sendPasswordResetConfirmationEmail,
   sendResetPasswordEmail,
   sendVerifyEmail,
@@ -14,6 +15,38 @@ import {
 import { ensureBootstrapRowsForAuthUserId } from "@/lib/member/account-bootstrap";
 
 const env = getAuthEnv();
+
+function isChangeEmailVerificationRequest(request: Request | undefined): boolean {
+  if (!request) {
+    return false;
+  }
+
+  const token = new URL(request.url).searchParams.get("token");
+  if (!token) {
+    return false;
+  }
+
+  const payload = token.split(".")[1];
+  if (!payload) {
+    return false;
+  }
+
+  try {
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    const decoded = JSON.parse(Buffer.from(padded, "base64").toString("utf8")) as {
+      requestType?: unknown;
+      updateTo?: unknown;
+    };
+
+    return (
+      typeof decoded.updateTo === "string" ||
+      (typeof decoded.requestType === "string" && decoded.requestType.startsWith("change-email"))
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const auth = betterAuth({
   appName: "TutorSeekers",
@@ -38,6 +71,17 @@ export const auth = betterAuth({
         input: true,
         required: false,
         defaultValue: false
+      }
+    },
+    changeEmail: {
+      enabled: true,
+      sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+        void sendChangeEmailConfirmationEmail({
+          to: user.email,
+          userName: user.name,
+          newEmail,
+          confirmUrl: url
+        });
       }
     }
   },
@@ -73,7 +117,11 @@ export const auth = betterAuth({
         verificationUrl: url
       });
     },
-    afterEmailVerification: async (user) => {
+    afterEmailVerification: async (user, request) => {
+      if (isChangeEmailVerificationRequest(request)) {
+        return;
+      }
+
       void sendWelcomeEmail({
         to: user.email,
         userName: user.name

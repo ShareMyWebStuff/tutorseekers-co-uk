@@ -1,54 +1,75 @@
-CREATE PROCEDURE `spThreadDelete`
-				(
-					IN	p_ult_id			INT UNSIGNED,
-					IN	p_user_grp_id		INT UNSIGNED,
-					IN	p_user_acc			BOOLEAN
-				)
+DROP PROCEDURE IF EXISTS `spThreadDelete`;
+
+CREATE PROCEDURE `spThreadDelete`(
+    IN p_ult_id INT UNSIGNED,
+    IN p_user_grp_id INT UNSIGNED,
+    IN p_user_acc BOOLEAN
+)
 BEGIN
-    DECLARE v_affected_rows	INTEGER UNSIGNED;
-    DECLARE v_changed_rows	INTEGER UNSIGNED;
-	DECLARE v_no_msgs		SMALLINT UNSIGNED;
+    DECLARE v_affected_rows INT UNSIGNED DEFAULT 0;
+    DECLARE v_changed_rows INT UNSIGNED DEFAULT 0;
 
-	-- Delete from the message status table
-	DELETE
-	FROM	messageStatus
-	WHERE	msg_id IN ( SELECT msg_id FROM messages WHERE ult_id = p_ult_id )
-	AND		user_grp_id = p_user_grp_id
-	AND		user_acc = p_user_acc;
-	SET		v_affected_rows = row_count(), v_changed_rows = 0;
+    DELETE
+    FROM `message_status`
+    WHERE `msgId` IN (
+        SELECT `msgId`
+        FROM `messages`
+        WHERE `ultId` = p_ult_id
+    )
+      AND `userGrpId` = p_user_grp_id
+      AND `userAcc` = p_user_acc;
 
-	-- Check if there are any messages with no status rows
-	CREATE TEMPORARY TABLE IF NOT EXISTS msgCnt AS ( SELECT m.msg_id, COUNT(ms.msg_id) as cnt FROM userMessages m LEFT OUTER JOIN messageStatus ms ON m.msg_id = ms.msg_id WHERE m.ult_id = p_ult_id GROUP BY m.msg_id);
+    SET v_affected_rows = ROW_COUNT(),
+        v_changed_rows = 0;
 
-	DELETE	FROM messageBlockedUsers
-	WHERE	msg_id	IN (SELECT msg_id FROM msgCnt)
-	AND		blocked_user_grp_id = p_user_grp_id
-	AND		blocked_user_acc	= p_user_acc;
+    CREATE TEMPORARY TABLE IF NOT EXISTS `msg_cnt` AS
+    SELECT
+        m.`msgId`,
+        COUNT(ms.`msgId`) AS `cnt`
+    FROM `messages` m
+    LEFT JOIN `message_status` ms
+        ON m.`msgId` = ms.`msgId`
+    WHERE m.`ultId` = p_ult_id
+    GROUP BY m.`msgId`;
 
-	IF EXISTS ( SELECT * FROM msgCnt WHERE cnt = 0 ) THEN
-	BEGIN
+    DELETE FROM `message_blocked_users`
+    WHERE `msgId` IN (SELECT `msgId` FROM `msg_cnt`)
+      AND `blockedUserGrpId` = p_user_grp_id
+      AND `blockedUserAcc` = p_user_acc;
 
-		DELETE	FROM messageBlockedUsers
-		WHERE	msg_id IN ( SELECT msg_id FROM msgCnt WHERE cnt = 0 );
+    IF EXISTS (
+        SELECT *
+        FROM `msg_cnt`
+        WHERE `cnt` = 0
+    ) THEN
+        DELETE FROM `message_blocked_users`
+        WHERE `msgId` IN (
+            SELECT `msgId`
+            FROM `msg_cnt`
+            WHERE `cnt` = 0
+        );
 
-		DELETE	FROM messageRecipients
-		WHERE	msg_id IN ( SELECT msg_id FROM msgCnt WHERE cnt = 0 );
+        DELETE FROM `message_recipients`
+        WHERE `msgId` IN (
+            SELECT `msgId`
+            FROM `msg_cnt`
+            WHERE `cnt` = 0
+        );
 
-		DELETE	FROM messages
-		WHERE	msg_id IN ( SELECT msg_id FROM msgCnt WHERE cnt = 0 );
+        DELETE FROM `messages`
+        WHERE `msgId` IN (
+            SELECT `msgId`
+            FROM `msg_cnt`
+            WHERE `cnt` = 0
+        );
+    ELSE
+        UPDATE `messages` m
+        INNER JOIN `msg_cnt` mc
+            ON m.`msgId` = mc.`msgId`
+        SET m.`noMsgs` = mc.`cnt`;
+    END IF;
 
-	END;
-	ELSE
+    DROP TEMPORARY TABLE IF EXISTS `msg_cnt`;
 
-		UPDATE	messages m
-				INNER JOIN msgCnt mc ON m.msg_id = mc.msg_id
-		SET		m.no_msgs = mc.cnt;
-
-	END IF;
-
-	DROP TEMPORARY TABLE IF EXISTS msgCnt;
-
-	SELECT v_affected_rows as affectedRows, v_changed_rows as changedRows;
-
+    SELECT v_affected_rows AS affectedRows, v_changed_rows AS changedRows;
 END
-

@@ -86,6 +86,7 @@ type ProfileTitleRow = DbRow & {
   currentProfileTitle?: unknown;
   profileTitleNew?: unknown;
   profileTitleError?: unknown;
+  source?: unknown;
 };
 
 type ReferenceReviewRow = DbRow & {
@@ -272,6 +273,34 @@ const knowledgeCourseActionSchema = z.object({
 const knowledgeCourseRejectSchema = knowledgeCourseActionSchema.extend({
   reason: z.string().trim().min(1).max(1000)
 });
+
+const PENDING_PROFILE_TITLE_SOURCE_SQL = `
+  SELECT
+    n.userId,
+    ud.profileTitle AS currentProfileTitle,
+    n.profileTitleNew,
+    e.profileTitleError,
+    'new' AS source
+  FROM user_profile_title_new n
+  INNER JOIN user_details ud ON ud.userId = n.userId
+  LEFT JOIN user_profile_title_error e ON e.userId = n.userId
+  WHERE e.userId IS NULL
+
+  UNION ALL
+
+  SELECT
+    udu.userId,
+    ud.profileTitle AS currentProfileTitle,
+    udu.profileTitle AS profileTitleNew,
+    NULL AS profileTitleError,
+    'legacy' AS source
+  FROM user_details_unverified udu
+  INNER JOIN user_details ud ON ud.userId = udu.userId
+  LEFT JOIN user_profile_title_new n ON n.userId = udu.userId
+  WHERE n.userId IS NULL
+    AND COALESCE(ud.profileTitle, '') COLLATE utf8mb4_unicode_ci
+      <> COALESCE(udu.profileTitle, '') COLLATE utf8mb4_unicode_ci
+`;
 
 function toPositiveInteger(value: unknown): number | null {
   if (typeof value === "number" && Number.isInteger(value) && value > 0) {
@@ -560,15 +589,40 @@ async function hasPendingProfileTitle(userId: number): Promise<boolean> {
   const rows = await query<CountRow>(
     `
       SELECT COUNT(*) AS total
-      FROM user_profile_title_new n
-      LEFT JOIN user_profile_title_error e ON n.userId = e.userId
-      WHERE n.userId = ?
-        AND e.userId IS NULL
+      FROM (${PENDING_PROFILE_TITLE_SOURCE_SQL}) pending_profile_title
+      WHERE pending_profile_title.userId = ?
     `,
     [userId]
   );
 
   return toCount(rows[0]?.total) > 0;
+}
+
+async function getPendingProfileTitleCount(): Promise<number> {
+  const rows = await query<CountRow>(
+    `
+      SELECT COUNT(*) AS total
+      FROM (${PENDING_PROFILE_TITLE_SOURCE_SQL}) pending_profile_title
+    `
+  );
+
+  return toCount(rows[0]?.total);
+}
+
+async function getPendingProfileTitleRow(
+  userId: number
+): Promise<ProfileTitleRow | null> {
+  const rows = await query<ProfileTitleRow>(
+    `
+      SELECT *
+      FROM (${PENDING_PROFILE_TITLE_SOURCE_SQL}) pending_profile_title
+      WHERE pending_profile_title.userId = ?
+      LIMIT 1
+    `,
+    [userId]
+  );
+
+  return rows[0] ?? null;
 }
 
 async function hasPendingPhotoVsId(userId: number): Promise<boolean> {
@@ -713,8 +767,9 @@ async function withActionSafety(
 }
 
 export async function getValidateChangesCountsAction(): Promise<ValidateChangesCounts> {
-  const rows = await query<VerifySummaryRow>(
-    `
+  const [rows, pendingProfileTitleCount] = await Promise.all([
+    query<VerifySummaryRow>(
+      `
       SELECT
         SUM(CASE WHEN ul.verified = false AND ul.idVerified = true AND ul.photoVerified = true AND ul.idPhotoVerified = true AND ul.addrVerified = true AND ul.dbsVerified = true AND ul.refsVerified = true THEN 1 ELSE 0 END) AS verifyAccCnt,
         (
@@ -767,7 +822,7 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
         ) AS verifyVideoCnt,
         SUM(CASE WHEN uv.groupName = true THEN 1 ELSE 0 END) AS verifyGroupNameCnt,
         SUM(CASE WHEN uv.addSubject = true THEN 1 ELSE 0 END) AS verifyAddSubjectCnt,
-        SUM(CASE WHEN uv.profileTitle = true THEN 1 ELSE 0 END) AS verifyProfileTitleCnt,
+        0 AS verifyProfileTitleCnt,
         SUM(CASE WHEN uv.about = true THEN 1 ELSE 0 END) AS verifyAboutCnt,
         (
           SELECT COUNT(DISTINCT ec3.certificateId)
@@ -795,14 +850,16 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
       INNER JOIN user_account_verification_status ul ON uv.userId = ul.userId
       WHERE uv.outstanding = true
     `,
-    [
-      mediaCategory.AUTH_PHOTO,
-      mediaCategory.PROFILE_PHOTO,
-      mediaCategory.TUTOR_VIDEO,
-      mediaCategory.EXAM_CERTIFICATE,
-      mediaCategory.BLOG_IMAGES
-    ]
-  );
+      [
+        mediaCategory.AUTH_PHOTO,
+        mediaCategory.PROFILE_PHOTO,
+        mediaCategory.TUTOR_VIDEO,
+        mediaCategory.EXAM_CERTIFICATE,
+        mediaCategory.BLOG_IMAGES
+      ]
+    ),
+    getPendingProfileTitleCount()
+  ]);
 
   const row = rows[0] ?? {};
 
@@ -818,7 +875,7 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
     verifyVideoCnt: toCount(row.verifyVideoCnt),
     verifyGroupNameCnt: toCount(row.verifyGroupNameCnt),
     verifyAddSubjectCnt: toCount(row.verifyAddSubjectCnt),
-    verifyProfileTitleCnt: toCount(row.verifyProfileTitleCnt),
+    verifyProfileTitleCnt: pendingProfileTitleCount,
     verifyAboutCnt: toCount(row.verifyAboutCnt),
     verifyCertificateCnt: toCount(row.verifyCertificateCnt),
     verifyKnowledgeImageCnt: toCount(row.verifyKnowledgeImageCnt),
@@ -1343,16 +1400,9 @@ export async function getVerifyCertificateItemsAction(): Promise<AdminVerifyCert
 export async function getVerifyProfileTitleItemsAction(): Promise<AdminVerifyProfileTitleItem[]> {
   const rows = await query<ProfileTitleRow>(
     `
-      SELECT
-        n.userId,
-        ud.profileTitle AS currentProfileTitle,
-        n.profileTitleNew,
-        e.profileTitleError
-      FROM user_profile_title_new n
-      INNER JOIN user_details ud ON ud.userId = n.userId
-      LEFT JOIN user_profile_title_error e ON n.userId = e.userId
-      WHERE e.userId IS NULL
-      ORDER BY n.userId ASC
+      SELECT *
+      FROM (${PENDING_PROFILE_TITLE_SOURCE_SQL}) pending_profile_title
+      ORDER BY pending_profile_title.userId ASC
     `
   );
 
@@ -2166,18 +2216,23 @@ export async function acceptVerifyProfileTitleAction(input: unknown): Promise<Ad
   }
 
   return withActionSafety(async () => {
+    const pendingProfileTitle = await getPendingProfileTitleRow(parsed.data.userId);
+    if (!pendingProfileTitle) {
+      throw new Error("Pending profile title was not found.");
+    }
+
     await execute(
       `
-        UPDATE user_details ud
-        INNER JOIN user_profile_title_new n ON ud.userId = n.userId
-        SET ud.profileTitle = n.profileTitleNew
-        WHERE ud.userId = ?
+        UPDATE user_details
+        SET profileTitle = ?
+        WHERE userId = ?
       `,
-      [parsed.data.userId]
+      [toNullableText(pendingProfileTitle.profileTitleNew), parsed.data.userId]
     );
 
     await execute("DELETE FROM user_profile_title_new WHERE userId = ?", [parsed.data.userId]);
     await execute("DELETE FROM user_profile_title_error WHERE userId = ?", [parsed.data.userId]);
+    await execute("DELETE FROM user_details_unverified WHERE userId = ?", [parsed.data.userId]);
     await setVerificationFlag(
       parsed.data.userId,
       "profileTitle",
@@ -2193,6 +2248,22 @@ export async function rejectVerifyProfileTitleAction(input: unknown): Promise<Ad
   }
 
   return withActionSafety(async (adminUserId) => {
+    const pendingProfileTitle = await getPendingProfileTitleRow(parsed.data.userId);
+    if (!pendingProfileTitle) {
+      throw new Error("Pending profile title was not found.");
+    }
+
+    await execute(
+      `
+        INSERT INTO user_profile_title_new (userId, profileTitleNew)
+        VALUES (?, ?)
+        ON DUPLICATE KEY UPDATE
+          profileTitleNew = VALUES(profileTitleNew)
+      `,
+      [parsed.data.userId, toNullableText(pendingProfileTitle.profileTitleNew)]
+    );
+    await execute("DELETE FROM user_details_unverified WHERE userId = ?", [parsed.data.userId]);
+
     await execute(
       `
         INSERT INTO user_profile_title_error (userId, profileTitleError, verifiedBy)

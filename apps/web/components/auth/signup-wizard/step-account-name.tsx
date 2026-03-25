@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormContext } from "react-hook-form";
+import { Controller, useFormContext } from "react-hook-form";
 
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import type { SignupWizardValues } from "@/lib/auth/signup-schema";
 
 export function StepAccountName() {
   const {
+    control,
     register,
     watch,
     setValue,
@@ -67,8 +68,24 @@ export function StepAccountName() {
         ) : null}
 
         <div className="grid gap-2">
-          <Label htmlFor="preferredName">Preferred Name</Label>
-          <Input id="preferredName" {...register("preferredName")} />
+          <Label htmlFor="preferred-display-name">Preferred Name</Label>
+          <Controller
+            name="preferredName"
+            control={control}
+            render={({ field }) => (
+              <Input
+                id="preferred-display-name"
+                name="profile_alias"
+                autoComplete="off"
+                autoCapitalize="words"
+                inputMode="text"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
+              />
+            )}
+          />
           {errors.preferredName ? <p className="text-sm text-error">{errors.preferredName.message}</p> : null}
         </div>
 
@@ -76,12 +93,22 @@ export function StepAccountName() {
           <>
             <div className="grid gap-2">
               <Label htmlFor="firstName">Firstname</Label>
-              <Input id="firstName" {...register("firstName")} />
+              <Input
+                id="firstName"
+                autoComplete="given-name"
+                autoCapitalize="words"
+                {...register("firstName")}
+              />
               {errors.firstName ? <p className="text-sm text-error">{errors.firstName.message}</p> : null}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="lastName">Last name</Label>
-              <Input id="lastName" {...register("lastName")} />
+              <Input
+                id="lastName"
+                autoComplete="family-name"
+                autoCapitalize="words"
+                {...register("lastName")}
+              />
               {errors.lastName ? <p className="text-sm text-error">{errors.lastName.message}</p> : null}
             </div>
           </>

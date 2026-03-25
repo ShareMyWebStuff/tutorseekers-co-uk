@@ -1,68 +1,59 @@
-/*
+DROP PROCEDURE IF EXISTS `spGroupMemberActivity`;
 
-PROCEDURE : spGroupMemberActivity
-
-DESCRIPTION   : This sets the activity flag of a member of a group
-
-DELETE FROM userGroup;
-CALL spGroupMemberActivity ( 4000, 'Sausages', false);
-SELECT * FROM userGroup;
-
-*/
-CREATE PROCEDURE `spGroupMemberActivity`
-				(
-					IN	p_group_id	INT UNSIGNED,
-					IN  p_user_id	INT UNSIGNED,
-					IN	p_active	BOOLEAN
-				)
+CREATE PROCEDURE `spGroupMemberActivity`(
+    IN p_group_id INT UNSIGNED,
+    IN p_user_id INT UNSIGNED,
+    IN p_active BOOLEAN
+)
 BEGIN
-    DECLARE v_affected_rows	INTEGER UNSIGNED;
-    DECLARE v_changed_rows	INTEGER UNSIGNED;
-	DECLARE v_success       BOOLEAN;
-	DECLARE v_msg			VARCHAR(80);
-	DECLARE v_cnt           INTEGER  UNSIGNED;
+    DECLARE v_success BOOLEAN DEFAULT TRUE;
+    DECLARE v_msg VARCHAR(80) DEFAULT '';
+    DECLARE v_affected_rows INT UNSIGNED DEFAULT 0;
+    DECLARE v_changed_rows INT UNSIGNED DEFAULT 0;
+    DECLARE v_cnt INT UNSIGNED DEFAULT 0;
 
-	SET v_success = true,
-		v_msg = '';
+    IF p_group_id IS NULL OR p_group_id < 1 THEN
+        SET v_msg = 'Please enter a group id.',
+            v_success = FALSE;
+    END IF;
 
-	IF (p_group_id IS NULL OR p_group_id < 1) THEN
-		SET v_msg = 'Please enter a group id.',
-			v_success  = false;
-	END IF;
+    IF v_success = TRUE AND (p_user_id IS NULL OR p_user_id < 1) THEN
+        SET v_msg = 'Please enter a user id to add to the group.',
+            v_success = FALSE;
+    END IF;
 
-	IF (v_success = true AND p_user_id IS NULL OR p_user_id < 1) THEN
-		SET v_msg = 'Please enter a user id to add to the group.',
-			v_success  = false;
-	END IF;
+    IF v_success = TRUE THEN
+        SELECT COUNT(*)
+        INTO v_cnt
+        FROM `group_member`
+        WHERE `groupId` = p_group_id
+          AND `userId` = p_user_id;
 
-	-- Create the group exists
-	IF (v_success = true ) THEN
-		SELECT	COUNT(*)
-		INTO    @cnt
-		FROM	groupMember
-		WHERE	group_id = p_group_id
-		AND     userId = p_user_id;
-		SET @rc = row_count();
+        IF v_cnt = 0 THEN
+            SET v_msg = 'User does not exist in group.',
+                v_success = FALSE;
+        END IF;
+    END IF;
 
-		IF (@rc != 1) THEN
-			SET v_msg = 'User does not exist in group.',
-				v_success  = false;
-		END IF;
+    IF v_success = TRUE THEN
+        UPDATE `group_member`
+        SET `active` = COALESCE(p_active, FALSE)
+        WHERE `groupId` = p_group_id
+          AND `userId` = p_user_id;
 
-	END IF;
+        SET v_affected_rows = ROW_COUNT(),
+            v_changed_rows = 0;
 
-	IF (v_success = true ) THEN
+        SELECT COUNT(*)
+        INTO v_cnt
+        FROM `group_member`
+        WHERE `groupId` = p_group_id
+          AND `active` = TRUE;
 
-		UPDATE groupMember
-		SET    active = p_active
-		WHERE  group_id = p_group_id
-		AND    userId = p_user_id;
-		SET v_affected_rows = row_count(), v_changed_rows = 0;
+        UPDATE `user_groups`
+        SET `numberOfMembers` = v_cnt
+        WHERE `groupId` = p_group_id;
+    END IF;
 
-	END IF;
-
-	SELECT v_success as success, v_affected_rows as affectedRows, v_changed_rows as changedRows, v_msg as msg;
-
+    SELECT v_success AS success, v_affected_rows AS affectedRows, v_changed_rows AS changedRows, v_msg AS msg;
 END
-
-

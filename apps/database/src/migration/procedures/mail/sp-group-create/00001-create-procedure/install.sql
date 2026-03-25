@@ -1,82 +1,72 @@
-/*
+DROP PROCEDURE IF EXISTS `spGroupCreate`;
 
-PROCEDURE : spGroupCreate
-
-DESCRIPTION   : This greates a group
-
-DELETE FROM userGroup;
-CALL spGroupCreate ( 4000, 'Sausages', false);
-SELECT * FROM userGroup;
-
-*/
-CREATE PROCEDURE `spGroupCreate`
-				(
-					IN	p_group_owner_id	INT UNSIGNED,
-					IN  p_group_name		VARCHAR(50),
-					IN	p_mailbox			BOOLEAN,
-					IN	p_admin				BOOLEAN,
-					OUT p_group_id			INT UNSIGNED
-				)
+CREATE PROCEDURE `spGroupCreate`(
+    IN p_group_owner_id INT UNSIGNED,
+    IN p_group_name VARCHAR(50),
+    IN p_mailbox BOOLEAN,
+    IN p_admin BOOLEAN,
+    OUT p_group_id INT UNSIGNED
+)
 BEGIN
-    DECLARE v_affected_rows	INTEGER UNSIGNED;
-    DECLARE v_changed_rows	INTEGER UNSIGNED;
-	DECLARE v_success       BOOLEAN;
-	DECLARE v_group_id		INTEGER UNSIGNED;
-	DECLARE v_msg			VARCHAR(80);
-	DECLARE v_cnt           INTEGER UNSIGNED;
+    DECLARE v_success BOOLEAN DEFAULT TRUE;
+    DECLARE v_msg VARCHAR(80) DEFAULT 'Group created.';
+    DECLARE v_affected_rows INT UNSIGNED DEFAULT 0;
+    DECLARE v_changed_rows INT UNSIGNED DEFAULT 0;
 
-	SET v_success = true,
-		v_group_id = 0,
-		v_msg = 'Group created.';
+    SET p_group_id = NULL;
 
-	IF (p_group_owner_id IS NULL OR p_group_owner_id < 1) THEN
-		SET v_msg = 'Please enter a group owner id.',
-			v_success  = false;
-	END IF;
+    IF p_group_owner_id IS NULL OR p_group_owner_id < 1 THEN
+        SET v_msg = 'Please enter a group owner id.',
+            v_success = FALSE;
+    END IF;
 
-	IF (v_success = true AND p_group_name IS NULL AND p_group_name != '' ) THEN
-		SET v_msg = 'Please enter a name for the group.',
-			v_success  = false;
-	END IF;
+    IF v_success = TRUE AND (p_group_name IS NULL OR TRIM(p_group_name) = '') THEN
+        SET v_msg = 'Please enter a name for the group.',
+            v_success = FALSE;
+    END IF;
 
-	-- IF (v_success = true ) THEN
+    IF v_success = TRUE THEN
+        INSERT INTO `user_groups` (
+            `groupOwnerUserId`,
+            `groupName`,
+            `numberOfMembers`,
+            `mailbox`,
+            `active`,
+            `verified`,
+            `verifiedByUserId`
+        ) VALUES (
+            p_group_owner_id,
+            TRIM(p_group_name),
+            0,
+            COALESCE(p_mailbox, FALSE),
+            TRUE,
+            TRUE,
+            CASE WHEN COALESCE(p_admin, FALSE) THEN p_group_owner_id ELSE NULL END
+        );
 
-	-- 	SELECT COUNT(*)
-	-- 	INTO   v_cnt
-	-- 	FROM   userGroup
-	-- 	WHERE  group_name = p_group_name;
+        SET p_group_id = LAST_INSERT_ID(),
+            v_affected_rows = ROW_COUNT(),
+            v_changed_rows = 0;
 
-	-- 	IF ( v_cnt > 0) THEN
-	-- 		SET v_msg = 'This group name already exists.',
-	-- 			v_success  = false;
-	-- 	END IF;
+        IF p_group_id IS NOT NULL THEN
+            IF COALESCE(p_admin, FALSE) = FALSE THEN
+                UPDATE `user_verifications`
+                SET `outstanding` = TRUE,
+                    `groupName` = TRUE
+                WHERE `userId` = p_group_owner_id;
+            END IF;
 
-	-- END IF;
+            INSERT INTO `messages_unseen` (
+                `user_grp_id`,
+                `user_acc`,
+                `no_messages`,
+                `no_profile_visits`,
+                `no_favourites`,
+                `reload_profile`
+            ) VALUES (p_group_id, FALSE, 0, 0, 0, FALSE)
+            ON DUPLICATE KEY UPDATE `user_grp_id` = VALUES(`user_grp_id`);
+        END IF;
+    END IF;
 
-	IF (v_success = true ) THEN
-
-		INSERT INTO userGroup ( group_owner_id, group_name, no_members, mailbox, active, verified ) 
-		VALUES ( p_group_owner_id, p_group_name, 0, p_mailbox, true, true );
-		SET p_group_id = LAST_INSERT_ID(), v_affected_rows = row_count(), v_changed_rows = 0;
-
-		IF ( p_group_id IS NOT NULL ) THEN
-			-- Set a flag for admin to verify the group name
-			IF (p_admin = false) THEN
-				UPDATE	userVerifications
-				SET		outstanding	= true,
-						group_name	= true
-				WHERE	userId = p_group_owner_id;
-			END IF;
-
-			-- Create a row in messagesUnseen so messages received can be seen
-			INSERT INTO messagesUnseen ( user_grp_id, user_acc, no_messages, no_profile_visits, no_favourites ) VALUES ( p_group_id, false, 0, 0, 0 );
-
-		END IF;
-
-	END IF;
-
-	SELECT v_success as success, p_group_id as group_id, v_affected_rows as affectedRows, v_changed_rows as changedRows, v_msg as msg;
-
+    SELECT v_success AS success, p_group_id AS groupId, v_affected_rows AS affectedRows, v_changed_rows AS changedRows, v_msg AS msg;
 END
-
-

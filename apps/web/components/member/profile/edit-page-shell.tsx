@@ -10,17 +10,26 @@ type EditPageShellProps = {
   userId: number;
   title: string;
   description: string;
+  backHref?: string;
+  backLabel?: string;
   children: ReactNode;
 };
 
-export function EditPageShell({ userId, title, description, children }: EditPageShellProps) {
+export function EditPageShell({
+  userId,
+  title,
+  description,
+  backHref,
+  backLabel,
+  children
+}: EditPageShellProps) {
   return (
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
         <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
-          <Link href={memberProfileRoute(userId)}>
+          <Link href={backHref ?? memberProfileRoute(userId)}>
             <FaArrowLeft className="h-4 w-4" />
-            Back to Profile
+            {backLabel ?? "Back to Profile"}
           </Link>
         </Button>
 

@@ -128,7 +128,7 @@ export async function getProfileOverviewData(userId: number): Promise<ProfileOve
       `
         SELECT
           ud.userId,
-          COALESCE(uptn.profileTitleNew, ud.profileTitle) AS profileTitle,
+          COALESCE(uptn.profileTitleNew, udu.profileTitle, ud.profileTitle) AS profileTitle,
           CASE
             WHEN uptn.userId IS NULL THEN NULL
             ELSE upte.profileTitleError
@@ -158,6 +158,8 @@ export async function getProfileOverviewData(userId: number): Promise<ProfileOve
         FROM user_details ud
         LEFT JOIN user_profile_title_new uptn
           ON ud.userId = uptn.userId
+        LEFT JOIN user_details_unverified udu
+          ON ud.userId = udu.userId
         LEFT JOIN user_profile_title_error upte
           ON ud.userId = upte.userId
         LEFT JOIN geo_locations l

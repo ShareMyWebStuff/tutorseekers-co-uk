@@ -46,6 +46,7 @@ import {
   rangesOverlap,
   toIsoString
 } from "@/lib/member/availability-time";
+import { getAcceptedBookingRequestOccurrencesByTutorIds } from "@/lib/member/booking-request-service";
 
 type TutorIdentityRow = DbRow & {
   userId?: unknown;
@@ -918,6 +919,19 @@ export async function syncTutorAvailabilitySlots(userId: number): Promise<void> 
 
   const todayLocal = getCurrentDateInTimeZone(settings.timeZone);
   const rangeEndLocal = addDaysToDateOnly(todayLocal, AVAILABILITY_SYNC_DAYS);
+  const acceptedRequestOccurrencesByUserId = await getAcceptedBookingRequestOccurrencesByTutorIds({
+    tutorUserIds: [userId],
+    rangeStartLocal: todayLocal,
+    rangeEndLocal,
+    timeZoneByTutorUserId: new Map([[userId, settings.timeZone]])
+  });
+  const requestBookings = (acceptedRequestOccurrencesByUserId.get(userId) ?? []).map((occurrence, index) => ({
+    lessonBookingId: occurrence.blockBookingRequestId * -1 - index,
+    tutorUserId: occurrence.tutorUserId,
+    availabilitySlotId: null,
+    bookedStartUtc: occurrence.startAtUtc,
+    bookedEndUtc: occurrence.endAtUtc
+  }));
   const desiredSlots = buildDesiredSlotsFromWindows(
     settings,
     buildAvailabilityWindowsForRange({
@@ -926,7 +940,7 @@ export async function syncTutorAvailabilitySlots(userId: number): Promise<void> 
       rules,
       blocks,
       overrides,
-      bookings: [],
+      bookings: requestBookings,
       rangeStartLocal: todayLocal,
       rangeEndLocal
     })
@@ -1323,13 +1337,33 @@ export async function getTutorWeekAvailabilityViews(
     minRangeStartUtc ?? new Date(),
     maxRangeEndUtc ?? new Date()
   );
+  const acceptedRequestOccurrencesByUserId = await getAcceptedBookingRequestOccurrencesByTutorIds({
+    tutorUserIds: normalizedUserIds,
+    rangeStartLocal: getWeekStartDate(selectedDate),
+    rangeEndLocal: addDaysToDateOnly(getWeekStartDate(selectedDate), 6),
+    timeZoneByTutorUserId: new Map(
+      normalizedUserIds.map((userId) => [
+        userId,
+        (settingsByUserId.get(userId) ?? getDefaultAvailabilitySetting(userId)).timeZone
+      ])
+    )
+  });
 
   for (const userId of normalizedUserIds) {
     const settings = settingsByUserId.get(userId) ?? getDefaultAvailabilitySetting(userId);
     const rules = rulesByUserId.get(userId) ?? [];
     const blocks = blocksByUserId.get(userId) ?? [];
     const overrides = overridesByUserId.get(userId) ?? [];
-    const bookings = bookingsByUserId.get(userId) ?? [];
+    const bookings = [
+      ...(bookingsByUserId.get(userId) ?? []),
+      ...((acceptedRequestOccurrencesByUserId.get(userId) ?? []).map((occurrence, index) => ({
+        lessonBookingId: occurrence.blockBookingRequestId * -1 - index,
+        tutorUserId: occurrence.tutorUserId,
+        availabilitySlotId: null,
+        bookedStartUtc: occurrence.startAtUtc,
+        bookedEndUtc: occurrence.endAtUtc
+      })) satisfies InternalBooking[])
+    ];
 
     viewsByUserId.set(
       userId,

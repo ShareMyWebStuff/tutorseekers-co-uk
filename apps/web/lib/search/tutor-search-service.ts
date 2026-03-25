@@ -18,6 +18,7 @@ import {
   membersTutorMessageRoute,
   membersTutorProfileRoute
 } from "@/lib/member/profile-routes";
+import { getSessionMemberContext } from "@/lib/member/session-member";
 import {
   buildTutorSearchHref,
   createTutorSubjectSlug,
@@ -66,6 +67,7 @@ type SearchTutorRow = DbRow & {
   photoMediaId?: unknown;
   photoFileSuffix?: unknown;
   distanceMiles?: unknown;
+  memberDays?: unknown;
 };
 
 type CountRow = DbRow & {
@@ -92,6 +94,10 @@ type CountryRow = DbRow & {
   countryId?: unknown;
 };
 
+type FavouriteRow = DbRow & {
+  favouriteUserId?: unknown;
+};
+
 const AVAILABILITY_TIME_RANGES: Record<
   TutorSearchAvailabilityTimeFilter,
   { startMinutes: number; endMinutes: number }
@@ -115,6 +121,8 @@ export type TutorSearchCardData = {
   preferredName: string;
   profileTitle: string | null;
   locationLabel: string;
+  isNew: boolean;
+  isFavourite: boolean;
   rating: number;
   reviewCount: number;
   lastOnlineLabel: string;
@@ -123,7 +131,9 @@ export type TutorSearchCardData = {
   minOnlineRate: number | null;
   maxOnlineRate: number | null;
   offersInPerson: boolean;
+  offersHome: boolean;
   offersOnline: boolean;
+  offersTravel: boolean;
   teacher: boolean;
   student: boolean;
   degree: boolean;
@@ -557,11 +567,20 @@ function buildSearchQuery(criteria: TutorSearchCriteria, input: {
     LEFT JOIN geo_locations gl
       ON gl.locationId = ud.searchLocationId
     LEFT JOIN user_media_profile photo
-      ON photo.mediaId = ud.photoMediaId
-     AND photo.userId = ud.userId
-     AND photo.mediaCatId = 1
-     AND photo.status = 'A'
-     AND photo.verifiedBy IS NOT NULL
+      ON photo.mediaId = (
+        SELECT profile_photo.mediaId
+        FROM user_media_profile profile_photo
+        WHERE profile_photo.userId = ud.userId
+          AND profile_photo.mediaCatId = ${mediaCategory.PROFILE_PHOTO}
+          AND profile_photo.mediaTypeId = ${mediaType.PROFILE_PHOTO}
+          AND profile_photo.status = 'V'
+          AND profile_photo.verifiedBy IS NOT NULL
+        ORDER BY
+          CASE WHEN profile_photo.mediaId = ud.photoMediaId THEN 0 ELSE 1 END,
+          profile_photo.slotNo DESC,
+          profile_photo.mediaId DESC
+        LIMIT 1
+      )
     WHERE ${filters.join(" AND ")}
   `;
 
@@ -625,6 +644,7 @@ function buildSearchQuery(criteria: TutorSearchCriteria, input: {
         ud.degree,
         ud.dbsVerified,
         TIMESTAMPDIFF(MINUTE, ud.lastOnline, UTC_TIMESTAMP()) AS lastOnlineMinutes,
+        TIMESTAMPDIFF(DAY, ud.createDate, UTC_TIMESTAMP()) AS memberDays,
         subject_rates.minInPersonRate,
         subject_rates.maxInPersonRate,
         subject_rates.minOnlineRate,
@@ -728,9 +748,35 @@ async function buildProfilePhotoUrl(
   }
 }
 
+async function getFavouriteTutorUserIds(
+  memberUserId: number | null,
+  tutorUserIds: number[]
+): Promise<Set<number>> {
+  if (!memberUserId || tutorUserIds.length === 0) {
+    return new Set<number>();
+  }
+
+  const rows = await query<FavouriteRow>(
+    `
+      SELECT favouriteUserId
+      FROM user_favourites
+      WHERE userId = ?
+        AND favouriteUserId IN (${createPlaceholderList(tutorUserIds.length)})
+    `,
+    [memberUserId, ...tutorUserIds]
+  );
+
+  return new Set(
+    rows
+      .map((row) => toPositiveInteger(row.favouriteUserId))
+      .filter((value): value is number => value !== null)
+  );
+}
+
 export async function getTutorSearchPageData(
   rawSearchParams: Record<string, string | string[] | undefined>
 ): Promise<TutorSearchPageData> {
+  const sessionMember = await getSessionMemberContext();
   const requestedCriteria = parseTutorSearchParams(rawSearchParams);
   const selectedSubject = requestedCriteria.subjectSlug
     ? await getTutorSearchSubjectBySlug(requestedCriteria.subjectSlug)
@@ -833,12 +879,18 @@ export async function getTutorSearchPageData(
   const userIds = rowsForPage
     .map((row) => toPositiveInteger(row.userId))
     .filter((value): value is number => value !== null);
-  const [subjectsByUserId, pagedWeekViewsByUserId, modeSummariesByUserId] = await Promise.all([
+  const [
+    subjectsByUserId,
+    pagedWeekViewsByUserId,
+    modeSummariesByUserId,
+    favouriteTutorUserIds
+  ] = await Promise.all([
     getSubjectsForTutorCards(userIds, selectedSubject?.subjectId ?? null),
     hasAvailabilityFilter
       ? Promise.resolve(weekViewsByUserId)
       : getTutorWeekAvailabilityViews(userIds, effectiveCriteria.lessonStarting),
-    getTutorAvailabilityModeSummaries(userIds)
+    getTutorAvailabilityModeSummaries(userIds),
+    getFavouriteTutorUserIds(sessionMember?.userId ?? null, userIds)
   ]);
 
   const results = await Promise.all(
@@ -872,6 +924,8 @@ export async function getTutorSearchPageData(
         preferredName: toText(row.preferredName) || "Tutor",
         profileTitle: toNullableText(row.profileTitle),
         locationLabel: buildLocationLabel(row),
+        isNew: (toNumber(row.memberDays) ?? 999) < 30,
+        isFavourite: favouriteTutorUserIds.has(userId),
         rating: toNumber(row.avgRating) ?? 0,
         reviewCount: toPositiveInteger(row.noRatings) ?? 0,
         lastOnlineLabel: formatLastOnlineLabel(row.lastOnlineMinutes),
@@ -882,7 +936,9 @@ export async function getTutorSearchPageData(
         offersInPerson:
           minInPersonRate !== null &&
           (toBooleanFlag(row.tutorsHome) || toTravelFlag(row.tutorTravels)),
+        offersHome: toBooleanFlag(row.tutorsHome),
         offersOnline: minOnlineRate !== null && toBooleanFlag(row.tutorOnline),
+        offersTravel: toTravelFlag(row.tutorTravels),
         teacher: toBooleanFlag(row.teacher),
         student: toBooleanFlag(row.student),
         degree: toBooleanFlag(row.degree),

@@ -13,7 +13,14 @@ import { PublicTutorAvailabilityCard } from "@/components/member/public-profile/
 import { PublicTutorHeader } from "@/components/member/public-profile/public-tutor-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getWeekStartDate } from "@/lib/member/availability-rules";
+import { isTutorFavouritedByUser } from "@/lib/member/favourites-service";
+import { recordProfileVisit } from "@/lib/member/profile-visits-service";
 import { getPublicTutorProfileData } from "@/lib/member/public-tutor-profile-data";
+import {
+  getCurrentDateInTimeZone,
+  parseDateOnly
+} from "@/lib/member/availability-time";
 import { parseMemberUserIdParam } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { formatPoundRate, type UserSubject } from "@/lib/member/subject-shared";
@@ -50,11 +57,62 @@ function groupSubjects(subjects: UserSubject[]): Array<{ subject: string; rows: 
   return Array.from(grouped.entries()).map(([subject, rows]) => ({ subject, rows }));
 }
 
-function getBackToSearchHref(searchParams: Record<string, string | string[] | undefined>): string {
+function getBackNavigation(searchParams: Record<string, string | string[] | undefined>): {
+  href: string;
+  label: string;
+} {
   const returnTo = readTutorSearchParamValue(searchParams.returnTo);
-  return typeof returnTo === "string" && returnTo.startsWith("/tutor-search")
-    ? returnTo
-    : "/tutor-search";
+
+  if (typeof returnTo === "string") {
+    if (returnTo.startsWith("/member/profile-visits")) {
+      return {
+        href: returnTo,
+        label: "Back to Profile Visits"
+      };
+    }
+
+    if (returnTo.startsWith("/member/favourites")) {
+      return {
+        href: returnTo,
+        label: "Back to Favourites"
+      };
+    }
+
+    if (returnTo.startsWith("/tutor-search")) {
+      return {
+        href: returnTo,
+        label: "Back to Search"
+      };
+    }
+  }
+
+  return {
+    href: "/tutor-search",
+    label: "Back to Search"
+  };
+}
+
+function getAvailabilitySelectedDate(
+  searchParams: Record<string, string | string[] | undefined>
+): string {
+  const directValue = readTutorSearchParamValue(searchParams.availabilityWeek);
+  if (directValue && parseDateOnly(directValue)) {
+    return directValue;
+  }
+
+  const returnTo = readTutorSearchParamValue(searchParams.returnTo);
+  if (typeof returnTo === "string" && returnTo.startsWith("/tutor-search")) {
+    const queryStringIndex = returnTo.indexOf("?");
+    if (queryStringIndex >= 0) {
+      const nestedSearchParams = new URLSearchParams(returnTo.slice(queryStringIndex + 1));
+      const lessonStarting = readTutorSearchParamValue(nestedSearchParams.getAll("lessonStarting"));
+      if (lessonStarting && parseDateOnly(lessonStarting)) {
+        return lessonStarting;
+      }
+    }
+  }
+
+  return new Date().toISOString().slice(0, 10);
 }
 
 export default async function PublicTutorProfilePage({
@@ -66,9 +124,10 @@ export default async function PublicTutorProfilePage({
   if (!tutorUserId) {
     notFound();
   }
+  const selectedAvailabilityDate = getAvailabilitySelectedDate(rawSearchParams);
 
   const [profileData, sessionMember] = await Promise.all([
-    getPublicTutorProfileData(tutorUserId),
+    getPublicTutorProfileData(tutorUserId, selectedAvailabilityDate),
     getSessionMemberContext()
   ]);
 
@@ -77,16 +136,29 @@ export default async function PublicTutorProfilePage({
   }
 
   const groupedSubjects = groupSubjects(profileData.subjects);
-  const backToSearchHref = getBackToSearchHref(rawSearchParams);
+  const backNavigation = getBackNavigation(rawSearchParams);
   const showActionCard = sessionMember !== null && sessionMember.userId !== profileData.tutorUserId;
+  const returnTo = readTutorSearchParamValue(rawSearchParams.returnTo);
+  const currentAvailabilityWeekStartDate = getWeekStartDate(
+    getCurrentDateInTimeZone(profileData.availability.timeZone)
+  );
+  let initialIsFavourite = false;
+
+  if (showActionCard && sessionMember) {
+    const [isFavourite] = await Promise.all([
+      isTutorFavouritedByUser(sessionMember.userId, profileData.tutorUserId),
+      recordProfileVisit(sessionMember.userId, profileData.tutorUserId).catch(() => undefined)
+    ]);
+    initialIsFavourite = isFavourite;
+  }
 
   return (
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-6 px-4 md:px-6">
         <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
-          <Link href={backToSearchHref}>
+          <Link href={backNavigation.href}>
             <FaArrowLeft className="h-4 w-4" />
-            Back to Search
+            {backNavigation.label}
           </Link>
         </Button>
 
@@ -102,7 +174,26 @@ export default async function PublicTutorProfilePage({
           </p>
         </div>
 
-        <PublicTutorHeader header={profileData.header} />
+        <PublicTutorHeader
+          header={profileData.header}
+          contact={
+            showActionCard
+              ? {
+                  tutorUserId: profileData.tutorUserId,
+                  preferredName: profileData.header.preferredName
+                }
+              : null
+          }
+          favourite={
+            showActionCard
+              ? {
+                  tutorUserId: profileData.tutorUserId,
+                  preferredName: profileData.header.preferredName,
+                  initialIsFavourite
+                }
+              : null
+          }
+        />
 
         <div
           className={
@@ -138,12 +229,17 @@ export default async function PublicTutorProfilePage({
               )}
             </SectionCard>
 
-            <PublicTutorAvailabilityCard availability={profileData.availability} />
+            <PublicTutorAvailabilityCard
+              tutorUserId={profileData.tutorUserId}
+              preferredName={profileData.header.preferredName}
+              initialAvailability={profileData.availability}
+              minimumWeekStartDate={currentAvailabilityWeekStartDate}
+              returnTo={typeof returnTo === "string" ? returnTo : null}
+              showRequestBookingButton={showActionCard}
+            />
 
-            <SectionCard title="Qualifications">
-              {profileData.qualifications.length === 0 ? (
-                <EmptyState message="No verified qualifications are currently published." />
-              ) : (
+            {profileData.qualifications.length > 0 ? (
+              <SectionCard title="Qualifications">
                 <div className="space-y-3">
                   {profileData.qualifications.map((qualification) => (
                     <div
@@ -179,8 +275,8 @@ export default async function PublicTutorProfilePage({
                     </div>
                   ))}
                 </div>
-              )}
-            </SectionCard>
+              </SectionCard>
+            ) : null}
 
             <SectionCard title="Subjects taught">
               {groupedSubjects.length === 0 ? (
@@ -288,7 +384,6 @@ export default async function PublicTutorProfilePage({
               <PublicTutorActionCard
                 tutorUserId={profileData.tutorUserId}
                 preferredName={profileData.header.preferredName}
-                availabilityModeSummary={profileData.availability}
               />
             </div>
           ) : null}

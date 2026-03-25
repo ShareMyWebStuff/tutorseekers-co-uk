@@ -2,6 +2,7 @@ import "server-only";
 
 import * as React from "react";
 
+import { ChangeEmailConfirmationEmail } from "@/emails/change-email-confirmation-email";
 import { PasswordResetConfirmationEmail } from "@/emails/password-reset-confirmation-email";
 import { ResetPasswordEmail } from "@/emails/reset-password-email";
 import { VerifyEmail } from "@/emails/verify-email";
@@ -55,6 +56,23 @@ export async function sendPasswordResetConfirmationEmail(params: {
     subject: "Your TutorSeekers password was changed",
     react: React.createElement(PasswordResetConfirmationEmail, {
       userName: params.userName
+    })
+  });
+}
+
+export async function sendChangeEmailConfirmationEmail(params: {
+  to: string;
+  userName: string;
+  newEmail: string;
+  confirmUrl: string;
+}): Promise<void> {
+  await sendTemplateEmail({
+    to: params.to,
+    subject: "Confirm your TutorSeekers email change",
+    react: React.createElement(ChangeEmailConfirmationEmail, {
+      userName: params.userName,
+      newEmail: params.newEmail,
+      confirmUrl: params.confirmUrl
     })
   });
 }

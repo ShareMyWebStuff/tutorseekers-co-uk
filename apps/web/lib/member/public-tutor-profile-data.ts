@@ -30,10 +30,12 @@ type TutorOverviewRow = DbRow & {
   searchLocation?: unknown;
   profileTitle?: unknown;
   photoMediaId?: unknown;
+  videoMediaId?: unknown;
   tutorsHome?: unknown;
   tutorTravels?: unknown;
   tutorOnline?: unknown;
   teacher?: unknown;
+  student?: unknown;
   degree?: unknown;
   dbsVerified?: unknown;
   avgRating?: unknown;
@@ -85,8 +87,10 @@ export type PublicTutorProfileHeader = {
   subjectSummary: string;
   lessonModes: string[];
   profilePhotoUrl: string | null;
+  profileVideoUrl: string | null;
   headerStats: PublicTutorHeaderStat[];
   teacher: boolean;
+  student: boolean;
   degree: boolean;
   dbsVerified: boolean;
 };
@@ -295,10 +299,12 @@ async function getTutorOverviewRow(userId: number): Promise<TutorOverviewRow | n
         gl.location AS searchLocation,
         ud.profileTitle,
         ud.photoMediaId,
+        ud.videoMediaId,
         ud.tutorsHome,
         ud.tutorTravels,
         ud.tutorOnline,
         ud.teacher,
+        ud.student,
         ud.degree,
         ud.dbsVerified,
         ud.avgRating,
@@ -345,23 +351,22 @@ async function getVerifiedProfilePhotoUrl(
   userId: number,
   photoMediaId: number | null
 ): Promise<string | null> {
-  if (!photoMediaId) {
-    return null;
-  }
-
   const rows = await query<ProfilePhotoRow>(
     `
       SELECT mediaId, fileSuffix
       FROM user_media_profile
       WHERE userId = ?
-        AND mediaId = ?
         AND mediaCatId = ?
         AND mediaTypeId = ?
-        AND status = 'A'
+        AND status = 'V'
         AND verifiedBy IS NOT NULL
+      ORDER BY
+        CASE WHEN mediaId = ? THEN 0 ELSE 1 END,
+        slotNo DESC,
+        mediaId DESC
       LIMIT 1
     `,
-    [userId, photoMediaId, mediaCategory.PROFILE_PHOTO, mediaType.PROFILE_PHOTO]
+    [userId, mediaCategory.PROFILE_PHOTO, mediaType.PROFILE_PHOTO, photoMediaId]
   );
 
   const row = rows[0];
@@ -377,6 +382,49 @@ async function getVerifiedProfilePhotoUrl(
       mediaCatId: mediaCategory.PROFILE_PHOTO,
       userId,
       mediaTypeId: mediaType.PROFILE_PHOTO,
+      mediaId,
+      fileSuffix
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function getVerifiedProfileVideoUrl(
+  userId: number,
+  videoMediaId: number | null
+): Promise<string | null> {
+  const rows = await query<ProfilePhotoRow>(
+    `
+      SELECT mediaId, fileSuffix
+      FROM user_media_profile
+      WHERE userId = ?
+        AND mediaCatId = ?
+        AND mediaTypeId = ?
+        AND status = 'V'
+        AND verifiedBy IS NOT NULL
+      ORDER BY
+        CASE WHEN mediaId = ? THEN 0 ELSE 1 END,
+        slotNo DESC,
+        mediaId DESC
+      LIMIT 1
+    `,
+    [userId, mediaCategory.TUTOR_VIDEO, mediaType.PROFILE_VIDEO, videoMediaId]
+  );
+
+  const row = rows[0];
+  const mediaId = toPositiveInteger(row?.mediaId);
+  const fileSuffix = toNullableText(row?.fileSuffix);
+
+  if (!mediaId || !fileSuffix) {
+    return null;
+  }
+
+  try {
+    return await createMediaDownloadSignedUrl({
+      mediaCatId: mediaCategory.TUTOR_VIDEO,
+      userId,
+      mediaTypeId: mediaType.PROFILE_VIDEO,
       mediaId,
       fileSuffix
     });
@@ -456,7 +504,8 @@ async function getPublicQualifications(userId: number): Promise<ProfileQualifica
 }
 
 export async function getPublicTutorProfileData(
-  userId: number
+  userId: number,
+  selectedDate = new Date().toISOString().slice(0, 10)
 ): Promise<PublicTutorProfileData | null> {
   const overview = await getTutorOverviewRow(userId);
   if (!overview || toText(overview.accountType).toUpperCase() !== "T") {
@@ -464,23 +513,26 @@ export async function getPublicTutorProfileData(
   }
 
   const photoMediaId = toPositiveInteger(overview.photoMediaId);
-
-  const selectedDate = new Date().toISOString().slice(0, 10);
-  const [about, subjects, languages, reviews, qualifications, availability, availabilityModeSummary, profilePhotoUrl] =
+  const videoMediaId = toPositiveInteger(overview.videoMediaId);
+  const [about, subjects, languages, reviews, qualifications, availability, profilePhotoUrl, profileVideoUrl] =
     await Promise.all([
       getLiveAbout(userId),
       getUserSubjectsForMember(userId),
       getUserLanguagesForMember(userId),
       getUserReviewsForMember(userId),
       getPublicQualifications(userId),
-      getTutorWeekAvailabilityView(userId, selectedDate),
-      getTutorAvailabilityModeSummary(userId),
-      getVerifiedProfilePhotoUrl(userId, photoMediaId)
+      getPublicTutorAvailabilityPanel(userId, selectedDate),
+      getVerifiedProfilePhotoUrl(userId, photoMediaId),
+      getVerifiedProfileVideoUrl(userId, videoMediaId)
     ]);
 
   const subjectHighlights = buildSubjectHighlights(subjects);
   const totalSubjectCount = new Set(subjects.map((subject) => subject.subject)).size;
   const locationLabel = buildLocationLabel(overview);
+
+  if (!availability) {
+    return null;
+  }
 
   return {
     tutorUserId: userId,
@@ -494,23 +546,42 @@ export async function getPublicTutorProfileData(
       subjectSummary: buildSubjectSummary(subjectHighlights, totalSubjectCount),
       lessonModes: buildLessonModes(overview),
       profilePhotoUrl,
+      profileVideoUrl,
       headerStats: [
         { label: "Joined", value: formatMonthYear(overview.createDate) },
         { label: "Last online", value: formatLastOnlineLabel(overview.lastOnlineMinutes) }
       ],
       teacher: toBooleanFlag(overview.teacher),
+      student: toBooleanFlag(overview.student),
       degree: toBooleanFlag(overview.degree),
       dbsVerified: toBooleanFlag(overview.dbsVerified)
     },
     about,
-    availability: {
-      ...availability,
-      ...availabilityModeSummary
-    },
+    availability,
     qualifications,
     subjects,
     languages,
     reviews
+  };
+}
+
+export async function getPublicTutorAvailabilityPanel(
+  userId: number,
+  selectedDate = new Date().toISOString().slice(0, 10)
+): Promise<PublicTutorAvailabilityPanel | null> {
+  const overview = await getTutorOverviewRow(userId);
+  if (!overview || toText(overview.accountType).toUpperCase() !== "T") {
+    return null;
+  }
+
+  const [availability, availabilityModeSummary] = await Promise.all([
+    getTutorWeekAvailabilityView(userId, selectedDate),
+    getTutorAvailabilityModeSummary(userId)
+  ]);
+
+  return {
+    ...availability,
+    ...availabilityModeSummary
   };
 }
 

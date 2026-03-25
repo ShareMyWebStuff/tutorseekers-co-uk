@@ -19,10 +19,13 @@ import {
 } from "@/lib/member/account-type";
 import {
   memberProfileHolidaysIllnessRoute,
+  memberRequestsRoute,
+  memberScheduleRoute,
   memberProfileSectionRoute,
   memberProfileRoute,
   memberVerificationRoute
 } from "@/lib/member/profile-routes";
+import { getMemberAccountSettings } from "@/lib/member/account-settings-service";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { activityCenterServiceLinks } from "@/lib/service-routes";
 
@@ -36,8 +39,23 @@ type ActivityCard = {
   icon: IconType;
 };
 
-function getActivityCards(userId: number, isTutor: boolean): ActivityCard[] {
-  return [
+function getActivityCards(
+  userId: number,
+  isTutor: boolean,
+  hasCredentialAccount: boolean
+): ActivityCard[] {
+  const accountSettingsLinks: ActivityCenterLink[] = [];
+
+  if (hasCredentialAccount) {
+    accountSettingsLinks.push({ label: "Reset Password", href: "/member/reset-password" });
+  }
+
+  accountSettingsLinks.push(
+    { label: "Change Email", href: "/member/change-email" },
+    { label: "Settings", href: "/member/settings" }
+  );
+
+  const cards: ActivityCard[] = [
     {
       title: "My Profile",
       icon: ImProfile,
@@ -50,41 +68,59 @@ function getActivityCards(userId: number, isTutor: boolean): ActivityCard[] {
       ]
     },
     {
-      title: "Book your lesson",
+      title: "Account Settings",
       icon: FaBookReader,
-      links: [
-        { label: "Reset Password", href: "/member/reset-password" },
-        { label: "Change Email", href: "/member/change-email" },
-        { label: "Settings", href: "/member/settings" }
-      ]
-    },
-    {
-      title: "My Business",
-      icon: FaBusinessTime,
-      links: isTutor
-        ? [
-            {
-              label: "Tutoring Availability",
-              href: memberProfileSectionRoute(userId, "availability")
-            },
-            {
-              label: "Holidays / Illness",
-              href: memberProfileHolidaysIllnessRoute(userId)
-            }
-          ]
-        : [
-            {
-              label: "Schedule or Diary",
-              href: "/member/schedule"
-            }
-          ]
-    },
-    {
-      title: "Other Services",
-      icon: FaGlobe,
-      links: activityCenterServiceLinks
+      links: accountSettingsLinks
     }
   ];
+
+  if (isTutor) {
+    cards.push({
+      title: "My Business",
+      icon: FaBusinessTime,
+      links: [
+        {
+          label: "Diary",
+          href: memberScheduleRoute()
+        },
+        {
+          label: "Requests",
+          href: memberRequestsRoute()
+        },
+        {
+          label: "Tutoring Availability",
+          href: memberProfileSectionRoute(userId, "availability")
+        },
+        {
+          label: "Holidays / Illness",
+          href: memberProfileHolidaysIllnessRoute(userId)
+        }
+      ]
+    });
+  } else {
+    cards.push({
+      title: "Lessons",
+      icon: FaBusinessTime,
+      links: [
+        {
+          label: "Diary",
+          href: memberScheduleRoute()
+        },
+        {
+          label: "Requests",
+          href: memberRequestsRoute()
+        }
+      ]
+    });
+  }
+
+  cards.push({
+    title: "Other Services",
+    icon: FaGlobe,
+    links: activityCenterServiceLinks
+  });
+
+  return cards;
 }
 
 function parseRouteUserId(rawUserId: string): number | null {
@@ -111,7 +147,12 @@ export default async function ActivityCenterPage({ params }: ActivityCenterPageP
 
   const roleFlags = getMemberRoleFlags(sessionMember.accountType);
   const accountTypeLabel = getMemberAccountTypeLabel(sessionMember.accountType);
-  const activityCards = getActivityCards(sessionMember.userId, roleFlags.isTutor);
+  const accountSettings = await getMemberAccountSettings(sessionMember);
+  const activityCards = getActivityCards(
+    sessionMember.userId,
+    roleFlags.isTutor,
+    accountSettings?.hasCredentialAccount ?? false
+  );
 
   return (
     <main className="flex-1 py-8 md:py-10">

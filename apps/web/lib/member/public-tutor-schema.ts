@@ -80,6 +80,13 @@ export const blockBookingRequestSchema = z
       .refine((value) => parseTimeLocal(value) !== null, {
         message: "Select a valid preferred end time."
       }),
+    repeatEveryWeeks: z.coerce
+      .number()
+      .int("Enter a whole number of weeks.")
+      .min(1, "Repeat interval must be at least 1 week.")
+      .max(12, "Repeat interval cannot exceed 12 weeks.")
+      .optional()
+      .default(1),
     note: z
       .string()
       .trim()

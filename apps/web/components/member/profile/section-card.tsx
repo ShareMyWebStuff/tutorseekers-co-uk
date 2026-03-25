@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 type SectionCardProps = {
   title: string;
   titleBadge?: ReactNode;
+  titleAction?: ReactNode;
   actionHref?: string;
   actionLabel?: string;
   children: ReactNode;
@@ -15,6 +16,7 @@ type SectionCardProps = {
 export function SectionCard({
   title,
   titleBadge,
+  titleAction,
   actionHref,
   actionLabel,
   children
@@ -28,7 +30,9 @@ export function SectionCard({
             {titleBadge}
           </div>
 
-          {actionHref && actionLabel ? (
+          {titleAction ? (
+            titleAction
+          ) : actionHref && actionLabel ? (
             <Button asChild size="sm">
               <Link href={actionHref}>{actionLabel}</Link>
             </Button>

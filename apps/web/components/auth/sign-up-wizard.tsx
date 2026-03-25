@@ -315,46 +315,52 @@ export function SignUpWizard() {
   return (
     <FormProvider {...methods}>
       <Card className="mx-auto w-full max-w-2xl">
-        <CardContent className="p-6">
-          {step === 1 ? <StepAccountType /> : null}
-          {step === 2 ? <StepAccountName /> : null}
-          {step === 3 ? <StepAccountAddress /> : null}
-          {step === 4 ? <StepAccountChecks /> : null}
-          {step === 5 ? (
-            <StepCreateAccount
-              onGoogleSignup={handleGoogleSignup}
-              isGooglePending={isGooglePending}
-              isCreatePending={isCreatePending}
-            />
-          ) : null}
+        <form
+          autoComplete="off"
+          data-form-type="other"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <CardContent className="p-6">
+            {step === 1 ? <StepAccountType /> : null}
+            {step === 2 ? <StepAccountName /> : null}
+            {step === 3 ? <StepAccountAddress /> : null}
+            {step === 4 ? <StepAccountChecks /> : null}
+            {step === 5 ? (
+              <StepCreateAccount
+                onGoogleSignup={handleGoogleSignup}
+                isGooglePending={isGooglePending}
+                isCreatePending={isCreatePending}
+              />
+            ) : null}
 
-          {error ? (
-            <Alert variant="destructive" className="mt-6">
-              <AlertTitle>Signup error</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-        </CardContent>
+            {error ? (
+              <Alert variant="destructive" className="mt-6">
+                <AlertTitle>Signup error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+          </CardContent>
 
-        <CardFooter className="justify-between gap-3 border-t p-6">
-          <Button type="button" variant="outline" onClick={handleBack} disabled={step === 1 || isGooglePending || isCreatePending}>
-            Back
-          </Button>
-
-          {step < 5 ? (
-            <Button
-              type="button"
-              onClick={handleContinue}
-              disabled={step === 1 ? !values.accountType : step === 4 ? !canContinueStep4 : false}
-            >
-              Continue
+          <CardFooter className="justify-between gap-3 border-t p-6">
+            <Button type="button" variant="outline" onClick={handleBack} disabled={step === 1 || isGooglePending || isCreatePending}>
+              Back
             </Button>
-          ) : (
-            <Button type="button" onClick={handleCreateAccount} disabled={isGooglePending || isCreatePending}>
-              {isCreatePending ? "Creating Account..." : "Create Account"}
-            </Button>
-          )}
-        </CardFooter>
+
+            {step < 5 ? (
+              <Button
+                type="button"
+                onClick={handleContinue}
+                disabled={step === 1 ? !values.accountType : step === 4 ? !canContinueStep4 : false}
+              >
+                Continue
+              </Button>
+            ) : (
+              <Button type="button" onClick={handleCreateAccount} disabled={isGooglePending || isCreatePending}>
+                {isCreatePending ? "Creating Account..." : "Create Account"}
+              </Button>
+            )}
+          </CardFooter>
+        </form>
       </Card>
     </FormProvider>
   );

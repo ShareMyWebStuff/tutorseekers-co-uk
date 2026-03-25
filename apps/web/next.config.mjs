@@ -1,5 +1,17 @@
 /** @type {import('next').NextConfig} */
 const publicMediaBaseUrl = process.env.PUBLIC_MEDIA_BASE_URL || "";
+const appEnv = (process.env.APP_ENV || "local").trim().toLowerCase();
+const bucketEnv = (
+  process.env.BUCKET_ENV ||
+  (appEnv === "local" ? "lcl" : appEnv)
+)
+  .trim()
+  .toLowerCase();
+const awsRegion = (process.env.AWS_REGION || "eu-west-2").trim();
+const publicBucketName =
+  process.env.AWS_S3_PUBLIC_BUCKET || `tutorseekers-co-uk-${bucketEnv}-public`;
+const publicBucketHostname = `${publicBucketName}.s3.${awsRegion}.amazonaws.com`;
+
 let publicMediaHostname;
 try {
   publicMediaHostname = publicMediaBaseUrl ? new URL(publicMediaBaseUrl).hostname : undefined;
@@ -24,6 +36,14 @@ const nextConfig = {
             }
           ]
         : []),
+      {
+        protocol: "https",
+        hostname: publicBucketHostname
+      },
+      {
+        protocol: "http",
+        hostname: publicBucketHostname
+      },
       {
         protocol: "http",
         hostname: "localhost"

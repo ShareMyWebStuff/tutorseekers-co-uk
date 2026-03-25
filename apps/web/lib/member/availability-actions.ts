@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { query } from "@acme/db";
 
 import { getMemberRoleFlags } from "@/lib/member/account-type";
@@ -32,6 +33,12 @@ import {
   localDateTimeToUtc,
   rangesOverlap
 } from "@/lib/member/availability-time";
+import {
+  memberProfileRoute,
+  memberScheduleRoute,
+  membersTutorBookingRoute,
+  membersTutorProfileRoute
+} from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type AvailabilityMutationResult =
@@ -41,6 +48,14 @@ type AvailabilityMutationResult =
 type LessonBookingActionResult =
   | { ok: true; booking: BookLessonResult }
   | { ok: false; message: string };
+
+function revalidateBookingSurfaces(tutorUserId: number): void {
+  revalidatePath(membersTutorProfileRoute(tutorUserId));
+  revalidatePath(membersTutorBookingRoute(tutorUserId));
+  revalidatePath(memberProfileRoute(tutorUserId));
+  revalidatePath(memberScheduleRoute());
+  revalidatePath("/tutor-search");
+}
 
 function hasUtcRangeConflict(
   existingRows: Array<
@@ -405,6 +420,8 @@ export async function bookTutorLessonForSession(
     if (booking.tutorUserId !== tutorUserId) {
       return { ok: false, message: "The selected slot does not belong to this tutor." };
     }
+
+    revalidateBookingSurfaces(tutorUserId);
 
     return {
       ok: true,

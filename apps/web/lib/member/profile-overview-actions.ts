@@ -39,6 +39,10 @@ type CountryLookupRow = DbRow & {
   country?: unknown;
 };
 
+type CurrentProfileTitleRow = DbRow & {
+  profileTitle?: unknown;
+};
+
 type ProcedureStatusRow = {
   success?: unknown;
   countryFound?: unknown;
@@ -119,6 +123,15 @@ function toRequiredText(value: string): string {
   return value.trim();
 }
 
+function toNullableDbText(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -191,6 +204,65 @@ async function resolveCountryName(countryId: number): Promise<string | null> {
 
   const trimmed = country.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+async function syncPendingProfileTitleState(
+  userId: number,
+  submittedProfileTitle: string
+): Promise<void> {
+  const rows = await query<CurrentProfileTitleRow>(
+    `
+      SELECT profileTitle
+      FROM user_details
+      WHERE userId = ?
+      LIMIT 1
+    `,
+    [userId]
+  );
+
+  const approvedProfileTitle = toNullableDbText(rows[0]?.profileTitle);
+  const pendingProfileTitle = toNullableText(submittedProfileTitle);
+
+  if ((approvedProfileTitle ?? "") !== (pendingProfileTitle ?? "")) {
+    await query(
+      `
+        INSERT INTO user_profile_title_new (userId, profileTitleNew)
+        VALUES (?, ?)
+        ON DUPLICATE KEY UPDATE
+          profileTitleNew = VALUES(profileTitleNew)
+      `,
+      [userId, pendingProfileTitle]
+    );
+    await query("DELETE FROM user_profile_title_error WHERE userId = ?", [userId]);
+    await query("DELETE FROM user_details_unverified WHERE userId = ?", [userId]);
+    await query(
+      `
+        UPDATE user_verifications
+        SET profileTitle = true,
+            outstanding = true
+        WHERE userId = ?
+      `,
+      [userId]
+    );
+    return;
+  }
+
+  await query("DELETE FROM user_profile_title_new WHERE userId = ?", [userId]);
+  await query("DELETE FROM user_profile_title_error WHERE userId = ?", [userId]);
+  await query("DELETE FROM user_details_unverified WHERE userId = ?", [userId]);
+  await query(
+    `
+      UPDATE user_verifications
+      SET profileTitle = false,
+          outstanding = CASE
+            WHEN profilePhoto OR profileVideo OR photo_vs_photo_id OR photo OR photoId OR addressId OR dbs OR reference OR groupName OR addSubject OR about OR qualCert
+            THEN true
+            ELSE false
+          END
+      WHERE userId = ?
+    `,
+    [userId]
+  );
 }
 
 export async function getProfileOverviewForSession(
@@ -320,6 +392,8 @@ export async function saveProfileOverviewValues(
         };
       }
     }
+
+    await syncPendingProfileTitleState(sessionMember.userId, values.profileTitle);
 
     revalidatePath(memberProfileRoute(sessionMember.userId));
     revalidatePath(memberProfileSectionRoute(sessionMember.userId, "overview"));

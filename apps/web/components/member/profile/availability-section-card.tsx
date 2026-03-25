@@ -1,62 +1,56 @@
 import { SectionCard } from "@/components/member/profile/section-card";
-import { Badge } from "@/components/ui/badge";
-import type { TutorAvailabilitySummary } from "@/lib/member/availability-models";
-import { memberProfileSectionRoute } from "@/lib/member/profile-routes";
+import { WeeklyAvailabilityGrid } from "@/components/member/weekly-availability-grid";
+import type { TutorWeeklyAvailabilityView } from "@/lib/member/availability-models";
+import { memberProfileRoute, memberProfileSectionRoute } from "@/lib/member/profile-routes";
 
 type AvailabilitySectionCardProps = {
   userId: number;
-  summary: TutorAvailabilitySummary;
+  availability: TutorWeeklyAvailabilityView;
+  currentWeekStartDate: string;
 };
+
+function buildWeekHref(userId: number, weekStartDate: string): string {
+  const searchParams = new URLSearchParams({
+    availabilityWeek: weekStartDate
+  });
+
+  return `${memberProfileRoute(userId)}?${searchParams.toString()}`;
+}
 
 export function AvailabilitySectionCard({
   userId,
-  summary
+  availability,
+  currentWeekStartDate
 }: AvailabilitySectionCardProps) {
-  const hasAvailability = summary.ruleCount > 0 || summary.blockCount > 0;
+  const canGoToPreviousWeek = availability.weekStartDate > currentWeekStartDate;
+  const previousWeekStartDate = new Date(`${availability.weekStartDate}T00:00:00Z`);
+  previousWeekStartDate.setUTCDate(previousWeekStartDate.getUTCDate() - 7);
+  const nextWeekStartDate = new Date(`${availability.weekStartDate}T00:00:00Z`);
+  nextWeekStartDate.setUTCDate(nextWeekStartDate.getUTCDate() + 7);
+  const previousWeekHref = buildWeekHref(
+    userId,
+    previousWeekStartDate.toISOString().slice(0, 10)
+  );
+  const nextWeekHref = buildWeekHref(
+    userId,
+    nextWeekStartDate.toISOString().slice(0, 10)
+  );
 
   return (
     <SectionCard
       title="Tutoring Availability"
-      titleBadge={hasAvailability ? <Badge variant="secondary">Configured</Badge> : undefined}
       actionLabel="Manage"
       actionHref={memberProfileSectionRoute(userId, "availability")}
     >
-      <div className="space-y-3">
-        {hasAvailability ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#1c4966]">
-                  Recurring rules
-                </p>
-                <p className="mt-1 text-2xl font-semibold text-[#1c4966]">{summary.ruleCount}</p>
-              </div>
-              <div className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#1c4966]">
-                  One-off availability
-                </p>
-                <p className="mt-1 text-2xl font-semibold text-[#1c4966]">{summary.blockCount}</p>
-              </div>
-            </div>
-
-            <div className="rounded-md border border-[#d4dce4] bg-white p-3 text-sm text-[#1c4966]">
-              <p>
-                Time zone: <span className="font-medium">{summary.settings.timeZone}</span>
-              </p>
-              <p className="mt-1">
-                Lesson slot length:{" "}
-                <span className="font-medium">
-                  {summary.settings.slotDurationMinutes} minutes
-                </span>
-              </p>
-            </div>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No tutoring availability has been configured yet.
-          </p>
-        )}
-      </div>
+      <WeeklyAvailabilityGrid
+        availability={availability}
+        emptyMessage="No tutoring availability has been set up for this week."
+        navigation={{
+          previousHref: previousWeekHref,
+          nextHref: nextWeekHref,
+          previousDisabled: !canGoToPreviousWeek
+        }}
+      />
     </SectionCard>
   );
 }

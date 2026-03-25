@@ -1,1 +1,2 @@
-DROP TABLE IF EXISTS `user_subject`;
+ALTER TABLE user_subject
+    DROP INDEX idx_user_subject_search;

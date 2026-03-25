@@ -47,14 +47,19 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
 
         <div className="grid gap-2">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" {...register("email")} />
+          <Input id="email" type="email" autoComplete="email" {...register("email")} />
           {errors.email ? <p className="text-sm text-error">{errors.email.message}</p> : null}
         </div>
 
         <div className="grid gap-2">
           <Label htmlFor="password">Password</Label>
           <div className="relative">
-            <Input id="password" type={showPassword ? "text" : "password"} {...register("password")} />
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              {...register("password")}
+            />
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
@@ -73,6 +78,7 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
             <Input
               id="repeatPassword"
               type={showRepeatPassword ? "text" : "password"}
+              autoComplete="new-password"
               {...register("repeatPassword")}
             />
             <button

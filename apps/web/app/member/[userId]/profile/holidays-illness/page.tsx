@@ -7,7 +7,11 @@ import { AvailabilityOverridesEditorPage } from "@/components/member/profile/ava
 import { EditPageShell } from "@/components/member/profile/edit-page-shell";
 import { getMemberRoleFlags } from "@/lib/member/account-type";
 import { getTutorAvailabilityEditorData } from "@/lib/member/availability-service";
-import { memberProfileRoute, parseMemberUserIdParam } from "@/lib/member/profile-routes";
+import {
+  memberActivityCenterRoute,
+  memberProfileRoute,
+  parseMemberUserIdParam
+} from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type ProfileHolidaysIllnessPageProps = {
@@ -38,6 +42,8 @@ export default async function ProfileHolidaysIllnessPage({
       userId={sessionMember.userId}
       title="Holidays / Illness"
       description="Block dates and times when you are unavailable, such as holidays, sickness, or other time away."
+      backHref={memberActivityCenterRoute(sessionMember.userId)}
+      backLabel="Back to Activity Centre"
     >
       <AvailabilityOverridesEditorPage initialData={editorData} />
     </EditPageShell>

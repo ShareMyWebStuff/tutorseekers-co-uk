@@ -10,12 +10,20 @@ CREATE PROCEDURE `spCreateBlockBookingRequest`
   IN p_lessons_requested SMALLINT UNSIGNED,
   IN p_lesson_duration_minutes SMALLINT UNSIGNED,
   IN p_preferred_start_date DATE,
+  IN p_preferred_end_date DATE,
+  IN p_no_end_date TINYINT(1),
+  IN p_weekday_mask TINYINT UNSIGNED,
+  IN p_preferred_start_time_local CHAR(5),
+  IN p_preferred_end_time_local CHAR(5),
   IN p_note VARCHAR(1500)
 )
 BEGIN
   DECLARE v_tutor_account_type CHAR(1) DEFAULT NULL;
   DECLARE v_block_booking_request_id INT UNSIGNED DEFAULT NULL;
   DECLARE v_trimmed_note VARCHAR(1500) DEFAULT NULL;
+  DECLARE v_no_end_date TINYINT(1) DEFAULT 0;
+  DECLARE v_start_time_local CHAR(5) DEFAULT NULL;
+  DECLARE v_end_time_local CHAR(5) DEFAULT NULL;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -24,6 +32,9 @@ BEGIN
   END;
 
   SET v_trimmed_note = NULLIF(TRIM(IFNULL(p_note, '')), '');
+  SET v_no_end_date = IFNULL(p_no_end_date, 0);
+  SET v_start_time_local = NULLIF(TRIM(IFNULL(p_preferred_start_time_local, '')), '');
+  SET v_end_time_local = NULLIF(TRIM(IFNULL(p_preferred_end_time_local, '')), '');
 
   IF p_tutor_user_id IS NULL OR p_requester_user_id IS NULL THEN
     SIGNAL SQLSTATE '45000'
@@ -43,6 +54,16 @@ BEGIN
   IF p_lesson_duration_minutes IS NULL OR p_lesson_duration_minutes = 0 THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'Lesson duration is required.';
+  END IF;
+
+  IF p_preferred_start_date IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Preferred start date is required.';
+  END IF;
+
+  IF v_no_end_date = 0 AND p_preferred_end_date IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Preferred end date is required unless no end date is selected.';
   END IF;
 
   SELECT accountType
@@ -66,8 +87,13 @@ BEGIN
     subLevelId,
     lessonsRequested,
     lessonDurationMinutes,
+    weekdayMask,
     bookingStatus,
     preferredStartDate,
+    preferredEndDate,
+    noEndDate,
+    preferredStartTimeLocal,
+    preferredEndTimeLocal,
     note
   ) VALUES (
     p_tutor_user_id,
@@ -77,8 +103,16 @@ BEGIN
     NULLIF(p_sub_level_id, 0),
     p_lessons_requested,
     p_lesson_duration_minutes,
+    IFNULL(p_weekday_mask, 0),
     'P',
     p_preferred_start_date,
+    CASE
+      WHEN v_no_end_date = 1 THEN NULL
+      ELSE p_preferred_end_date
+    END,
+    v_no_end_date,
+    v_start_time_local,
+    v_end_time_local,
     v_trimmed_note
   );
 

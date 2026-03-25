@@ -20,7 +20,9 @@ import {
   getAboutFromProcedureResult,
   getProfileProcedureResult
 } from "@/lib/member/about-data";
-import { getTutorAvailabilitySummary } from "@/lib/member/availability-service";
+import { getTutorAvailabilitySummary, getTutorWeekAvailabilityView } from "@/lib/member/availability-service";
+import { getWeekStartDate } from "@/lib/member/availability-rules";
+import { compareDateOnly, getCurrentDateInTimeZone, parseDateOnly } from "@/lib/member/availability-time";
 import { getLanguagesFromProcedureResult } from "@/lib/member/language-data";
 import { getQualificationsFromProcedureResult } from "@/lib/member/qualification-data";
 import {
@@ -45,12 +47,30 @@ import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type MemberProfileHubPageProps = {
   params: Promise<{ userId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 const DEFAULT_PROFILE_HEADER_STATS = [{ label: "Joined", value: "-" }];
 
-export default async function MemberProfileHubPage({ params }: MemberProfileHubPageProps) {
+function readSearchParamValue(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) {
+    return value.find((item) => typeof item === "string" && item.trim().length > 0)?.trim();
+  }
+
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+
+  return undefined;
+}
+
+export default async function MemberProfileHubPage({
+  params,
+  searchParams
+}: MemberProfileHubPageProps) {
   const { userId: rawUserId } = await params;
+  const resolvedSearchParams = await searchParams;
   const sessionMember = await getSessionMemberContext();
 
   if (!sessionMember) {
@@ -76,6 +96,25 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
     getRejectedProfileMediaSummaries(sessionMember.userId),
     roleFlags.isTutor ? getTutorAvailabilitySummary(sessionMember.userId) : Promise.resolve(null)
   ]);
+
+  const requestedAvailabilityWeek = readSearchParamValue(resolvedSearchParams.availabilityWeek);
+  const currentWeekStartDate = availabilitySummary
+    ? getWeekStartDate(getCurrentDateInTimeZone(availabilitySummary.settings.timeZone))
+    : null;
+  const selectedAvailabilityWeek =
+    availabilitySummary && requestedAvailabilityWeek && parseDateOnly(requestedAvailabilityWeek)
+      ? (() => {
+          const requestedWeekStartDate = getWeekStartDate(requestedAvailabilityWeek);
+          return currentWeekStartDate &&
+            compareDateOnly(requestedWeekStartDate, currentWeekStartDate) < 0
+            ? currentWeekStartDate
+            : requestedWeekStartDate;
+        })()
+      : currentWeekStartDate;
+  const availabilityView =
+    roleFlags.isTutor && selectedAvailabilityWeek
+      ? await getTutorWeekAvailabilityView(sessionMember.userId, selectedAvailabilityWeek)
+      : null;
 
   const visibility = getProfileSectionVisibility(accountType);
   const profile = getMockMemberProfileData(sessionMember.userId, accountType);
@@ -121,8 +160,12 @@ export default async function MemberProfileHubPage({ params }: MemberProfileHubP
         <AboutSectionCard userId={sessionMember.userId} aboutData={aboutData} />
 
         <div className="space-y-5">
-          {availabilitySummary ? (
-            <AvailabilitySectionCard userId={sessionMember.userId} summary={availabilitySummary} />
+          {availabilityView && currentWeekStartDate ? (
+            <AvailabilitySectionCard
+              userId={sessionMember.userId}
+              availability={availabilityView}
+              currentWeekStartDate={currentWeekStartDate}
+            />
           ) : null}
 
           {visibility.showQualifications ? (
