@@ -12,6 +12,10 @@ type SupportedCommand =
   | "delete"
   | "reset"
   | "seed"
+  | "seed:static"
+  | "seed:subjects"
+  | "seed:languages"
+  | "seed:dummy"
   | "seed:admin"
   | "seed:geo"
   | "seed:all"
@@ -20,7 +24,7 @@ type SupportedCommand =
 
 function printUsage(): void {
   logInfo(
-    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:admin|seed:geo|seed:all|seed:test-users|repair:knowledge-centre-images> [--force] [--apply]"
+    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:static|seed:subjects|seed:languages|seed:dummy|seed:admin|seed:geo|seed:all|seed:test-users|repair:knowledge-centre-images> [--force] [--apply]"
   );
 }
 
@@ -30,6 +34,10 @@ function toSupportedCommand(value: string | undefined): SupportedCommand | null 
     value === "delete" ||
     value === "reset" ||
     value === "seed" ||
+    value === "seed:static" ||
+    value === "seed:subjects" ||
+    value === "seed:languages" ||
+    value === "seed:dummy" ||
     value === "seed:admin" ||
     value === "seed:geo" ||
     value === "seed:all" ||
@@ -70,6 +78,18 @@ async function runCli(argv: string[]): Promise<number> {
       return 0;
     case "seed":
       await runSeedCommand("default");
+      return 0;
+    case "seed:static":
+      await runSeedCommand("static");
+      return 0;
+    case "seed:subjects":
+      await runSeedCommand("subjects");
+      return 0;
+    case "seed:languages":
+      await runSeedCommand("languages");
+      return 0;
+    case "seed:dummy":
+      await runSeedCommand("dummy");
       return 0;
     case "seed:admin":
       await runSeedCommand("admin");

@@ -304,11 +304,19 @@ function isMissingSourceError(error: unknown): boolean {
 }
 
 function resolveGeoSourceDirectory(config: SeedConfig): string {
-  if (config.localUploadDir && config.localUploadDir.trim().length > 0) {
-    return config.localUploadDir;
+  const localUploadDir = config.localUploadDir?.trim();
+  if (!localUploadDir) {
+    return config.geoDataDir;
   }
 
-  return config.geoDataDir;
+  // The default local upload dir is the seed data root. When that default is in
+  // effect, geo files should come from the committed data/geo folder so the same
+  // files work locally and inside the GitHub Actions Docker image.
+  if (path.resolve(localUploadDir) === path.resolve(config.dataRoot)) {
+    return config.geoDataDir;
+  }
+
+  return localUploadDir;
 }
 
 function resolveLocalGeoFilePath(

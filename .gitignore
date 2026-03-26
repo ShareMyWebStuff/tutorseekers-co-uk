@@ -30,3 +30,7 @@ pnpm-debug.log*
 .DS_Store
 .vscode
 .idea
+
+# geo seed files are pulled from S3 in GitHub Actions and should not live in git
+apps/database/data/geo/*
+!apps/database/data/geo/README.md

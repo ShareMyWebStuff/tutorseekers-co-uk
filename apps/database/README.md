@@ -7,9 +7,13 @@ This workspace provides SQL-file migrations for MySQL using the monorepo DB pack
 - `npm run db:migrate`: apply pending migrations from `src/migration/database-deploy.txt`.
 - `npm run db:delete`: rollback and remove the last tracked migration from `_database_deploy`.
 - `npm run db:reset`: destructive reset, then re-run all migrations (requires `--force` at CLI level; root script passes it).
-- `npm run db:seed`: run `seedStaticData`, `seedSubjects`, `seedDummyProductData` (no geo).
+- `npm run db:seed`: run `seedStaticData`, `seedSubjects`, `seedLanguages`, and `seedDummyProductData` (no geo).
+- `npm run db:seed:static`: run `seedStaticData` only.
+- `npm run db:seed:subjects`: run `seedSubjects` only.
+- `npm run db:seed:languages`: run `seedLanguages` only.
+- `npm run db:seed:dummy`: run `seedDummyProductData` only.
 - `npm run db:seed:geo`: run `seedGeoData` only.
-- `npm run db:seed:all`: run all seed groups in order: static -> geo -> subjects -> dummy.
+- `npm run db:seed:all`: run all seed groups in order: static -> geo -> subjects -> languages -> dummy.
 - `npm run db:seed:test-users`: create/update 300 synthetic accounts for local/dev:
   - tutors: `tutor1@harmonydata.co.uk` ... `tutor100@harmonydata.co.uk`
   - parents/guardians: `parent1@harmonydata.co.uk` ... `parent100@harmonydata.co.uk`
@@ -20,6 +24,7 @@ This workspace provides SQL-file migrations for MySQL using the monorepo DB pack
 - `apps/database/src/migration/`: SQL install/uninstall files, deploy manifest, and migration runtime code.
 - `apps/database/src/migration/seed-data/`: seed-data runtime code.
 - `apps/database/data/`: CSV seed source files (includes `.gitkeep` so the folder is tracked).
+- `apps/database/data/geo/`: committed geo import files used by local runs and GitHub Actions.
 
 ## Environment
 
@@ -56,7 +61,8 @@ Defaults:
 
 - `SEED_TARGET=local`
 - `SEED_UPLOAD_MODE=local_copy`
-- `SEED_LOCAL_UPLOAD_DIR` falls back to `apps/database/data` if not set.
+- `SEED_LOCAL_UPLOAD_DIR` falls back to `apps/database/data` if not set for generic loaders.
+- Geo seeding defaults to committed files in `apps/database/data/geo`.
 
 ## Migration file layout
 
@@ -117,7 +123,15 @@ Code structure:
 - `src/migration/seed-data/utils/runner.ts`: seed orchestration.
 - `src/migration/seed-data/loaders/loadCsv.ts`: reusable CSV bulk-load helper.
 - `src/migration/seed-data/example-seed-runner.ts`: minimal example seed runner.
-- `data/`: CSV seed files (for example `data/sub_subject.csv` and `data/geo/geo-postcodes.csv`).
+- `data/`: CSV seed files (for example `data/subjects/sub_subject.csv`).
+- `data/geo/`: committed geo seed files included in the Docker image used by GitHub Actions.
+
+Geo seed filenames:
+
+- required: `countries.txt`
+- required: `cities-gb.txt` or `cities-GB.txt`
+- optional: `postcodes-gb.txt` or `postcodes-GB.txt`
+- optional: `partial-gb.txt`, `partial-GB.txt`, `partials-gb.txt`, or `partials-GB.txt`
 
 Seed routines:
 
@@ -125,7 +139,37 @@ Seed routines:
 - `seedGeoData(db, config)`
 - `seedTestUsers(db, config)`
 - `seedSubjects(db, config)`
+- `seedLanguages(db, config)`
 - `seedDummyProductData(db, config)`
+
+## GitHub Actions seeding
+
+The repo now provides dedicated workflow-dispatch actions for:
+
+- `Seed Default`
+- `Seed Static`
+- `Seed Subjects`
+- `Seed Languages`
+- `Seed Dummy`
+- `Seed Geo`
+- `Seed All`
+- `Seed Test Users`
+
+Geo files no longer need to be committed to the repo for GitHub Actions. For `Seed Geo`,
+`Seed All`, and the generic `DB Seed` action in `geo` / `all` mode, the workflow downloads
+the expected geo files from S3 into the runner workspace before the database Docker image is built.
+
+Configure these GitHub environment variables for the target environment:
+
+- `GEO_SEED_S3_BUCKET_NAME` (required for geo/all actions)
+- `GEO_SEED_S3_PREFIX` (optional, defaults to `data/geo`)
+
+Expected S3 object names:
+
+- `countries.txt`
+- `cities-gb.txt` or `cities-GB.txt`
+- `postcodes-gb.txt` or `postcodes-GB.txt`
+- `partial-gb.txt`, `partial-GB.txt`, `partials-gb.txt`, or `partials-GB.txt`
 
 `seedTestUsers` notes:
 

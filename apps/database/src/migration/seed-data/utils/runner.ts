@@ -47,6 +47,30 @@ export async function runSeedCommand(mode: SeedMode): Promise<void> {
     return;
   }
 
+  if (mode === "static") {
+    await runStep("seedStaticData", () => seedStaticData(db, config));
+    logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+    return;
+  }
+
+  if (mode === "subjects") {
+    await runStep("seedSubjects", () => seedSubjects(db, config));
+    logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+    return;
+  }
+
+  if (mode === "languages") {
+    await runStep("seedLanguages", () => seedLanguages(db, config));
+    logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+    return;
+  }
+
+  if (mode === "dummy") {
+    await runStep("seedDummyProductData", () => seedDummyProductData(db, config));
+    logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+    return;
+  }
+
   await runStep("seedStaticData", () => seedStaticData(db, config));
 
   if (mode === "all") {
