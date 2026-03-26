@@ -3,7 +3,9 @@
 @config "../tailwind.config.js";
 
 :root {
-  color-scheme: light;
+  /* Previous setting kept for reference while we force light mode on mobile browsers. */
+  /* color-scheme: light; */
+  color-scheme: only light;
 
   /* core surfaces */
   --background: 220 11% 91%; /* #e7e9ec */
@@ -48,6 +50,10 @@
   --input: 210 14% 80%;
   --ring: var(--primary);
   --radius: 0.625rem;
+}
+
+html {
+  background-color: hsl(var(--background));
 }
 
 @theme inline {
