@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { logInfo, logWarn, toErrorMessage } from "../../../logger.js";
-import { buildS3ObjectKey, buildS3Uri } from "../loaders/s3.js";
+import { loadCsvToTable } from "../loaders/loadCsv.js";
 import type { SeedConfig, SeedDb } from "../types.js";
 
 type GeoSeedFileSpec = {
@@ -10,7 +10,6 @@ type GeoSeedFileSpec = {
   fileCandidates: string[];
   required: boolean;
   columns?: string[];
-  setClause?: string;
 };
 
 const GEO_TRUNCATE_TABLES = [
@@ -48,8 +47,7 @@ const GEO_SEED_FILES: GeoSeedFileSpec[] = [
       "eastLong",
       "westLong",
       "modificationDate"
-    ],
-    setClause: "SET geoLocation = ST_SRID(POINT(longitude, latitude), 4326)"
+    ]
   },
   {
     tableName: "import_postcodes",
@@ -253,44 +251,6 @@ function quoteIdentifier(value: string): string {
   return `\`${value.replace(/`/g, "``")}\``;
 }
 
-function escapeSqlString(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-}
-
-function buildColumnsClause(columns?: string[]): string {
-  if (!columns || columns.length === 0) {
-    return "";
-  }
-
-  return `(${columns.map((column) => quoteIdentifier(column)).join(", ")})`;
-}
-
-function buildLoadDataInfileSql(filePath: string, spec: GeoSeedFileSpec): string {
-  const columnsClause = buildColumnsClause(spec.columns);
-
-  return `
-    LOAD DATA INFILE '${escapeSqlString(filePath)}'
-    INTO TABLE ${quoteIdentifier(spec.tableName)}
-    FIELDS TERMINATED BY '\\t'
-    LINES TERMINATED BY '\\n'
-    ${columnsClause}
-    ${spec.setClause ?? ""}
-  `;
-}
-
-function buildLoadDataFromS3Sql(s3Uri: string, spec: GeoSeedFileSpec): string {
-  const columnsClause = buildColumnsClause(spec.columns);
-
-  return `
-    LOAD DATA FROM S3 '${escapeSqlString(s3Uri)}'
-    INTO TABLE ${quoteIdentifier(spec.tableName)}
-    FIELDS TERMINATED BY '\\t'
-    LINES TERMINATED BY '\\n'
-    ${columnsClause}
-    ${spec.setClause ?? ""}
-  `;
-}
-
 function isMissingSourceError(error: unknown): boolean {
   const message = toErrorMessage(error).toLowerCase();
   return (
@@ -355,22 +315,38 @@ async function loadLocalGeoFile(
     return;
   }
 
-  const sql = buildLoadDataInfileSql(resolved.filePath, spec);
-  await db.query(sql);
+  const copyFile = config.uploadMode === "local_copy";
+  await loadCsvToTable(db, config, {
+    sourceFilePath: resolved.filePath,
+    uploadTargetPath: `geo/${resolved.fileName}`,
+    tableName: spec.tableName,
+    fieldsTerminatedBy: "\t",
+    linesTerminatedBy: "\n",
+    charset: "utf8mb4",
+    copyFile,
+    strictExistsOnly: !copyFile,
+    columns: spec.columns
+  });
   logInfo(`seedGeoData: loaded ${resolved.fileName} into ${spec.tableName}`);
 }
 
 async function loadS3GeoFile(db: SeedDb, config: SeedConfig, spec: GeoSeedFileSpec): Promise<void> {
   let lastMissingError: unknown = null;
+  const sourceDirectory = resolveGeoSourceDirectory(config);
 
   for (const fileName of spec.fileCandidates) {
-    const objectKey = buildS3ObjectKey(config, `geo/${fileName}`);
-    const s3Uri = buildS3Uri(config, objectKey);
-    const sql = buildLoadDataFromS3Sql(s3Uri, spec);
-
     try {
-      await db.query(sql);
-      logInfo(`seedGeoData: loaded s3://${config.s3BucketName}/${objectKey} into ${spec.tableName}`);
+      await loadCsvToTable(db, config, {
+        sourceFilePath: path.join(sourceDirectory, fileName),
+        uploadTargetPath: `geo/${fileName}`,
+        tableName: spec.tableName,
+        fieldsTerminatedBy: "\t",
+        linesTerminatedBy: "\n",
+        charset: "utf8mb4",
+        strictExistsOnly: true,
+        columns: spec.columns
+      });
+      logInfo(`seedGeoData: loaded geo/${fileName} into ${spec.tableName}`);
       return;
     } catch (error) {
       if (!isMissingSourceError(error)) {
@@ -396,6 +372,15 @@ async function loadS3GeoFile(db: SeedDb, config: SeedConfig, spec: GeoSeedFileSp
   );
 }
 
+async function loadGeoFile(db: SeedDb, config: SeedConfig, spec: GeoSeedFileSpec): Promise<void> {
+  if (config.target === "aws") {
+    await loadS3GeoFile(db, config, spec);
+    return;
+  }
+
+  await loadLocalGeoFile(db, config, spec);
+}
+
 export async function seedGeoData(db: SeedDb, config: SeedConfig): Promise<void> {
   logInfo("seedGeoData: start");
 
@@ -406,14 +391,15 @@ export async function seedGeoData(db: SeedDb, config: SeedConfig): Promise<void>
   logInfo("seedGeoData: truncate complete");
 
   for (const spec of GEO_SEED_FILES) {
-    if (config.target === "aws") {
-      await loadS3GeoFile(db, config, spec);
-    } else {
-      await loadLocalGeoFile(db, config, spec);
-    }
+    await loadGeoFile(db, config, spec);
   }
 
   logInfo("seedGeoData: source imports complete");
+
+  await db.query(`
+    UPDATE import_cities
+    SET geoLocation = ST_SRID(POINT(longitude, latitude), 4326)
+  `);
 
   for (const sql of GEO_POST_LOAD_SQL) {
     await db.query(sql);
