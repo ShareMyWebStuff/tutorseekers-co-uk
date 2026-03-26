@@ -45,4 +45,10 @@ export type CsvLoadOptions = {
   ignoreLines?: number;
   columns?: string[];
   nullIfEmptyColumns?: string[];
+  setAssignments?: string[];
+  insertColumns?: string[];
+  insertFallbackBuilder?: (csvRow: string[]) => {
+    expressions: string[];
+    params: QueryParam[];
+  };
 };

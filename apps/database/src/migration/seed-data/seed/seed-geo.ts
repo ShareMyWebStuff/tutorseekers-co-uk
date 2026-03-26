@@ -3,14 +3,56 @@ import path from "node:path";
 
 import { logInfo, logWarn, toErrorMessage } from "../../../logger.js";
 import { loadCsvToTable } from "../loaders/loadCsv.js";
-import type { SeedConfig, SeedDb } from "../types.js";
+import type { CsvLoadOptions, SeedConfig, SeedDb } from "../types.js";
 
 type GeoSeedFileSpec = {
   tableName: string;
   fileCandidates: string[];
   required: boolean;
   columns?: string[];
+  setAssignments?: string[];
+  insertColumns?: string[];
+  insertFallbackBuilder?: CsvLoadOptions["insertFallbackBuilder"];
 };
+
+const IMPORT_CITY_COLUMNS = [
+  "geonameId",
+  "name",
+  "searchName",
+  "countryCode",
+  "admin1Code",
+  "admin2Code",
+  "admin3Code",
+  "admin4Code",
+  "latitude",
+  "longitude",
+  "northLat",
+  "southLat",
+  "eastLong",
+  "westLong",
+  "modificationDate"
+] as const;
+
+const IMPORT_CITY_LATITUDE_INDEX = IMPORT_CITY_COLUMNS.indexOf("latitude");
+const IMPORT_CITY_LONGITUDE_INDEX = IMPORT_CITY_COLUMNS.indexOf("longitude");
+
+function buildImportCityInsertFallback(
+  csvRow: string[]
+): NonNullable<CsvLoadOptions["insertFallbackBuilder"]> extends (csvRow: string[]) => infer TResult
+  ? TResult
+  : never {
+  const baseParams = IMPORT_CITY_COLUMNS.map((_, index) => csvRow[index] ?? "");
+  const latitude = csvRow[IMPORT_CITY_LATITUDE_INDEX] ?? "";
+  const longitude = csvRow[IMPORT_CITY_LONGITUDE_INDEX] ?? "";
+
+  return {
+    expressions: [
+      ...IMPORT_CITY_COLUMNS.map(() => "?"),
+      "ST_SRID(POINT(CAST(? AS DECIMAL(10,6)), CAST(? AS DECIMAL(10,6))), 4326)"
+    ],
+    params: [...baseParams, longitude, latitude]
+  };
+}
 
 const GEO_TRUNCATE_TABLES = [
   "import_cities",
@@ -31,23 +73,10 @@ const GEO_SEED_FILES: GeoSeedFileSpec[] = [
     tableName: "import_cities",
     fileCandidates: ["cities-gb.txt", "cities-GB.txt"],
     required: true,
-    columns: [
-      "geonameId",
-      "name",
-      "searchName",
-      "countryCode",
-      "admin1Code",
-      "admin2Code",
-      "admin3Code",
-      "admin4Code",
-      "latitude",
-      "longitude",
-      "northLat",
-      "southLat",
-      "eastLong",
-      "westLong",
-      "modificationDate"
-    ]
+    columns: [...IMPORT_CITY_COLUMNS],
+    setAssignments: ["geoLocation = ST_SRID(POINT(longitude, latitude), 4326)"],
+    insertColumns: [...IMPORT_CITY_COLUMNS, "geoLocation"],
+    insertFallbackBuilder: buildImportCityInsertFallback
   },
   {
     tableName: "import_postcodes",
@@ -325,7 +354,10 @@ async function loadLocalGeoFile(
     charset: "utf8mb4",
     copyFile,
     strictExistsOnly: !copyFile,
-    columns: spec.columns
+    columns: spec.columns,
+    setAssignments: spec.setAssignments,
+    insertColumns: spec.insertColumns,
+    insertFallbackBuilder: spec.insertFallbackBuilder
   });
   logInfo(`seedGeoData: loaded ${resolved.fileName} into ${spec.tableName}`);
 }
@@ -344,7 +376,10 @@ async function loadS3GeoFile(db: SeedDb, config: SeedConfig, spec: GeoSeedFileSp
         linesTerminatedBy: "\n",
         charset: "utf8mb4",
         strictExistsOnly: true,
-        columns: spec.columns
+        columns: spec.columns,
+        setAssignments: spec.setAssignments,
+        insertColumns: spec.insertColumns,
+        insertFallbackBuilder: spec.insertFallbackBuilder
       });
       logInfo(`seedGeoData: loaded geo/${fileName} into ${spec.tableName}`);
       return;
@@ -395,11 +430,6 @@ export async function seedGeoData(db: SeedDb, config: SeedConfig): Promise<void>
   }
 
   logInfo("seedGeoData: source imports complete");
-
-  await db.query(`
-    UPDATE import_cities
-    SET geoLocation = ST_SRID(POINT(longitude, latitude), 4326)
-  `);
 
   for (const sql of GEO_POST_LOAD_SQL) {
     await db.query(sql);

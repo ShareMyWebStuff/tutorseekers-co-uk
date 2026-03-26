@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
+import type { QueryParam } from "@acme/db";
+
 import { logInfo, logWarn, toErrorMessage } from "../../../logger.js";
 import { quoteIdentifier } from "../../runSql.js";
 import type { CsvLoadOptions, SeedConfig, SeedDb } from "../types.js";
@@ -13,15 +15,22 @@ function escapeSqlString(value: string): string {
 
 function buildColumnsAndSetClauses(
   columns?: string[],
-  nullIfEmptyColumns?: string[]
+  nullIfEmptyColumns?: string[],
+  extraSetAssignments?: string[]
 ): { columnsClause: string; setClause: string } {
   if (!columns || columns.length === 0) {
-    return { columnsClause: "", setClause: "" };
+    return {
+      columnsClause: "",
+      setClause:
+        extraSetAssignments && extraSetAssignments.length > 0
+          ? `SET ${extraSetAssignments.join(", ")}`
+          : ""
+    };
   }
 
   const nullIfEmptySet = new Set((nullIfEmptyColumns ?? []).map((column) => column.toLowerCase()));
   const loadColumns: string[] = [];
-  const setAssignments: string[] = [];
+  const setAssignments: string[] = [...(extraSetAssignments ?? [])];
 
   for (let index = 0; index < columns.length; index += 1) {
     const column = columns[index] ?? "";
@@ -151,16 +160,42 @@ async function runInsertFallback(
   }
 
   const insertVerb = options.replace ? "REPLACE" : "INSERT";
-  const columnSql = columns.map((column) => quoteIdentifier(column)).join(", ");
+  const insertColumns = options.insertColumns ?? columns;
+  if (insertColumns.length === 0) {
+    throw new Error(
+      `[database] Cannot fallback to insert mode for ${options.tableName} because no insert columns were provided.`
+    );
+  }
+
+  if (!options.insertFallbackBuilder && insertColumns.length !== columns.length) {
+    throw new Error(
+      `[database] insertColumns length must match columns length for ${options.tableName} unless insertFallbackBuilder is provided.`
+    );
+  }
+
+  const columnSql = insertColumns.map((column) => quoteIdentifier(column)).join(", ");
   const columnCount = columns.length;
   const batchSize = 200;
 
   for (let start = 0; start < dataRows.length; start += batchSize) {
     const chunk = dataRows.slice(start, start + batchSize);
     const placeholders: string[] = [];
-    const params: Array<string | null> = [];
+    const params: QueryParam[] = [];
 
     for (const csvRow of chunk) {
+      if (options.insertFallbackBuilder) {
+        const builtRow = options.insertFallbackBuilder(csvRow);
+        if (builtRow.expressions.length !== insertColumns.length) {
+          throw new Error(
+            `[database] insertFallbackBuilder for ${options.tableName} returned ${builtRow.expressions.length} expressions for ${insertColumns.length} insert columns.`
+          );
+        }
+
+        placeholders.push(`(${builtRow.expressions.join(", ")})`);
+        params.push(...builtRow.params);
+        continue;
+      }
+
       placeholders.push(`(${new Array(columnCount).fill("?").join(", ")})`);
       for (let index = 0; index < columnCount; index += 1) {
         const column = columns[index] ?? "";
@@ -193,7 +228,8 @@ function buildLoadDataLocalSql(
   const loadKeyword = useLocalKeyword ? "LOAD DATA LOCAL INFILE" : "LOAD DATA INFILE";
   const { columnsClause, setClause } = buildColumnsAndSetClauses(
     options.columns,
-    options.nullIfEmptyColumns
+    options.nullIfEmptyColumns,
+    options.setAssignments
   );
   const ignoreLinesClause = buildIgnoreLinesClause(options.ignoreLines);
 
@@ -218,7 +254,8 @@ function buildLoadDataS3Sql(s3Uri: string, options: CsvLoadOptions): string {
   const charset = options.charset ?? "utf8";
   const { columnsClause, setClause } = buildColumnsAndSetClauses(
     options.columns,
-    options.nullIfEmptyColumns
+    options.nullIfEmptyColumns,
+    options.setAssignments
   );
   const ignoreLinesClause = buildIgnoreLinesClause(options.ignoreLines);
 
