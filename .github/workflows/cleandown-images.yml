@@ -1,0 +1,81 @@
+name: Cleandown Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Deployment environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - stg
+          - prd
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  cleandown-images:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    env:
+      AWS_REGION: eu-west-2
+      DEPLOY_ENV: ${{ inputs.env }}
+    steps:
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          audience: sts.amazonaws.com
+          role-duration-seconds: 7200
+
+      - name: Delete all but the newest Docker image
+        shell: bash
+        run: |
+          REPO_NAME="tutorseekers-co-uk-web-${DEPLOY_ENV}"
+
+          if ! aws ecr describe-repositories --repository-names "${REPO_NAME}" >/dev/null 2>&1; then
+            echo "Repository ${REPO_NAME} does not exist; nothing to clean."
+            exit 0
+          fi
+
+          IMAGE_DETAILS=$(aws ecr describe-images \
+            --repository-name "${REPO_NAME}" \
+            --query 'sort_by(imageDetails,& imagePushedAt)' \
+            --output json)
+
+          IMAGE_COUNT=$(echo "${IMAGE_DETAILS}" | jq 'length')
+          if [ "${IMAGE_COUNT}" -le 1 ]; then
+            echo "Repository ${REPO_NAME} has ${IMAGE_COUNT} image(s); nothing to delete."
+            exit 0
+          fi
+
+          KEEP_DIGEST=$(echo "${IMAGE_DETAILS}" | jq -r '.[-1].imageDigest // empty')
+          if [ -z "${KEEP_DIGEST}" ]; then
+            echo "Could not resolve the latest image digest for ${REPO_NAME}."
+            exit 1
+          fi
+
+          echo "Keeping latest digest ${KEEP_DIGEST}"
+
+          DELETE_DIGESTS=$(echo "${IMAGE_DETAILS}" | jq -r --arg keep "${KEEP_DIGEST}" '.[] | select(.imageDigest != $keep) | .imageDigest')
+          if [ -z "${DELETE_DIGESTS}" ]; then
+            echo "No older image digests found."
+            exit 0
+          fi
+
+          while IFS= read -r digest; do
+            if [ -z "${digest}" ]; then
+              continue
+            fi
+
+            echo "Deleting ${digest}"
+            aws ecr batch-delete-image \
+              --repository-name "${REPO_NAME}" \
+              --image-ids "imageDigest=${digest}" >/dev/null
+          done <<< "${DELETE_DIGESTS}"
+
+          echo "Cleandown completed for ${REPO_NAME}."

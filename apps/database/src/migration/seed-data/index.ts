@@ -1,6 +1,7 @@
 export { loadSeedConfig } from "./config/config.js";
 export { seedDummyProductData } from "./dummy.js";
 export { runExampleSeedRunner } from "./example-seed-runner.js";
+export { seedAdminUser } from "./seed/seed-admin-user.js";
 export { seedGeoData } from "./seed/seed-geo.js";
 export { seedTestUsers } from "./seed/seed-test-users.js";
 export { runSeedCommand } from "./utils/runner.js";

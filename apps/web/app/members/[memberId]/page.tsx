@@ -8,7 +8,6 @@ import { FaArrowLeft } from "react-icons/fa";
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { SectionCard } from "@/components/member/profile/section-card";
 import { StarRating } from "@/components/member/profile/star-rating";
-import { PublicTutorActionCard } from "@/components/member/public-profile/public-tutor-action-card";
 import { PublicTutorAvailabilityCard } from "@/components/member/public-profile/public-tutor-availability-card";
 import { PublicTutorHeader } from "@/components/member/public-profile/public-tutor-header";
 import { Badge } from "@/components/ui/badge";
@@ -195,14 +194,7 @@ export default async function PublicTutorProfilePage({
           }
         />
 
-        <div
-          className={
-            showActionCard
-              ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start"
-              : "space-y-6"
-          }
-        >
-          <div className="space-y-6">
+        <div className="space-y-6">
             <SectionCard title="About You">
               {profileData.about.isEmpty ? (
                 <EmptyState message="This tutor has not published an about section yet." />
@@ -377,16 +369,6 @@ export default async function PublicTutorProfilePage({
                 </div>
               )}
             </SectionCard>
-          </div>
-
-          {showActionCard ? (
-            <div className="space-y-6">
-              <PublicTutorActionCard
-                tutorUserId={profileData.tutorUserId}
-                preferredName={profileData.header.preferredName}
-              />
-            </div>
-          ) : null}
         </div>
       </section>
     </main>

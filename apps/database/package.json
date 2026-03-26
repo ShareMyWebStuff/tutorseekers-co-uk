@@ -11,6 +11,7 @@
     "delete": "npm run build && node dist/index.js delete",
     "reset": "npm run build && node dist/index.js reset",
     "seed": "npm run build && node dist/index.js seed",
+    "seed:admin": "npm run build && node dist/index.js seed:admin",
     "seed:geo": "npm run build && node dist/index.js seed:geo",
     "seed:all": "npm run build && node dist/index.js seed:all",
     "seed:test-users": "npm run build && node dist/index.js seed:test-users",

@@ -15,6 +15,7 @@
                     "db:delete": "npm run build --workspace @acme/db && npm --workspace database run delete",
                     "db:reset": "npm run build --workspace @acme/db && npm --workspace database run reset -- --force",
                     "db:seed": "npm run build --workspace @acme/db && npm --workspace database run seed",
+                    "db:seed:admin": "npm run build --workspace @acme/db && npm --workspace database run seed:admin",
                     "db:seed:geo": "npm run build --workspace @acme/db && npm --workspace database run seed:geo",
                     "db:seed:all": "npm run build --workspace @acme/db && npm --workspace database run seed:all",
                     "db:seed:test-users": "npm run build --workspace @acme/db && npm --workspace database run seed:test-users",

@@ -12,6 +12,7 @@ type SupportedCommand =
   | "delete"
   | "reset"
   | "seed"
+  | "seed:admin"
   | "seed:geo"
   | "seed:all"
   | "seed:test-users"
@@ -19,7 +20,7 @@ type SupportedCommand =
 
 function printUsage(): void {
   logInfo(
-    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:geo|seed:all|seed:test-users|repair:knowledge-centre-images> [--force] [--apply]"
+    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:admin|seed:geo|seed:all|seed:test-users|repair:knowledge-centre-images> [--force] [--apply]"
   );
 }
 
@@ -29,6 +30,7 @@ function toSupportedCommand(value: string | undefined): SupportedCommand | null 
     value === "delete" ||
     value === "reset" ||
     value === "seed" ||
+    value === "seed:admin" ||
     value === "seed:geo" ||
     value === "seed:all" ||
     value === "seed:test-users" ||
@@ -68,6 +70,9 @@ async function runCli(argv: string[]): Promise<number> {
       return 0;
     case "seed":
       await runSeedCommand("default");
+      return 0;
+    case "seed:admin":
+      await runSeedCommand("admin");
       return 0;
     case "seed:geo":
       await runSeedCommand("geo");

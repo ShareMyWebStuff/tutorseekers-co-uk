@@ -9,6 +9,7 @@ import {
   MapPin,
   MessageSquareText,
   Monitor,
+  Sparkles,
   Video
 } from "lucide-react";
 import { FaUserCircle } from "react-icons/fa";
@@ -227,42 +228,49 @@ export function PublicTutorHeader({ header, contact, favourite }: PublicTutorHea
           </section>
 
           <section className="space-y-4">
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-[#1c4966]">Tutoring</h3>
-              <div className="space-y-0">
-                <IconStatRow label="Home" value={home} icon={Home} />
-                <Separator />
-                <IconStatRow label="Travel" value={travel} icon={Car} />
-                <Separator />
-                <IconStatRow label="Online" value={online} icon={Monitor} />
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-[#1c4966]">Tutoring</h3>
+                <div className="space-y-0">
+                  <IconStatRow label="Home" value={home} icon={Home} />
+                  <Separator />
+                  <IconStatRow label="Travel" value={travel} icon={Car} />
+                  <Separator />
+                  <IconStatRow label="Online" value={online} icon={Monitor} />
+                </div>
               </div>
-            </div>
 
-            <Separator />
-
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-[#1c4966]">Qualifications</h3>
-              <div className="space-y-0">
-                <IconStatRow label="Teacher" value={header.teacher ? "Yes" : "No"} icon={GraduationCap} />
-                <Separator />
-                <IconStatRow label="In Education" value={header.student ? "Yes" : "No"} icon={GraduationCap} />
-                <Separator />
-                <IconStatRow label="Degree" value={header.degree ? "Yes" : "No"} icon={GraduationCap} />
-                <Separator />
-                <IconStatRow
-                  label="DBS Verified"
-                  value={header.dbsVerified ? "Yes" : "No"}
-                  icon={BadgeCheck}
-                />
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-[#1c4966]">Qualifications</h3>
+                <div className="space-y-0">
+                  <IconStatRow label="Teacher" value={header.teacher ? "Yes" : "No"} icon={GraduationCap} />
+                  <Separator />
+                  <IconStatRow label="In Education" value={header.student ? "Yes" : "No"} icon={GraduationCap} />
+                  <Separator />
+                  <IconStatRow label="Degree" value={header.degree ? "Yes" : "No"} icon={GraduationCap} />
+                  <Separator />
+                  <IconStatRow
+                    label="DBS Verified"
+                    value={header.dbsVerified ? "Yes" : "No"}
+                    icon={BadgeCheck}
+                  />
+                </div>
               </div>
             </div>
 
             {contact ? (
-              <>
-                <Separator />
+              <div className="rounded-3xl border border-[#d8c49a] bg-[linear-gradient(180deg,#fff8ec_0%,#ffffff_100%)] p-5 shadow-sm">
+                <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#ead8b6] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#9a6c16]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Contact
+                </div>
+                <div className="mt-4 space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">
+                      Reach out about subject fit, learning goals, lesson style, and availability before booking.
+                    </p>
+                  </div>
 
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-[#1c4966]">Contact</h3>
                   <Dialog>
                     <DialogTrigger asChild>
                       <Button className="w-full justify-between">
@@ -288,7 +296,7 @@ export function PublicTutorHeader({ header, contact, favourite }: PublicTutorHea
                     </DialogContent>
                   </Dialog>
                 </div>
-              </>
+              </div>
             ) : null}
           </section>
         </div>
