@@ -253,9 +253,13 @@ export async function seedAdminUser(db: SeedDb, _config: SeedConfig): Promise<vo
   }
 
   if (existingUserId) {
-    throw new Error(
-      `seedAdminUser: ${email} already exists with accountType ${existingAccountType ?? "blank"} and was not changed.`
+    const countryId = await resolveCountryIdOrZero(db);
+    await applySignupUpsert(db, existingUserId, countryId);
+    await applyAdminDetails(db, existingUserId, existingDisplayName);
+    logSuccess(
+      `seedAdminUser: promoted existing ${existingAccountType ?? "blank"} account for ${email} to admin.`
     );
+    return;
   }
 
   const password = getRequiredAdminPassword();
