@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { createReadStream, existsSync } from "node:fs";
+import { createInterface } from "node:readline";
 
 import type { QueryParam } from "@acme/db";
 
@@ -138,6 +138,7 @@ async function runInsertFallback(
       `[database] Cannot fallback to insert mode for ${options.tableName} because no columns were provided.`
     );
   }
+  const requiredColumns = columns;
 
   const sourcePath = existsSync(options.sourceFilePath) ? options.sourceFilePath : preferredPath;
   if (!existsSync(sourcePath)) {
@@ -148,37 +149,34 @@ async function runInsertFallback(
 
   const delimiter = options.fieldsTerminatedBy ?? ",";
   const enclosure = options.enclosedBy ?? "\"";
-  const raw = await readFile(sourcePath, "utf8");
-  const allRows = parseCsvRecords(raw, delimiter, enclosure);
   const ignoreLines = options.ignoreLines ?? 0;
-  const dataRows = allRows.slice(ignoreLines);
   const nullIfEmptyColumns = new Set((options.nullIfEmptyColumns ?? []).map((column) => column.toLowerCase()));
-
-  if (dataRows.length === 0) {
-    logInfo(`Fallback insert: no rows to load for ${options.tableName}.`);
-    return;
-  }
-
   const insertVerb = options.replace ? "REPLACE" : "INSERT";
-  const insertColumns = options.insertColumns ?? columns;
+  const insertColumns = options.insertColumns ?? requiredColumns;
   if (insertColumns.length === 0) {
     throw new Error(
       `[database] Cannot fallback to insert mode for ${options.tableName} because no insert columns were provided.`
     );
   }
 
-  if (!options.insertFallbackBuilder && insertColumns.length !== columns.length) {
+  if (!options.insertFallbackBuilder && insertColumns.length !== requiredColumns.length) {
     throw new Error(
       `[database] insertColumns length must match columns length for ${options.tableName} unless insertFallbackBuilder is provided.`
     );
   }
 
   const columnSql = insertColumns.map((column) => quoteIdentifier(column)).join(", ");
-  const columnCount = columns.length;
+  const columnCount = requiredColumns.length;
   const batchSize = 200;
+  let loadedRows = 0;
+  let processedLines = 0;
+  let chunk: string[][] = [];
 
-  for (let start = 0; start < dataRows.length; start += batchSize) {
-    const chunk = dataRows.slice(start, start + batchSize);
+  async function flushChunk(): Promise<void> {
+    if (chunk.length === 0) {
+      return;
+    }
+
     const placeholders: string[] = [];
     const params: QueryParam[] = [];
 
@@ -198,7 +196,7 @@ async function runInsertFallback(
 
       placeholders.push(`(${new Array(columnCount).fill("?").join(", ")})`);
       for (let index = 0; index < columnCount; index += 1) {
-        const column = columns[index] ?? "";
+        const column = requiredColumns[index] ?? "";
         const rawValue = csvRow[index] ?? "";
         if (nullIfEmptyColumns.has(column.toLowerCase()) && rawValue.trim() === "") {
           params.push(null);
@@ -210,9 +208,43 @@ async function runInsertFallback(
 
     const sql = `${insertVerb} INTO ${quoteIdentifier(options.tableName)} (${columnSql}) VALUES ${placeholders.join(", ")}`;
     await db.query(sql, params);
+    loadedRows += chunk.length;
+    chunk = [];
   }
 
-  logInfo(`Fallback insert: loaded ${dataRows.length} rows into ${options.tableName}.`);
+  // Seed source files are line-oriented, so streaming line-by-line keeps memory
+  // usage low while preserving quoted delimiters within each row.
+  const lineReader = createInterface({
+    input: createReadStream(sourcePath, { encoding: "utf8" }),
+    crlfDelay: Infinity
+  });
+
+  for await (const line of lineReader) {
+    processedLines += 1;
+    if (processedLines <= ignoreLines) {
+      continue;
+    }
+
+    const parsedRows = parseCsvRecords(line, delimiter, enclosure);
+    const parsedRow = parsedRows[0];
+    if (!parsedRow) {
+      continue;
+    }
+
+    chunk.push(parsedRow);
+    if (chunk.length >= batchSize) {
+      await flushChunk();
+    }
+  }
+
+  await flushChunk();
+
+  if (loadedRows === 0) {
+    logInfo(`Fallback insert: no rows to load for ${options.tableName}.`);
+    return;
+  }
+
+  logInfo(`Fallback insert: loaded ${loadedRows} rows into ${options.tableName}.`);
 }
 
 function buildLoadDataLocalSql(

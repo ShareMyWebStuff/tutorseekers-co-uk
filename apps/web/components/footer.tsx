@@ -3,6 +3,12 @@ import Link from "next/link";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
+import {
+  serviceCoursesRoute,
+  serviceQuestionsRoute,
+  studentAdsRoute,
+  studyBuddiesRoute
+} from "@/lib/service-routes";
 
 type FooterLinkGroup = {
   title: string;
@@ -25,11 +31,11 @@ const footerLinkGroups: FooterLinkGroup[] = [
     title: "Services",
     links: [
       { label: "Tutor Search", href: "/tutor-search" },
-      { label: "Search Student Ads", href: "/student-ads" },
-      { label: "Question & Answers", href: "/questions-answers" },
+      { label: "Search Student Ads", href: studentAdsRoute },
+      { label: "Question & Answers", href: serviceQuestionsRoute },
       { label: "Knowledge Centre", href: "/knowledge-centre" },
-      { label: "Courses", href: "/courses" },
-      { label: "Study Buddies", href: "/study-buddies" }
+      { label: "Courses", href: serviceCoursesRoute },
+      { label: "Study Buddies", href: studyBuddiesRoute }
     ]
   },
   {

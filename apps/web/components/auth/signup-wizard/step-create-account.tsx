@@ -95,9 +95,9 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
 
         <p className="text-xs text-muted-foreground">
           By creating an account, you agree to our{" "}
-          <Link href="/terms" className="text-primary hover:underline">Terms of Service</Link>,{" "}
-          <Link href="/privacy" className="text-primary hover:underline">Privacy policy</Link>, and{" "}
-          <Link href="/cookie" className="text-primary hover:underline">Cookie Use</Link>.
+          <Link href="/company/legal/terms" className="text-primary hover:underline">Terms of Service</Link>,{" "}
+          <Link href="/company/legal/privacy" className="text-primary hover:underline">Privacy policy</Link>, and{" "}
+          <Link href="/company/legal/cookie" className="text-primary hover:underline">Cookie Use</Link>.
         </p>
       </div>
     </>

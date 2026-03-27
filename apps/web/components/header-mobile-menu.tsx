@@ -32,12 +32,25 @@ export function HeaderMobileMenu({
   outlineButtonClass,
   homeHref,
 }: HeaderMobileMenuProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
 
+  function handleOpenChange(nextOpen: boolean): void {
+    setIsOpen(nextOpen);
+    if (!nextOpen) {
+      setSearchOpen(false);
+      setServicesOpen(false);
+    }
+  }
+
+  function handleNavigate(): void {
+    handleOpenChange(false);
+  }
+
   return (
     <div className="md:hidden">
-      <Sheet>
+      <Sheet open={isOpen} onOpenChange={handleOpenChange}>
         <SheetTrigger asChild>
           <Button
             variant="outline"
@@ -69,7 +82,7 @@ export function HeaderMobileMenu({
                     variant="outline"
                     className={`w-full justify-start ${outlineButtonClass}`}
                   >
-                    <Link href="/auth/sign-in">
+                    <Link href="/auth/sign-in" onClick={handleNavigate}>
                       <LogIn className="mr-2 h-4 w-4" />
                       Sign In
                     </Link>
@@ -79,7 +92,7 @@ export function HeaderMobileMenu({
                     variant="outline"
                     className={`w-full justify-start ${outlineButtonClass}`}
                   >
-                    <Link href="/auth/sign-up">
+                    <Link href="/auth/sign-up" onClick={handleNavigate}>
                       <UserPlus className="mr-2 h-4 w-4" />
                       Register
                     </Link>
@@ -93,6 +106,7 @@ export function HeaderMobileMenu({
             <nav className="space-y-2">
               <Link
                 href={homeHref}
+                onClick={handleNavigate}
                 className="block rounded-md px-2 py-2 hover:bg-primary-hover"
               >
                 Home
@@ -116,18 +130,21 @@ export function HeaderMobileMenu({
                   <div className="ml-3 mt-1 space-y-1 border-l border-[#e7e9ec] pl-3">
                     <Link
                       href="/search/courses"
+                      onClick={handleNavigate}
                       className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
                     >
                       Courses
                     </Link>
                     <Link
                       href="/tutor-search"
+                      onClick={handleNavigate}
                       className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
                     >
                       Tutor Search
                     </Link>
                     <Link
                       href="/subjects/maths"
+                      onClick={handleNavigate}
                       className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
                     >
                       Maths Tutors
@@ -156,6 +173,7 @@ export function HeaderMobileMenu({
                       <Link
                         key={link.href}
                         href={link.href}
+                        onClick={handleNavigate}
                         className="block rounded-md px-2 py-1.5 text-sm hover:bg-primary-hover"
                       >
                         {link.label}

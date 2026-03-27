@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 const serviceSlugs = {
   courses: "Tutor Lead Courses",
   "knowledge-center": "Knowledge Center",
+  "student-ads": "Student Ads",
+  "study-buddies": "Study Buddies",
   videos: "Video Courses",
   questions: "Questions and Answers"
 } as const;
