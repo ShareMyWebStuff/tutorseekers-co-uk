@@ -1,8 +1,10 @@
 export { loadSeedConfig } from "./config/config.js";
+export { knowledgeCentreSeedCourses } from "./content/knowledge-centre/index.js";
 export { seedDummyProductData } from "./dummy.js";
 export { runExampleSeedRunner } from "./example-seed-runner.js";
 export { seedAdminUser } from "./seed/seed-admin-user.js";
 export { seedGeoData } from "./seed/seed-geo.js";
+export { seedKnowledgeCentreContent } from "./seed/seed-knowledge-centre.js";
 export { seedTestUsers } from "./seed/seed-test-users.js";
 export { runSeedCommand } from "./utils/runner.js";
 export { seedStaticData } from "./seed/seed-static.js";

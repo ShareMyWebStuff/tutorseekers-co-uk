@@ -6,6 +6,7 @@ export type SeedMode =
   | "subjects"
   | "languages"
   | "dummy"
+  | "knowledge-centre"
   | "geo"
   | "all"
   | "test-users"

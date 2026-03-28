@@ -4,6 +4,7 @@ import { logInfo, logSuccess } from "../../../logger.js";
 import { loadSeedConfig } from "../config/config.js";
 import { seedDummyProductData } from "../dummy.js";
 import { seedGeoData } from "../seed/seed-geo.js";
+import { seedKnowledgeCentreContent } from "../seed/seed-knowledge-centre.js";
 import { seedAdminUser } from "../seed/seed-admin-user.js";
 import { seedTestUsers } from "../seed/seed-test-users.js";
 import { seedStaticData } from "../seed/seed-static.js";
@@ -71,6 +72,12 @@ export async function runSeedCommand(mode: SeedMode): Promise<void> {
     return;
   }
 
+  if (mode === "knowledge-centre") {
+    await runStep("seedKnowledgeCentreContent", () => seedKnowledgeCentreContent(db, config));
+    logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
+    return;
+  }
+
   await runStep("seedStaticData", () => seedStaticData(db, config));
 
   if (mode === "all") {
@@ -80,6 +87,7 @@ export async function runSeedCommand(mode: SeedMode): Promise<void> {
   await runStep("seedSubjects", () => seedSubjects(db, config));
   await runStep("seedLanguages", () => seedLanguages(db, config));
   await runStep("seedDummyProductData", () => seedDummyProductData(db, config));
+  await runStep("seedKnowledgeCentreContent", () => seedKnowledgeCentreContent(db, config));
 
   logSuccess(`Seed runner completed in ${formatSeconds(Date.now() - startedAt)}.`);
 }

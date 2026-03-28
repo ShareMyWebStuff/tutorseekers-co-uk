@@ -19,6 +19,7 @@
                     "db:seed:subjects": "npm run build --workspace @acme/db && npm --workspace database run seed:subjects",
                     "db:seed:languages": "npm run build --workspace @acme/db && npm --workspace database run seed:languages",
                     "db:seed:dummy": "npm run build --workspace @acme/db && npm --workspace database run seed:dummy",
+                    "db:seed:knowledge-centre": "npm run build --workspace @acme/db && npm --workspace database run seed:knowledge-centre",
                     "db:seed:admin": "npm run build --workspace @acme/db && npm --workspace database run seed:admin",
                     "db:seed:geo": "npm run build --workspace @acme/db && npm --workspace database run seed:geo",
                     "db:seed:all": "npm run build --workspace @acme/db && npm --workspace database run seed:all",

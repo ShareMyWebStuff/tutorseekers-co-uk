@@ -16,6 +16,7 @@ type SupportedCommand =
   | "seed:subjects"
   | "seed:languages"
   | "seed:dummy"
+  | "seed:knowledge-centre"
   | "seed:admin"
   | "seed:geo"
   | "seed:all"
@@ -24,7 +25,7 @@ type SupportedCommand =
 
 function printUsage(): void {
   logInfo(
-    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:static|seed:subjects|seed:languages|seed:dummy|seed:admin|seed:geo|seed:all|seed:test-users|repair:knowledge-centre-images> [--force] [--apply]"
+    "Usage: node dist/index.js <migrate|delete|reset|seed|seed:static|seed:subjects|seed:languages|seed:dummy|seed:knowledge-centre|seed:admin|seed:geo|seed:all|seed:test-users|repair:knowledge-centre-images> [--force] [--apply]"
   );
 }
 
@@ -38,6 +39,7 @@ function toSupportedCommand(value: string | undefined): SupportedCommand | null 
     value === "seed:subjects" ||
     value === "seed:languages" ||
     value === "seed:dummy" ||
+    value === "seed:knowledge-centre" ||
     value === "seed:admin" ||
     value === "seed:geo" ||
     value === "seed:all" ||
@@ -90,6 +92,9 @@ async function runCli(argv: string[]): Promise<number> {
       return 0;
     case "seed:dummy":
       await runSeedCommand("dummy");
+      return 0;
+    case "seed:knowledge-centre":
+      await runSeedCommand("knowledge-centre");
       return 0;
     case "seed:admin":
       await runSeedCommand("admin");

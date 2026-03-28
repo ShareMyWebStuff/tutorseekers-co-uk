@@ -7,13 +7,14 @@ This workspace provides SQL-file migrations for MySQL using the monorepo DB pack
 - `npm run db:migrate`: apply pending migrations from `src/migration/database-deploy.txt`.
 - `npm run db:delete`: rollback and remove the last tracked migration from `_database_deploy`.
 - `npm run db:reset`: destructive reset, then re-run all migrations (requires `--force` at CLI level; root script passes it).
-- `npm run db:seed`: run `seedStaticData`, `seedSubjects`, `seedLanguages`, and `seedDummyProductData` (no geo).
+- `npm run db:seed`: run `seedStaticData`, `seedSubjects`, `seedLanguages`, `seedDummyProductData`, and `seedKnowledgeCentreContent` (no geo).
 - `npm run db:seed:static`: run `seedStaticData` only.
 - `npm run db:seed:subjects`: run `seedSubjects` only.
 - `npm run db:seed:languages`: run `seedLanguages` only.
 - `npm run db:seed:dummy`: run `seedDummyProductData` only.
+- `npm run db:seed:knowledge-centre`: run `seedKnowledgeCentreContent` only.
 - `npm run db:seed:geo`: run `seedGeoData` only.
-- `npm run db:seed:all`: run all seed groups in order: static -> geo -> subjects -> languages -> dummy.
+- `npm run db:seed:all`: run all seed groups in order: static -> geo -> subjects -> languages -> dummy -> knowledge-centre.
 - `npm run db:seed:test-users`: create/update 300 synthetic accounts for local/dev:
   - tutors: `tutor1@harmonydata.co.uk` ... `tutor100@harmonydata.co.uk`
   - parents/guardians: `parent1@harmonydata.co.uk` ... `parent100@harmonydata.co.uk`
@@ -141,6 +142,7 @@ Seed routines:
 - `seedSubjects(db, config)`
 - `seedLanguages(db, config)`
 - `seedDummyProductData(db, config)`
+- `seedKnowledgeCentreContent(db, config)`
 
 ## GitHub Actions seeding
 
