@@ -1,4 +1,4 @@
-name: Deploy
+name: 2 Deploy Infrastructure and App
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
         required: false
         type: string
       imageTag:
-        description: Optional image tag override (default Git SHA)
+        description: Optional prebuilt web image tag override (default Git SHA)
         required: false
         type: string
       dbName:
@@ -36,7 +36,7 @@ jobs:
     env:
       DEPLOY_ENV: ${{ inputs.env }}
       STACKS: ${{ inputs.stacks || '' }}
-      IMAGE_TAG: ${{ inputs.imageTag || github.sha }}
+      IMAGE_TAG_INPUT: ${{ inputs.imageTag || '' }}
       DB_NAME: ${{ inputs.dbName || 'tutorseekers' }}
       AWS_REGION: eu-west-2
     steps:
@@ -60,33 +60,27 @@ jobs:
           audience: sts.amazonaws.com
           role-duration-seconds: 7200
 
-      - name: Login to Amazon ECR
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Resolve ECR repository URI
-        id: ecr
+      - name: Resolve web image tag and verify it exists in ECR
         shell: bash
         run: |
           REPO_NAME="tutorseekers-co-uk-web-${DEPLOY_ENV}"
+          IMAGE_TAG="${IMAGE_TAG_INPUT:-$GITHUB_SHA}"
+
           if ! aws ecr describe-repositories --repository-names "$REPO_NAME" >/dev/null 2>&1; then
-            aws ecr create-repository \
-              --repository-name "$REPO_NAME" \
-              --image-scanning-configuration scanOnPush=true \
-              --image-tag-mutability MUTABLE >/dev/null
+            echo "ECR repository ${REPO_NAME} does not exist. Run the web image build workflow first."
+            exit 1
           fi
-          ECR_URI=$(aws ecr describe-repositories --repository-names "$REPO_NAME" --query 'repositories[0].repositoryUri' --output text)
-          echo "uri=${ECR_URI}" >> "$GITHUB_OUTPUT"
 
-      - name: Build web Docker image
-        run: docker build -f apps/web/Dockerfile -t ${{ steps.ecr.outputs.uri }}:${{ env.IMAGE_TAG }} .
+          if ! aws ecr describe-images --repository-name "$REPO_NAME" --image-ids imageTag="$IMAGE_TAG" >/dev/null 2>&1; then
+            echo "Web image ${REPO_NAME}:${IMAGE_TAG} does not exist in ECR. Run the web image build workflow first."
+            exit 1
+          fi
 
-      - name: Push web Docker image
-        run: docker push ${{ steps.ecr.outputs.uri }}:${{ env.IMAGE_TAG }}
+          echo "IMAGE_TAG=${IMAGE_TAG}" >> "$GITHUB_ENV"
 
       - name: Deploy infra-env stacks
         env:
           ENV: ${{ env.DEPLOY_ENV }}
-          IMAGE_TAG: ${{ env.IMAGE_TAG }}
           STACKS: ${{ env.STACKS }}
           ENABLE_INTERFACE_ENDPOINTS: "true"
           ENABLE_DATABASE: "true"

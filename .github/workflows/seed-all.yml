@@ -1,4 +1,4 @@
-name: Seed All
+name: 5 Seed All
 
 on:
   workflow_dispatch:
@@ -16,6 +16,10 @@ on:
         required: false
         default: tutorseekers
         type: string
+      imageTag:
+        description: Optional prebuilt database image tag override (default Git SHA with -db suffix)
+        required: false
+        type: string
 
 permissions:
   id-token: write
@@ -30,7 +34,5 @@ jobs:
       seedCommand: seed:all
       taskSuffix: db-seed-all
       logStreamPrefix: db-seed-all
-      includeGeoFilesFromS3: true
-      geoS3BucketName: ${{ vars.GEO_SEED_S3_BUCKET_NAME }}
-      geoS3Prefix: ${{ vars.GEO_SEED_S3_PREFIX }}
+      imageTag: ${{ inputs.imageTag || '' }}
     secrets: inherit

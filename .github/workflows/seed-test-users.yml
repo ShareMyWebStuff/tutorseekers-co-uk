@@ -1,4 +1,4 @@
-name: Seed Test Users
+name: 7 Seed Test Users
 
 on:
   workflow_dispatch:
@@ -16,6 +16,10 @@ on:
         required: false
         default: tutorseekers
         type: string
+      imageTag:
+        description: Optional prebuilt database image tag override (default Git SHA with -db suffix)
+        required: false
+        type: string
 
 permissions:
   id-token: write
@@ -30,4 +34,5 @@ jobs:
       seedCommand: seed:test-users
       taskSuffix: db-seed-test-users
       logStreamPrefix: db-seed-test-users
+      imageTag: ${{ inputs.imageTag || '' }}
     secrets: inherit

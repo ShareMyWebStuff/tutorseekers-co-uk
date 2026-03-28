@@ -1,0 +1,148 @@
+name: 3 Build Database Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Deployment environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - stg
+          - prd
+      imageTag:
+        description: Optional database image tag override (default Git SHA with -db suffix)
+        required: false
+        type: string
+      includeGeoFilesFromS3:
+        description: Download geo seed files from S3 before building
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build-database-image:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}
+    env:
+      AWS_REGION: eu-west-2
+      DEPLOY_ENV: ${{ inputs.env }}
+      DB_IMAGE_TAG_INPUT: ${{ inputs.imageTag || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          audience: sts.amazonaws.com
+          role-duration-seconds: 7200
+
+      - name: Download geo seed files from S3
+        if: ${{ inputs.includeGeoFilesFromS3 }}
+        shell: bash
+        env:
+          GEO_S3_BUCKET_NAME: ${{ vars.GEO_SEED_S3_BUCKET_NAME }}
+          GEO_S3_PREFIX: ${{ vars.GEO_SEED_S3_PREFIX }}
+        run: |
+          if [ -z "${GEO_S3_BUCKET_NAME}" ]; then
+            echo "Geo-enabled database image build requires GEO_SEED_S3_BUCKET_NAME to be configured as a GitHub environment variable."
+            exit 1
+          fi
+
+          if [ -z "${GEO_S3_PREFIX}" ]; then
+            GEO_S3_PREFIX="data/geo"
+          fi
+
+          build_s3_uri() {
+            local object_name="$1"
+            local prefix="${GEO_S3_PREFIX%/}"
+            if [ -n "${prefix}" ]; then
+              echo "s3://${GEO_S3_BUCKET_NAME}/${prefix}/${object_name}"
+            else
+              echo "s3://${GEO_S3_BUCKET_NAME}/${object_name}"
+            fi
+          }
+
+          download_required() {
+            local object_name="$1"
+            local destination_path="apps/database/data/geo/${object_name}"
+            aws s3 cp "$(build_s3_uri "${object_name}")" "${destination_path}"
+          }
+
+          download_first_match() {
+            local required="$1"
+            shift
+            local candidate
+
+            for candidate in "$@"; do
+              local destination_path="apps/database/data/geo/${candidate}"
+              if aws s3 cp "$(build_s3_uri "${candidate}")" "${destination_path}" >/dev/null 2>&1; then
+                echo "Downloaded ${candidate}"
+                return 0
+              fi
+            done
+
+            if [ "${required}" = "true" ]; then
+              echo "Missing required geo seed object in s3://${GEO_S3_BUCKET_NAME}/${GEO_S3_PREFIX}"
+              echo "Tried: $*"
+              exit 1
+            fi
+
+            return 0
+          }
+
+          mkdir -p apps/database/data/geo
+          find apps/database/data/geo -maxdepth 1 -type f ! -name 'README.md' -delete
+
+          download_required "countries.txt"
+          download_first_match true "cities-gb.txt" "cities-GB.txt"
+          download_first_match false "postcodes-gb.txt" "postcodes-GB.txt"
+          download_first_match false "partial-gb.txt" "partial-GB.txt" "partials-gb.txt" "partials-GB.txt"
+
+          echo "Geo seed files downloaded from s3://${GEO_S3_BUCKET_NAME}/${GEO_S3_PREFIX}"
+          ls -lah apps/database/data/geo
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Resolve ECR repository URI and image tag
+        id: ecr
+        shell: bash
+        run: |
+          REPO_NAME="tutorseekers-co-uk-web-${DEPLOY_ENV}"
+          RAW_TAG="${DB_IMAGE_TAG_INPUT:-$GITHUB_SHA}"
+          if [[ "${RAW_TAG}" == *-db ]]; then
+            DB_IMAGE_TAG="${RAW_TAG}"
+          else
+            DB_IMAGE_TAG="${RAW_TAG}-db"
+          fi
+
+          if ! aws ecr describe-repositories --repository-names "$REPO_NAME" >/dev/null 2>&1; then
+            aws ecr create-repository \
+              --repository-name "$REPO_NAME" \
+              --image-scanning-configuration scanOnPush=true \
+              --image-tag-mutability MUTABLE >/dev/null
+          fi
+
+          ECR_URI=$(aws ecr describe-repositories --repository-names "$REPO_NAME" --query 'repositories[0].repositoryUri' --output text)
+          echo "uri=${ECR_URI}" >> "$GITHUB_OUTPUT"
+          echo "DB_IMAGE_TAG=${DB_IMAGE_TAG}" >> "$GITHUB_ENV"
+
+      - name: Build database Docker image
+        run: docker build -f apps/database/Dockerfile -t ${{ steps.ecr.outputs.uri }}:${{ env.DB_IMAGE_TAG }} .
+
+      - name: Push database Docker image
+        run: docker push ${{ steps.ecr.outputs.uri }}:${{ env.DB_IMAGE_TAG }}
+
+      - name: Print image reference
+        shell: bash
+        run: |
+          echo "Built and pushed ${DB_IMAGE_TAG}"

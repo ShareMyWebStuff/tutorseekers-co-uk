@@ -1,4 +1,4 @@
-name: Cleandown Images
+name: 8 Cleandown Images
 
 on:
   workflow_dispatch:
@@ -32,7 +32,7 @@ jobs:
           audience: sts.amazonaws.com
           role-duration-seconds: 7200
 
-      - name: Delete all but the newest Docker image
+      - name: Delete all but the newest web and database Docker images
         shell: bash
         run: |
           REPO_NAME="tutorseekers-co-uk-web-${DEPLOY_ENV}"
@@ -48,20 +48,36 @@ jobs:
             --output json)
 
           IMAGE_COUNT=$(echo "${IMAGE_DETAILS}" | jq 'length')
-          if [ "${IMAGE_COUNT}" -le 1 ]; then
+          if [ "${IMAGE_COUNT}" -le 2 ]; then
             echo "Repository ${REPO_NAME} has ${IMAGE_COUNT} image(s); nothing to delete."
             exit 0
           fi
 
-          KEEP_DIGEST=$(echo "${IMAGE_DETAILS}" | jq -r '.[-1].imageDigest // empty')
-          if [ -z "${KEEP_DIGEST}" ]; then
-            echo "Could not resolve the latest image digest for ${REPO_NAME}."
+          KEEP_DIGESTS=$(echo "${IMAGE_DETAILS}" | jq -r '
+            def is_db_tag:
+              any(.imageTags[]?; test("(^|.*-)db($|-)"));
+            [
+              ([ .[] | select(is_db_tag) ] | last | .imageDigest // empty),
+              ([ .[] | select(any(.imageTags[]?; test("(^|.*-)db($|-)") | not)) ] | last | .imageDigest // empty)
+            ]
+            | map(select(length > 0))
+            | unique
+            | .[]
+          ')
+
+          if [ -z "${KEEP_DIGESTS}" ]; then
+            echo "Could not resolve any digests to keep for ${REPO_NAME}."
             exit 1
           fi
 
-          echo "Keeping latest digest ${KEEP_DIGEST}"
+          echo "Keeping these latest digests:"
+          echo "${KEEP_DIGESTS}"
 
-          DELETE_DIGESTS=$(echo "${IMAGE_DETAILS}" | jq -r --arg keep "${KEEP_DIGEST}" '.[] | select(.imageDigest != $keep) | .imageDigest')
+          DELETE_DIGESTS=$(echo "${IMAGE_DETAILS}" | jq -r --argjson keeps "$(printf '%s\n' "${KEEP_DIGESTS}" | jq -R . | jq -s .)" '
+            .[]
+            | select((.imageDigest as $digest | $keeps | index($digest)) | not)
+            | .imageDigest
+          ')
           if [ -z "${DELETE_DIGESTS}" ]; then
             echo "No older image digests found."
             exit 0
