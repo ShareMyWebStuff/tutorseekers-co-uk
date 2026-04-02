@@ -8,6 +8,8 @@ import type {
   MailGroupSummary,
   MailInboxPageData,
   MailMessageItem,
+  MailNotificationItem,
+  MailNotificationsData,
   MailRecipientKind,
   MailThreadDetail,
   MailThreadSummary,
@@ -28,6 +30,7 @@ type RootRecipientRow = DbRow & {
   ultId?: unknown;
   userGrpId?: unknown;
   userAcc?: unknown;
+  rootSenderUserId?: unknown;
 };
 
 type GroupRow = DbRow & {
@@ -184,6 +187,40 @@ function flattenProcedureRows(value: unknown): ProcedureStatusRow[] {
   }
 
   return [];
+}
+
+type RootThreadParticipant = {
+  recipientId: number;
+  recipientKind: MailRecipientKind;
+  senderUserId: number | null;
+};
+
+function resolveThreadCounterpart(
+  currentUserId: number,
+  rootThread: RootThreadParticipant
+): { id: number; kind: MailRecipientKind } | null {
+  if (rootThread.recipientKind === "group") {
+    return {
+      id: rootThread.recipientId,
+      kind: "group"
+    };
+  }
+
+  if (rootThread.recipientId !== currentUserId) {
+    return {
+      id: rootThread.recipientId,
+      kind: "user"
+    };
+  }
+
+  if (!rootThread.senderUserId || rootThread.senderUserId === currentUserId) {
+    return null;
+  }
+
+  return {
+    id: rootThread.senderUserId,
+    kind: "user"
+  };
 }
 
 async function loadUserMap(userIds: number[]): Promise<Map<number, MailUserOption>> {
@@ -396,7 +433,7 @@ async function loadThreadSummariesForUser(userId: number): Promise<MailThreadSum
   const inClause = buildInClause(threadIds);
   const rootRecipients = await query<RootRecipientRow>(
     `
-      SELECT m.ultId, mr.userGrpId, mr.userAcc
+      SELECT m.ultId, m.userId AS rootSenderUserId, mr.userGrpId, mr.userAcc
       FROM messages m
       INNER JOIN message_recipients mr
         ON mr.msgId = m.msgId
@@ -407,7 +444,7 @@ async function loadThreadSummariesForUser(userId: number): Promise<MailThreadSum
     inClause.params
   );
 
-  const rootRecipientMap = new Map<number, { id: number; kind: MailRecipientKind }>();
+  const rootRecipientMap = new Map<number, RootThreadParticipant>();
   const userIds: number[] = [];
   const groupIds: number[] = [];
 
@@ -419,9 +456,18 @@ async function loadThreadSummariesForUser(userId: number): Promise<MailThreadSum
     }
 
     const kind: MailRecipientKind = toBoolean(row.userAcc) ? "user" : "group";
-    rootRecipientMap.set(threadId, { id: recipientId, kind });
+    const rootSenderUserId = toPositiveInteger(row.rootSenderUserId);
+    rootRecipientMap.set(threadId, {
+      recipientId,
+      recipientKind: kind,
+      senderUserId: rootSenderUserId
+    });
+
     if (kind === "user") {
       userIds.push(recipientId);
+      if (rootSenderUserId) {
+        userIds.push(rootSenderUserId);
+      }
     } else {
       groupIds.push(recipientId);
     }
@@ -433,24 +479,29 @@ async function loadThreadSummariesForUser(userId: number): Promise<MailThreadSum
   return threadIds
     .map((threadId) => {
       const latest = latestByThread.get(threadId);
-      const recipient = rootRecipientMap.get(threadId);
-      if (!latest || !recipient) {
+      const rootThread = rootRecipientMap.get(threadId);
+      if (!latest || !rootThread) {
         return null;
       }
 
-      const userMeta = recipient.kind === "user" ? userMap.get(recipient.id) : null;
-      const groupMeta = recipient.kind === "group" ? groupMap.get(recipient.id) : null;
+      const counterpart = resolveThreadCounterpart(userId, rootThread);
+      if (!counterpart) {
+        return null;
+      }
+
+      const userMeta = counterpart.kind === "user" ? userMap.get(counterpart.id) : null;
+      const groupMeta = counterpart.kind === "group" ? groupMap.get(counterpart.id) : null;
 
       return {
         threadId,
-        recipientId: recipient.id,
-        recipientKind: recipient.kind,
+        recipientId: counterpart.id,
+        recipientKind: counterpart.kind,
         title:
-          recipient.kind === "user"
-            ? userMeta?.label ?? `User #${recipient.id}`
-            : groupMeta?.label ?? `Group #${recipient.id}`,
+          counterpart.kind === "user"
+            ? userMeta?.label ?? `User #${counterpart.id}`
+            : groupMeta?.label ?? `Group #${counterpart.id}`,
         subtitle:
-          recipient.kind === "user"
+          counterpart.kind === "user"
             ? userMeta?.subtitle ?? null
             : `${groupMeta?.memberCount ?? 0} member${(groupMeta?.memberCount ?? 0) === 1 ? "" : "s"}`,
         latestMessage: toStringValue(latest.message) ?? "",
@@ -461,10 +512,31 @@ async function loadThreadSummariesForUser(userId: number): Promise<MailThreadSum
     .filter((value): value is MailThreadSummary => value !== null);
 }
 
+export async function getMailNotificationsData(userId: number): Promise<MailNotificationsData> {
+  const threads = await loadThreadSummariesForUser(userId);
+  const unreadThreads = threads.filter((thread) => thread.unreadCount > 0);
+
+  const items = unreadThreads.slice(0, 5).map(
+    (thread) =>
+      ({
+        threadId: thread.threadId,
+        title: thread.title,
+        preview: thread.latestMessage.trim().length > 0 ? thread.latestMessage : null,
+        latestAtLabel: thread.latestAtLabel,
+        unreadCount: thread.unreadCount
+      }) satisfies MailNotificationItem
+  );
+
+  return {
+    unreadCount: unreadThreads.reduce((total, thread) => total + thread.unreadCount, 0),
+    items
+  };
+}
+
 async function loadThreadDetailForUser(userId: number, threadId: number): Promise<MailThreadDetail | null> {
   const rootRecipientRows = await query<RootRecipientRow>(
     `
-      SELECT m.ultId, mr.userGrpId, mr.userAcc
+      SELECT m.ultId, m.userId AS rootSenderUserId, mr.userGrpId, mr.userAcc
       FROM messages m
       INNER JOIN message_recipients mr
         ON mr.msgId = m.msgId
@@ -485,10 +557,21 @@ async function loadThreadDetailForUser(userId: number, threadId: number): Promis
     return null;
   }
 
-  const recipientKind: MailRecipientKind = toBoolean(rootRecipientRows[0].userAcc) ? "user" : "group";
-  const userMap = recipientKind === "user" ? await loadUserMap([recipientId]) : new Map<number, MailUserOption>();
+  const counterpart = resolveThreadCounterpart(userId, {
+    recipientId,
+    recipientKind: toBoolean(rootRecipientRows[0].userAcc) ? "user" : "group",
+    senderUserId: toPositiveInteger(rootRecipientRows[0].rootSenderUserId)
+  });
+  if (!counterpart) {
+    return null;
+  }
+
+  const userMap =
+    counterpart.kind === "user" ? await loadUserMap([counterpart.id]) : new Map<number, MailUserOption>();
   const groupMap =
-    recipientKind === "group" ? await loadGroupMap([recipientId]) : new Map<number, { label: string; memberCount: number }>();
+    counterpart.kind === "group"
+      ? await loadGroupMap([counterpart.id])
+      : new Map<number, { label: string; memberCount: number }>();
 
   const rows = await query<ThreadMessageRow>(
     `
@@ -558,16 +641,19 @@ async function loadThreadDetailForUser(userId: number, threadId: number): Promis
     })
     .filter((value): value is MailMessageItem => value !== null);
 
-  const userMeta = recipientKind === "user" ? userMap.get(recipientId) : null;
-  const groupMeta = recipientKind === "group" ? groupMap.get(recipientId) : null;
+  const userMeta = counterpart.kind === "user" ? userMap.get(counterpart.id) : null;
+  const groupMeta = counterpart.kind === "group" ? groupMap.get(counterpart.id) : null;
 
   return {
     threadId,
-    recipientId,
-    recipientKind,
-    title: recipientKind === "user" ? userMeta?.label ?? `User #${recipientId}` : groupMeta?.label ?? `Group #${recipientId}`,
+    recipientId: counterpart.id,
+    recipientKind: counterpart.kind,
+    title:
+      counterpart.kind === "user"
+        ? userMeta?.label ?? `User #${counterpart.id}`
+        : groupMeta?.label ?? `Group #${counterpart.id}`,
     subtitle:
-      recipientKind === "user"
+      counterpart.kind === "user"
         ? userMeta?.subtitle ?? null
         : `${groupMeta?.memberCount ?? 0} member${(groupMeta?.memberCount ?? 0) === 1 ? "" : "s"}`,
     lastMessageId: messages[messages.length - 1]?.msgId ?? 0,
@@ -677,7 +763,7 @@ async function resolveReplyTargetForUser(
 
   const [recipientRows] = await connection.query<RowDataPacket[]>(
     `
-      SELECT mr.userGrpId, mr.userAcc
+      SELECT m.userId AS rootSenderUserId, mr.userGrpId, mr.userAcc
       FROM messages m
       INNER JOIN message_recipients mr
         ON mr.msgId = m.msgId
@@ -694,10 +780,19 @@ async function resolveReplyTargetForUser(
     return null;
   }
 
+  const counterpart = resolveThreadCounterpart(userId, {
+    recipientId,
+    recipientKind: toBoolean(recipientRows[0]?.userAcc) ? "user" : "group",
+    senderUserId: toPositiveInteger(recipientRows[0]?.rootSenderUserId)
+  });
+  if (!counterpart) {
+    return null;
+  }
+
   return {
     lastMessageId,
-    recipientId,
-    recipientKind: toBoolean(recipientRows[0]?.userAcc) ? "user" : "group"
+    recipientId: counterpart.id,
+    recipientKind: counterpart.kind
   };
 }
 

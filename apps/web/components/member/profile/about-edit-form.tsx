@@ -25,6 +25,8 @@ type AboutEditFormProps = {
   initialValues: AboutFormValues;
   adminErrors: AboutFormValues;
   showAdminErrors: boolean;
+  showTeachingSections?: boolean;
+  aboutYouPlaceholder?: string;
 };
 
 function toValidationErrorsFromResult(errors: AboutFormErrors | undefined): AboutFormErrors {
@@ -66,7 +68,9 @@ export function AboutEditForm({
   userId,
   initialValues,
   adminErrors,
-  showAdminErrors
+  showAdminErrors,
+  showTeachingSections = true,
+  aboutYouPlaceholder
 }: AboutEditFormProps) {
   const router = useRouter();
   const [isSaving, startTransition] = useTransition();
@@ -79,10 +83,17 @@ export function AboutEditForm({
 
   const profileRoute = useMemo(() => memberProfileRoute(userId), [userId]);
 
+  const normalizedValues = showTeachingSections
+    ? values
+    : { ...values, experience: "", methods: "" };
+  const normalizedInitialSnapshot = showTeachingSections
+    ? initialSnapshot
+    : { ...initialSnapshot, experience: "", methods: "" };
+
   const isDirty =
-    values.aboutYou !== initialSnapshot.aboutYou ||
-    values.experience !== initialSnapshot.experience ||
-    values.methods !== initialSnapshot.methods;
+    normalizedValues.aboutYou !== normalizedInitialSnapshot.aboutYou ||
+    normalizedValues.experience !== normalizedInitialSnapshot.experience ||
+    normalizedValues.methods !== normalizedInitialSnapshot.methods;
 
   function updateField(fieldName: keyof AboutFormValues, value: string) {
     setValues((previous) => ({
@@ -94,7 +105,7 @@ export function AboutEditForm({
   async function persistChanges(redirectAfterSave: boolean) {
     setSubmissionError(null);
 
-    const clientValidation = aboutFormSchema.safeParse(values);
+    const clientValidation = aboutFormSchema.safeParse(normalizedValues);
     if (!clientValidation.success) {
       setValidationErrors(toValidationErrorsFromZod(clientValidation));
       return;
@@ -156,6 +167,7 @@ export function AboutEditForm({
             onChange={(event) => updateField("aboutYou", event.target.value)}
             maxLength={ABOUT_YOU_MAX}
             className="min-h-[180px]"
+            placeholder={aboutYouPlaceholder}
           />
           {validationErrors.aboutYou ? (
             <FieldErrorText message={validationErrors.aboutYou} />
@@ -165,39 +177,43 @@ export function AboutEditForm({
           ) : null}
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="about-teaching-experience">Teaching Experience</Label>
-          <Textarea
-            id="about-teaching-experience"
-            value={values.experience}
-            onChange={(event) => updateField("experience", event.target.value)}
-            maxLength={EXPERIENCE_MAX}
-            className="min-h-[180px]"
-          />
-          {validationErrors.experience ? (
-            <FieldErrorText message={validationErrors.experience} />
-          ) : null}
-          {showAdminErrors && adminErrors.experience ? (
-            <FieldErrorText message={adminErrors.experience} variant="rejection" />
-          ) : null}
-        </div>
+        {showTeachingSections ? (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="about-teaching-experience">Teaching Experience</Label>
+              <Textarea
+                id="about-teaching-experience"
+                value={values.experience}
+                onChange={(event) => updateField("experience", event.target.value)}
+                maxLength={EXPERIENCE_MAX}
+                className="min-h-[180px]"
+              />
+              {validationErrors.experience ? (
+                <FieldErrorText message={validationErrors.experience} />
+              ) : null}
+              {showAdminErrors && adminErrors.experience ? (
+                <FieldErrorText message={adminErrors.experience} variant="rejection" />
+              ) : null}
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="about-teaching-methods">Teaching Methods</Label>
-          <Textarea
-            id="about-teaching-methods"
-            value={values.methods}
-            onChange={(event) => updateField("methods", event.target.value)}
-            maxLength={METHODS_MAX}
-            className="min-h-[180px]"
-          />
-          {validationErrors.methods ? (
-            <FieldErrorText message={validationErrors.methods} />
-          ) : null}
-          {showAdminErrors && adminErrors.methods ? (
-            <FieldErrorText message={adminErrors.methods} variant="rejection" />
-          ) : null}
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="about-teaching-methods">Teaching Methods</Label>
+              <Textarea
+                id="about-teaching-methods"
+                value={values.methods}
+                onChange={(event) => updateField("methods", event.target.value)}
+                maxLength={METHODS_MAX}
+                className="min-h-[180px]"
+              />
+              {validationErrors.methods ? (
+                <FieldErrorText message={validationErrors.methods} />
+              ) : null}
+              {showAdminErrors && adminErrors.methods ? (
+                <FieldErrorText message={adminErrors.methods} variant="rejection" />
+              ) : null}
+            </div>
+          </>
+        ) : null}
 
         {submissionError ? (
           <Alert variant="destructive">

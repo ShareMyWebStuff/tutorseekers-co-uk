@@ -1,7 +1,15 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+
 import { SectionCard } from "@/components/member/profile/section-card";
 import { WeeklyAvailabilityGrid } from "@/components/member/weekly-availability-grid";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { getTutorAvailabilityForWeekForSession } from "@/lib/member/availability-actions";
 import type { TutorWeeklyAvailabilityView } from "@/lib/member/availability-models";
-import { memberProfileRoute, memberProfileSectionRoute } from "@/lib/member/profile-routes";
+import { addDaysToDateOnly, compareDateOnly } from "@/lib/member/availability-time";
+import { memberProfileSectionRoute } from "@/lib/member/profile-routes";
 
 type AvailabilitySectionCardProps = {
   userId: number;
@@ -9,12 +17,17 @@ type AvailabilitySectionCardProps = {
   currentWeekStartDate: string;
 };
 
-function buildWeekHref(userId: number, weekStartDate: string): string {
-  const searchParams = new URLSearchParams({
-    availabilityWeek: weekStartDate
-  });
+function updateAvailabilityWeekUrl(pathname: string, weekStartDate: string): void {
+  if (typeof window === "undefined") {
+    return;
+  }
 
-  return `${memberProfileRoute(userId)}?${searchParams.toString()}`;
+  const searchParams = new URLSearchParams(window.location.search);
+  searchParams.set("availabilityWeek", weekStartDate);
+
+  const nextQueryString = searchParams.toString();
+  const nextUrl = nextQueryString.length > 0 ? `${pathname}?${nextQueryString}` : pathname;
+  window.history.replaceState(window.history.state, "", nextUrl);
 }
 
 export function AvailabilitySectionCard({
@@ -22,19 +35,31 @@ export function AvailabilitySectionCard({
   availability,
   currentWeekStartDate
 }: AvailabilitySectionCardProps) {
-  const canGoToPreviousWeek = availability.weekStartDate > currentWeekStartDate;
-  const previousWeekStartDate = new Date(`${availability.weekStartDate}T00:00:00Z`);
-  previousWeekStartDate.setUTCDate(previousWeekStartDate.getUTCDate() - 7);
-  const nextWeekStartDate = new Date(`${availability.weekStartDate}T00:00:00Z`);
-  nextWeekStartDate.setUTCDate(nextWeekStartDate.getUTCDate() + 7);
-  const previousWeekHref = buildWeekHref(
-    userId,
-    previousWeekStartDate.toISOString().slice(0, 10)
-  );
-  const nextWeekHref = buildWeekHref(
-    userId,
-    nextWeekStartDate.toISOString().slice(0, 10)
-  );
+  const pathname = usePathname();
+  const [currentAvailability, setCurrentAvailability] = useState(availability);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const canGoToPreviousWeek =
+    compareDateOnly(currentAvailability.weekStartDate, currentWeekStartDate) > 0;
+
+  function loadAvailabilityWeek(nextWeekStartDate: string): void {
+    setErrorMessage(null);
+
+    startTransition(() => {
+      void (async () => {
+        const result = await getTutorAvailabilityForWeekForSession(nextWeekStartDate);
+
+        if (!result.ok) {
+          setErrorMessage(result.message);
+          return;
+        }
+
+        setCurrentAvailability(result.availability);
+        updateAvailabilityWeekUrl(pathname, result.availability.weekStartDate);
+      })();
+    });
+  }
 
   return (
     <SectionCard
@@ -42,15 +67,24 @@ export function AvailabilitySectionCard({
       actionLabel="Manage"
       actionHref={memberProfileSectionRoute(userId, "availability")}
     >
-      <WeeklyAvailabilityGrid
-        availability={availability}
-        emptyMessage="No tutoring availability has been set up for this week."
-        navigation={{
-          previousHref: previousWeekHref,
-          nextHref: nextWeekHref,
-          previousDisabled: !canGoToPreviousWeek
-        }}
-      />
+      <div className="space-y-4">
+        {errorMessage ? (
+          <Alert variant="destructive">
+            <AlertDescription>{errorMessage}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <WeeklyAvailabilityGrid
+          availability={currentAvailability}
+          emptyMessage="No tutoring availability has been set up for this week."
+          navigation={{
+            onPrevious: () => loadAvailabilityWeek(addDaysToDateOnly(currentAvailability.weekStartDate, -7)),
+            onNext: () => loadAvailabilityWeek(addDaysToDateOnly(currentAvailability.weekStartDate, 7)),
+            previousDisabled: isPending || !canGoToPreviousWeek,
+            nextDisabled: isPending
+          }}
+        />
+      </div>
     </SectionCard>
   );
 }

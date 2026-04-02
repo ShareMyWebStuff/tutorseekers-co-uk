@@ -8,6 +8,7 @@ import {
 import { HeaderDesktopNavDropdown } from "@/components/header-desktop-nav-dropdown";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HeaderBookingRequestNotifications } from "@/components/header-booking-request-notifications";
+import { HeaderMailNotifications } from "@/components/header-mail-notifications";
 import { HeaderMobileMenu } from "@/components/header-mobile-menu";
 import { Button } from "@/components/ui/button";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
@@ -107,7 +108,8 @@ export async function Header() {
         </nav>
 
         {signedInUserId ? (
-          <div className="py-3">
+          <div className="flex items-center gap-3 py-3">
+            <HeaderMailNotifications userId={signedInUserId} />
             <HeaderBookingRequestNotifications userId={signedInUserId} />
           </div>
         ) : null}

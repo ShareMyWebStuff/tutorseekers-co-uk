@@ -34,6 +34,7 @@ import {
   type TutorSearchGenderFilter,
   type TutorSearchInternationalFilter,
   type TutorSearchLevelGroup,
+  type TutorSearchLocationMode,
   type TutorSearchSort,
   type TutorSearchSubjectSelection,
   type TutorSearchSubjectSuggestion
@@ -47,6 +48,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -301,6 +304,9 @@ export function TutorSearchForm({
   );
   const [isLevelsLoading, setIsLevelsLoading] = useState(false);
 
+  const [locationMode, setLocationMode] = useState<TutorSearchLocationMode>(
+    initialCriteria.locationMode
+  );
   const [location, setLocation] = useState(initialCriteria.location);
   const [lessonStarting, setLessonStarting] = useState(initialCriteria.lessonStarting);
   const [availabilityDays, setAvailabilityDays] = useState(initialCriteria.availabilityDays);
@@ -320,6 +326,7 @@ export function TutorSearchForm({
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
   const showSuggestionList = isSuggestionsOpen && subjectSuggestions.length > 0;
+  const isOnlineMode = locationMode === "online";
   const totalLevelItems = useMemo(
     () => levelGroups.reduce((count, group) => count + group.items.length, 0),
     [levelGroups]
@@ -601,7 +608,8 @@ export function TutorSearchForm({
     return buildTutorSearchHref({
       subjectSlug: selectedSubject?.slug ?? null,
       levelId: validation.nextLevelId,
-      location,
+      locationMode,
+      location: locationMode === "online" ? "" : location,
       lessonStarting,
       availabilityDays,
       availabilityTimes,
@@ -615,6 +623,17 @@ export function TutorSearchForm({
       page: 1,
       ...overrides
     });
+  }
+
+  function handleLocationModeChange(value: string) {
+    if (value !== "postcode" && value !== "online") {
+      return;
+    }
+
+    setLocationMode(value);
+    if (value === "online") {
+      setLocation("");
+    }
   }
 
   function runSearch(overrides: Partial<TutorSearchCriteria> = {}, onComplete?: () => void) {
@@ -690,7 +709,7 @@ export function TutorSearchForm({
   }
 
   return (
-    <Card className="overflow-hidden border-[#d4dce4] bg-white shadow-sm">
+    <Card className="overflow-visible border-[#d4dce4] bg-white shadow-sm">
       <CardContent className="p-0">
         <div className="border-b border-[#dfe7ef] bg-[radial-gradient(circle_at_top_left,#eef6fd_0%,#ffffff_48%,#f8fbfd_100%)] p-5 md:p-6">
           <form onSubmit={onSubmit} noValidate className="space-y-5">
@@ -813,12 +832,33 @@ export function TutorSearchForm({
 
               <div>
                 <Label className="mb-1.5 block text-[#1c4966]">Enter Location</Label>
-                <Input
-                  value={location}
-                  onChange={(event) => setLocation(event.target.value)}
-                  placeholder="Town or postcode"
-                  className="border-[#c8d6e2] bg-white"
-                />
+                <div className="relative">
+                  <Input
+                    value={isOnlineMode ? "Tutor online" : location}
+                    onChange={(event) => setLocation(event.target.value)}
+                    placeholder="Postcode"
+                    readOnly={isOnlineMode}
+                    className="border-[#c8d6e2] bg-white pr-10"
+                  />
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label="Location mode"
+                      >
+                        <ChevronDown className="h-4 w-4" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44">
+                      <DropdownMenuRadioGroup value={locationMode} onValueChange={handleLocationModeChange}>
+                        <DropdownMenuRadioItem value="postcode">Enter location</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="online">Tutor online</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
 
               <div>

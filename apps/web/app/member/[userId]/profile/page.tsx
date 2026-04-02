@@ -141,6 +141,9 @@ export default async function MemberProfileHubPage({
           statusText={profileHeader.statusText}
           rating={profileHeader.rating}
           reviewCount={profileHeader.reviewCount}
+          showReviewSummary={visibility.showReviews}
+          showTutorSummary={roleFlags.isTutor}
+          showVideoButton={roleFlags.isTutor}
           headerStats={
             profileHeader.headerStats.length > 0
               ? profileHeader.headerStats
@@ -157,7 +160,12 @@ export default async function MemberProfileHubPage({
           }))}
         />
 
-        <AboutSectionCard userId={sessionMember.userId} aboutData={aboutData} />
+        <AboutSectionCard
+          userId={sessionMember.userId}
+          aboutData={aboutData}
+          showTeachingSections={roleFlags.isTutor}
+          showStatusBadge={roleFlags.isTutor}
+        />
 
         <div className="space-y-5">
           {availabilityView && currentWeekStartDate ? (

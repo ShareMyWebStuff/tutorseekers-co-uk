@@ -78,9 +78,11 @@ export function TutorMessageForm({
         />
       </div>
 
-      <Button type="button" onClick={onSubmit} disabled={isPending || message.trim().length === 0}>
-        {isPending ? "Sending..." : "Send message"}
-      </Button>
+      <div className="flex justify-end">
+        <Button type="button" onClick={onSubmit} disabled={isPending || message.trim().length === 0}>
+          {isPending ? "Sending..." : "Send message"}
+        </Button>
+      </div>
     </div>
   );
 }

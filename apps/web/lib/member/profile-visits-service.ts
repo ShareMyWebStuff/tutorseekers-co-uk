@@ -243,7 +243,7 @@ export async function getMemberProfileVisitsPageData(
           toPositiveInteger(row.photoMediaId),
           toNullableText(row.photoFileSuffix)
         ),
-        profileHref: accountType === "T" ? membersTutorProfileRoute(memberUserId) : null,
+        profileHref: accountType === "A" ? null : membersTutorProfileRoute(memberUserId),
         visitDateLabel: formatVisitDateLabel(row.visitDate)
       } satisfies MemberProfileVisitListItem;
     })

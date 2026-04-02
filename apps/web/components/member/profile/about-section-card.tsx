@@ -8,6 +8,9 @@ import { memberProfileSectionRoute } from "@/lib/member/profile-routes";
 type AboutSectionCardProps = {
   userId: number;
   aboutData: NormalizedAboutData;
+  showTeachingSections?: boolean;
+  showStatusBadge?: boolean;
+  showEditButton?: boolean;
 };
 
 function getStatusBadge(status: NormalizedAboutData["status"]): ReactNode {
@@ -38,15 +41,21 @@ function toFieldLabel(fieldName: AboutFieldName): string {
   return "Teaching Methods";
 }
 
-export function AboutSectionCard({ userId, aboutData }: AboutSectionCardProps) {
-  const statusBadge = getStatusBadge(aboutData.status);
+export function AboutSectionCard({
+  userId,
+  aboutData,
+  showTeachingSections = true,
+  showStatusBadge = true,
+  showEditButton = true
+}: AboutSectionCardProps) {
+  const statusBadge = showStatusBadge ? getStatusBadge(aboutData.status) : null;
 
   return (
     <SectionCard
       title="About You"
       titleBadge={statusBadge}
-      actionLabel="Edit"
-      actionHref={memberProfileSectionRoute(userId, "about")}
+      actionLabel={showEditButton ? "Edit" : undefined}
+      actionHref={showEditButton ? memberProfileSectionRoute(userId, "about") : undefined}
     >
       <div className="space-y-3">
         {aboutData.isBlank ? (
@@ -59,7 +68,7 @@ export function AboutSectionCard({ userId, aboutData }: AboutSectionCardProps) {
               {aboutData.values.aboutYou}
             </p>
 
-            {aboutData.values.experience.trim().length > 0 ? (
+            {showTeachingSections && aboutData.values.experience.trim().length > 0 ? (
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[#1c4966]">Teaching Experience</h3>
                 <p className="whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
@@ -68,7 +77,7 @@ export function AboutSectionCard({ userId, aboutData }: AboutSectionCardProps) {
               </div>
             ) : null}
 
-            {aboutData.values.methods.trim().length > 0 ? (
+            {showTeachingSections && aboutData.values.methods.trim().length > 0 ? (
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[#1c4966]">Teaching Methods</h3>
                 <p className="whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">

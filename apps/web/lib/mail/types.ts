@@ -31,6 +31,19 @@ export type MailThreadSummary = {
   unreadCount: number;
 };
 
+export type MailNotificationItem = {
+  threadId: number;
+  title: string;
+  preview: string | null;
+  latestAtLabel: string;
+  unreadCount: number;
+};
+
+export type MailNotificationsData = {
+  unreadCount: number;
+  items: MailNotificationItem[];
+};
+
 export type MailMessageItem = {
   msgId: number;
   threadId: number;

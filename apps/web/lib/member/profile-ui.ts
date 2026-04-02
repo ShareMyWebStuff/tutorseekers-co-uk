@@ -26,21 +26,21 @@ const PROFILE_SECTION_VISIBILITY: Record<AccountType, ProfileSectionVisibility> 
     showQualifications: false,
     showSubjects: false,
     showLanguages: true,
-    showReviews: true
+    showReviews: false
   },
   [AccountType.Guardian]: {
     showAbout: true,
     showQualifications: false,
     showSubjects: false,
     showLanguages: false,
-    showReviews: true
+    showReviews: false
   },
   [AccountType.Other]: {
     showAbout: true,
     showQualifications: false,
     showSubjects: false,
     showLanguages: false,
-    showReviews: true
+    showReviews: false
   }
 };
 

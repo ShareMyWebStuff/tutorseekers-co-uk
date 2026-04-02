@@ -5,10 +5,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getProfileOverviewData, type ProfileOverviewData } from "@/lib/member/profile-overview-data";
+import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   profileOverviewFormSchema,
+  profileOverviewParentStudentFormSchema,
   type ProfileOverviewFormErrors,
   type ProfileOverviewFormField,
+  type ProfileOverviewParentStudentFormValues,
   type ProfileOverviewFormValues
 } from "@/lib/member/profile-overview-schema";
 import { memberProfileRoute, memberProfileSectionRoute } from "@/lib/member/profile-routes";
@@ -117,6 +120,10 @@ function toUnsignedSmallInt(value: string): number {
 function toNullableText(value: string): string | null {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function toProfileTitleProcedureText(value: string): string {
+  return value.trim();
 }
 
 function toRequiredText(value: string): string {
@@ -265,6 +272,32 @@ async function syncPendingProfileTitleState(
   );
 }
 
+async function publishProfileTitleWithoutVerification(
+  userId: number,
+  profileTitle: string
+): Promise<void> {
+  await query(
+    `
+      UPDATE user_details
+      SET profileTitle = ?
+      WHERE userId = ?
+    `,
+    [toNullableText(profileTitle), userId]
+  );
+
+  await syncPendingProfileTitleState(userId, profileTitle);
+}
+
+function mergeParentStudentOverviewValues(
+  currentValues: ProfileOverviewFormValues,
+  submittedValues: ProfileOverviewParentStudentFormValues
+): ProfileOverviewFormValues {
+  return {
+    ...currentValues,
+    ...submittedValues
+  };
+}
+
 export async function getProfileOverviewForSession(
   memberId: number
 ): Promise<GetProfileOverviewResult> {
@@ -308,16 +341,41 @@ export async function saveProfileOverviewValues(
     };
   }
 
-  const parsed = profileOverviewFormSchema.safeParse(rawInput);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      message: "Please correct the highlighted fields.",
-      fieldErrors: mapZodIssuesToFieldErrors(parsed.error.issues)
-    };
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  let values: ProfileOverviewFormValues;
+
+  if (roleFlags.isParentOrStudent) {
+    const currentOverviewData = await getProfileOverviewData(sessionMember.userId);
+    if (!currentOverviewData) {
+      return {
+        ok: false,
+        message: "Profile details could not be loaded."
+      };
+    }
+
+    const parsedParentStudent = profileOverviewParentStudentFormSchema.safeParse(rawInput);
+    if (!parsedParentStudent.success) {
+      return {
+        ok: false,
+        message: "Please correct the highlighted fields.",
+        fieldErrors: mapZodIssuesToFieldErrors(parsedParentStudent.error.issues)
+      };
+    }
+
+    values = mergeParentStudentOverviewValues(currentOverviewData.values, parsedParentStudent.data);
+  } else {
+    const parsed = profileOverviewFormSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        message: "Please correct the highlighted fields.",
+        fieldErrors: mapZodIssuesToFieldErrors(parsed.error.issues)
+      };
+    }
+
+    values = parsed.data;
   }
 
-  const values = parsed.data;
   const countryId = toPositiveInteger(values.countryId);
   if (!countryId) {
     return {
@@ -345,7 +403,7 @@ export async function saveProfileOverviewValues(
       `,
       [
         sessionMember.userId,
-        toNullableText(values.profileTitle),
+        toProfileTitleProcedureText(values.profileTitle),
         toRequiredText(values.preferredName),
         toUnsignedSmallInt(values.title),
         toRequiredText(values.firstName),
@@ -393,7 +451,11 @@ export async function saveProfileOverviewValues(
       }
     }
 
-    await syncPendingProfileTitleState(sessionMember.userId, values.profileTitle);
+    if (roleFlags.isParentOrStudent) {
+      await publishProfileTitleWithoutVerification(sessionMember.userId, values.profileTitle);
+    } else {
+      await syncPendingProfileTitleState(sessionMember.userId, values.profileTitle);
+    }
 
     revalidatePath(memberProfileRoute(sessionMember.userId));
     revalidatePath(memberProfileSectionRoute(sessionMember.userId, "overview"));

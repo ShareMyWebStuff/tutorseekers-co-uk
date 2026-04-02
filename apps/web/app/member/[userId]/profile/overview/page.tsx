@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { ProfileOverviewForm } from "@/components/member/profile/profile-overview-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getMemberRoleFlags } from "@/lib/member/account-type";
 import { getProfileOverviewForSession } from "@/lib/member/profile-overview-actions";
 import {
   memberProfileSectionRoute,
@@ -31,6 +32,7 @@ export default async function ProfileOverviewPage({ params }: ProfileOverviewPag
   }
 
   const overviewResult = await getProfileOverviewForSession(sessionMember.userId);
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
 
   return (
     <main className="flex-1 py-8 md:py-10">
@@ -56,6 +58,7 @@ export default async function ProfileOverviewPage({ params }: ProfileOverviewPag
                 initialValues={overviewResult.data.values}
                 profileTitleError={overviewResult.data.profileTitleError}
                 countryOptions={overviewResult.data.countryOptions}
+                showParentStudentFieldsOnly={roleFlags.isParentOrStudent}
               />
             )}
           </CardContent>

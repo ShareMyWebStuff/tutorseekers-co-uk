@@ -11,6 +11,7 @@ export type TutorSearchSort =
   | "price-high"
   | "rating-high"
   | "distance-near";
+export type TutorSearchLocationMode = "postcode" | "online";
 export type TutorSearchGenderFilter = "both" | "female" | "male";
 export type TutorSearchInternationalFilter = "all" | "uk" | "international";
 export type TutorSearchExperienceFilter = "teacher" | "student" | "degree";
@@ -55,6 +56,7 @@ export type TutorSearchLevelGroup = {
 export type TutorSearchCriteria = {
   subjectSlug: string | null;
   levelId: number | null;
+  locationMode: TutorSearchLocationMode;
   location: string;
   lessonStarting: string;
   availabilityDays: number[];
@@ -156,6 +158,7 @@ export function getDefaultTutorSearchCriteria(): TutorSearchCriteria {
   return {
     subjectSlug: null,
     levelId: null,
+    locationMode: "postcode",
     location: "",
     lessonStarting: getTodayDateOnly(),
     availabilityDays: getDefaultTutorSearchAvailabilityDays(),
@@ -294,6 +297,10 @@ function normalizeSort(value: unknown): TutorSearchSort {
   return "rating-high";
 }
 
+function normalizeLocationMode(value: unknown): TutorSearchLocationMode {
+  return value === "online" ? "online" : "postcode";
+}
+
 export function parseTutorSearchParams(
   rawParams:
     | Record<string, string | string[] | undefined>
@@ -319,6 +326,7 @@ export function parseTutorSearchParams(
   return {
     subjectSlug,
     levelId: parsedLevelId,
+    locationMode: normalizeLocationMode(get("locationMode")),
     location: normalizeTutorSearchLocation(get("location")),
     lessonStarting: normalizeLessonStarting(get("lessonStarting")),
     availabilityDays: normalizeAvailabilityDays(get("availabilityDays")),
@@ -353,6 +361,10 @@ export function buildTutorSearchHref(input: Partial<TutorSearchCriteria>): strin
 
   if (criteria.location.trim().length > 0) {
     params.set("location", criteria.location.trim());
+  }
+
+  if (criteria.locationMode !== defaults.locationMode) {
+    params.set("locationMode", criteria.locationMode);
   }
 
   if (criteria.lessonStarting !== defaults.lessonStarting) {

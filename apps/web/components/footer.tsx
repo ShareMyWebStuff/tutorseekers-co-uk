@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
@@ -105,7 +106,7 @@ export async function Footer() {
 
         <div className="py-5 text-center">
           <p className="text-sm text-[#e7e9ec]/85">
-            Copyright ï¿½ 2015 - 2026 Cameron and Guy Limited
+            Copyright &copy; 2015 - 2026 Cameron and Guy Limited
           </p>
         </div>
       </div>

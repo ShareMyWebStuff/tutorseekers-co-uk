@@ -5,18 +5,23 @@ import { memberProfileSectionRoute } from "@/lib/member/profile-routes";
 type LanguagesSectionCardProps = {
   userId: number;
   languages: UserLanguage[];
+  showEditButton?: boolean;
 };
 
 function toNativeLabel(isNative: boolean): string {
   return isNative ? "Yes" : "No";
 }
 
-export function LanguagesSectionCard({ userId, languages }: LanguagesSectionCardProps) {
+export function LanguagesSectionCard({
+  userId,
+  languages,
+  showEditButton = true
+}: LanguagesSectionCardProps) {
   return (
     <SectionCard
       title="Languages"
-      actionLabel="Edit"
-      actionHref={memberProfileSectionRoute(userId, "languages")}
+      actionLabel={showEditButton ? "Edit" : undefined}
+      actionHref={showEditButton ? memberProfileSectionRoute(userId, "languages") : undefined}
     >
       <div className="overflow-hidden rounded-lg border border-[#d4dce4]">
         <div className="overflow-x-auto">

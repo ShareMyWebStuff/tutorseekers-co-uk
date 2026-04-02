@@ -5,6 +5,13 @@ import { titleOptions } from "@/lib/constants/signup";
 export const PROFILE_TITLE_MAX = 200;
 export const PHONE_MAX = 20;
 export const MOBILE_MAX = 20;
+export const PROFILE_OVERVIEW_PARENT_STUDENT_FIELDS = [
+  "profileTitle",
+  "preferredName",
+  "town",
+  "postcode",
+  "countryId"
+] as const;
 
 export const TUTORING_YES_NO_OPTIONS = [
   { key: "1", label: "No" },
@@ -140,7 +147,18 @@ export const profileOverviewFormSchema = z.object({
   })
 });
 
+export const profileOverviewParentStudentFormSchema = z.object({
+  profileTitle: profileTitleSchema,
+  preferredName: preferredNameSchema,
+  town: requiredAddressSchema("Town", 1, 80),
+  postcode: requiredAddressSchema("Postcode", 3, 11),
+  countryId: countryIdSchema
+});
+
 export type ProfileOverviewFormValues = z.infer<typeof profileOverviewFormSchema>;
+export type ProfileOverviewParentStudentFormValues = z.infer<
+  typeof profileOverviewParentStudentFormSchema
+>;
 export type ProfileOverviewFormField = keyof ProfileOverviewFormValues;
 export type ProfileOverviewFormErrors = Partial<
   Record<ProfileOverviewFormField, string>

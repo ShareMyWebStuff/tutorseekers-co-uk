@@ -8,6 +8,9 @@ export const ACCOUNT_TYPE_TUTOR = "T";
 export type MemberRoleFlags = {
   normalizedAccountType: string | null;
   isAdmin: boolean;
+  isParent: boolean;
+  isStudent: boolean;
+  isParentOrStudent: boolean;
   isTutor: boolean;
 };
 
@@ -22,11 +25,16 @@ function normalizeAccountType(accountType: unknown): string | null {
 
 export function getMemberRoleFlags(accountType: unknown): MemberRoleFlags {
   const normalizedAccountType = normalizeAccountType(accountType);
+  const isParent = normalizedAccountType === ACCOUNT_TYPE_PARENT;
+  const isStudent = normalizedAccountType === ACCOUNT_TYPE_STUDENT;
 
   // Public signup currently uses P/S/T. Admins are provisioned separately and use A.
   return {
     normalizedAccountType,
     isAdmin: normalizedAccountType === ACCOUNT_TYPE_ADMIN,
+    isParent,
+    isStudent,
+    isParentOrStudent: isParent || isStudent,
     isTutor: normalizedAccountType === ACCOUNT_TYPE_TUTOR
   };
 }

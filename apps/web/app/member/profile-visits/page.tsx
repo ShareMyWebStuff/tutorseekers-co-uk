@@ -8,6 +8,7 @@ import { FaArrowLeft, FaUserCircle } from "react-icons/fa";
 
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { Button } from "@/components/ui/button";
+import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   getMemberProfileVisitsPageData,
   type ProfileVisitsTab
@@ -29,15 +30,22 @@ function readPageSearchParam(value: string | string[] | undefined): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 
-function readTabSearchParam(value: string | string[] | undefined): ProfileVisitsTab {
+function readTabSearchParam(
+  value: string | string[] | undefined,
+  defaultTab: ProfileVisitsTab
+): ProfileVisitsTab {
   const rawValue = Array.isArray(value) ? value[0] : value;
-  return rawValue === "viewed-you" ? "viewed-you" : "visited";
+  return rawValue === "viewed-you" || rawValue === "visited" ? rawValue : defaultTab;
 }
 
-function buildMemberProfileVisitsPageHref(tab: ProfileVisitsTab, page: number): string {
+function buildMemberProfileVisitsPageHref(
+  tab: ProfileVisitsTab,
+  page: number,
+  defaultTab: ProfileVisitsTab
+): string {
   const searchParams = new URLSearchParams();
 
-  if (tab !== "visited") {
+  if (tab !== defaultTab) {
     searchParams.set("tab", tab);
   }
 
@@ -98,7 +106,8 @@ function getVisitDateDescription(tab: ProfileVisitsTab, visitDateLabel: string):
 function renderPagination(
   activeTab: ProfileVisitsTab,
   currentPage: number,
-  totalPages: number
+  totalPages: number,
+  defaultTab: ProfileVisitsTab
 ) {
   if (totalPages <= 1) {
     return null;
@@ -111,7 +120,7 @@ function renderPagination(
   return (
     <nav aria-label="Profile visits pages" className="flex flex-wrap items-center gap-2">
       <Link
-        href={previousPage ? buildMemberProfileVisitsPageHref(activeTab, previousPage) : "#"}
+        href={previousPage ? buildMemberProfileVisitsPageHref(activeTab, previousPage, defaultTab) : "#"}
         aria-disabled={!previousPage}
         className={
           previousPage
@@ -130,7 +139,7 @@ function renderPagination(
         ) : (
           <Link
             key={page}
-            href={buildMemberProfileVisitsPageHref(activeTab, page)}
+            href={buildMemberProfileVisitsPageHref(activeTab, page, defaultTab)}
             aria-current={page === currentPage ? "page" : undefined}
             className={
               page === currentPage
@@ -144,7 +153,7 @@ function renderPagination(
       )}
 
       <Link
-        href={nextPage ? buildMemberProfileVisitsPageHref(activeTab, nextPage) : "#"}
+        href={nextPage ? buildMemberProfileVisitsPageHref(activeTab, nextPage, defaultTab) : "#"}
         aria-disabled={!nextPage}
         className={
           nextPage
@@ -166,15 +175,42 @@ export default async function MemberProfileVisitsPage({
     redirect("/");
   }
 
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  const defaultTab: ProfileVisitsTab = roleFlags.isTutor ? "viewed-you" : "visited";
   const resolvedSearchParams = await searchParams;
   const requestedPage = readPageSearchParam(resolvedSearchParams.page);
-  const activeTab = readTabSearchParam(resolvedSearchParams.tab);
+  const activeTab = readTabSearchParam(resolvedSearchParams.tab, defaultTab);
   const pageData = await getMemberProfileVisitsPageData(
     sessionMember.userId,
     activeTab,
     requestedPage
   );
-  const returnToHref = buildMemberProfileVisitsPageHref(pageData.activeTab, pageData.currentPage);
+  const returnToHref = buildMemberProfileVisitsPageHref(pageData.activeTab, pageData.currentPage, defaultTab);
+  const tabLinks = roleFlags.isTutor
+    ? [
+        {
+          tab: "viewed-you" as const,
+          label: "Who Has Viewed Your Profile",
+          count: pageData.viewedYouTotalCount
+        },
+        {
+          tab: "visited" as const,
+          label: "Profiles You Have Visited",
+          count: pageData.visitedTotalCount
+        }
+      ]
+    : [
+        {
+          tab: "visited" as const,
+          label: "Profiles You Have Visited",
+          count: pageData.visitedTotalCount
+        },
+        {
+          tab: "viewed-you" as const,
+          label: "Who Has Viewed Your Profile",
+          count: pageData.viewedYouTotalCount
+        }
+      ];
 
   return (
     <main className="flex-1 py-8 md:py-10">
@@ -195,47 +231,29 @@ export default async function MemberProfileVisitsPage({
 
         <div className="rounded-2xl border border-[#d4dce4] bg-white p-2 shadow-sm">
           <nav aria-label="Profile visits sections" className="grid gap-2 md:grid-cols-2">
-            <Link
-              href={buildMemberProfileVisitsPageHref("visited", 1)}
-              aria-current={pageData.activeTab === "visited" ? "page" : undefined}
-              className={
-                pageData.activeTab === "visited"
-                  ? "rounded-xl bg-[#1c4966] px-4 py-3 text-sm font-semibold text-white"
-                  : "rounded-xl px-4 py-3 text-sm font-semibold text-[#1c4966] hover:bg-[#f8fafc]"
-              }
-            >
-              Profiles You Have Visited
-              <span
+            {tabLinks.map((tabLink) => (
+              <Link
+                key={tabLink.tab}
+                href={buildMemberProfileVisitsPageHref(tabLink.tab, 1, defaultTab)}
+                aria-current={pageData.activeTab === tabLink.tab ? "page" : undefined}
                 className={
-                  pageData.activeTab === "visited"
-                    ? "ml-2 text-white/85"
-                    : "ml-2 text-muted-foreground"
+                  pageData.activeTab === tabLink.tab
+                    ? "rounded-xl bg-[#1c4966] px-4 py-3 text-sm font-semibold text-white"
+                    : "rounded-xl px-4 py-3 text-sm font-semibold text-[#1c4966] hover:bg-[#f8fafc]"
                 }
               >
-                ({pageData.visitedTotalCount})
-              </span>
-            </Link>
-
-            <Link
-              href={buildMemberProfileVisitsPageHref("viewed-you", 1)}
-              aria-current={pageData.activeTab === "viewed-you" ? "page" : undefined}
-              className={
-                pageData.activeTab === "viewed-you"
-                  ? "rounded-xl bg-[#1c4966] px-4 py-3 text-sm font-semibold text-white"
-                  : "rounded-xl px-4 py-3 text-sm font-semibold text-[#1c4966] hover:bg-[#f8fafc]"
-              }
-            >
-              Who Has Viewed Your Profile
-              <span
-                className={
-                  pageData.activeTab === "viewed-you"
-                    ? "ml-2 text-white/85"
-                    : "ml-2 text-muted-foreground"
-                }
-              >
-                ({pageData.viewedYouTotalCount})
-              </span>
-            </Link>
+                {tabLink.label}
+                <span
+                  className={
+                    pageData.activeTab === tabLink.tab
+                      ? "ml-2 text-white/85"
+                      : "ml-2 text-muted-foreground"
+                  }
+                >
+                  ({tabLink.count})
+                </span>
+              </Link>
+            ))}
           </nav>
         </div>
 
@@ -249,7 +267,7 @@ export default async function MemberProfileVisitsPage({
             </p>
           </div>
 
-          {renderPagination(pageData.activeTab, pageData.currentPage, pageData.totalPages)}
+          {renderPagination(pageData.activeTab, pageData.currentPage, pageData.totalPages, defaultTab)}
         </div>
 
         {pageData.items.length === 0 ? (
@@ -327,7 +345,7 @@ export default async function MemberProfileVisitsPage({
           </div>
         )}
 
-        {renderPagination(pageData.activeTab, pageData.currentPage, pageData.totalPages)}
+        {renderPagination(pageData.activeTab, pageData.currentPage, pageData.totalPages, defaultTab)}
       </section>
     </main>
   );

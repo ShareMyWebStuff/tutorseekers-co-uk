@@ -12,13 +12,22 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Kept explicit so mobile browsers do not switch chrome/UI into dark mode.
   colorScheme: "light",
-  themeColor: "#e7e9ec"
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#e7e9ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#e7e9ec" }
+  ]
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen flex flex-col">
+    <html
+      lang="en"
+      style={{ colorScheme: "only light", backgroundColor: "hsl(var(--background))" }}
+    >
+      <body
+        className="min-h-screen flex flex-col"
+        style={{ colorScheme: "only light", backgroundColor: "hsl(var(--background))", color: "hsl(var(--foreground))" }}
+      >
         <Header />
         {children}
         <Footer />

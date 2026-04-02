@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { redirect } from "next/navigation";
 import type { IconType } from "react-icons";
-import { FaBookReader, FaBusinessTime, FaGlobe } from "react-icons/fa";
+import { FaBookReader, FaBusinessTime, FaCalendarAlt, FaGlobe } from "react-icons/fa";
 import { ImProfile } from "react-icons/im";
 
 import {
@@ -61,7 +61,7 @@ function getActivityCards(
       icon: ImProfile,
       links: [
         { label: "Create / Amend Profile", href: memberProfileRoute(userId) },
-        { label: "Verification", href: memberVerificationRoute(userId) },
+        ...(isTutor ? [{ label: "Verification", href: memberVerificationRoute(userId) }] : []),
         { label: "Messages", href: "/member/messages" },
         { label: "Profile Visits", href: "/member/profile-visits" },
         { label: "Favourites", href: "/member/favourites" }
@@ -76,8 +76,8 @@ function getActivityCards(
 
   if (isTutor) {
     cards.push({
-      title: "My Business",
-      icon: FaBusinessTime,
+      title: "My Lessons",
+      icon: FaCalendarAlt,
       links: [
         {
           label: "Diary",
@@ -86,7 +86,14 @@ function getActivityCards(
         {
           label: "Requests",
           href: memberRequestsRoute()
-        },
+        }
+      ]
+    });
+
+    cards.push({
+      title: "My Business",
+      icon: FaBusinessTime,
+      links: [
         {
           label: "Tutoring Availability",
           href: memberProfileSectionRoute(userId, "availability")

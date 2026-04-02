@@ -1,14 +1,17 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { query } from "@acme/db";
 import { z } from "zod";
 
+import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   aboutFormSchema,
   type AboutFormErrors,
   type AboutFormField,
   type AboutFormValues
 } from "@/lib/member/about-schema";
+import { memberProfileRoute, memberProfileSectionRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type SaveAboutResult =
@@ -77,6 +80,37 @@ async function callSaveProcedure(
   ]);
 }
 
+async function saveAboutWithoutVerification(userId: number, values: AboutFormValues): Promise<void> {
+  await query(
+    `
+      INSERT INTO user_about (userId, aboutYou, experience, methods, verifiedBy)
+      VALUES (?, ?, ?, ?, NULL)
+      ON DUPLICATE KEY UPDATE
+        aboutYou = VALUES(aboutYou),
+        experience = VALUES(experience),
+        methods = VALUES(methods),
+        verifiedBy = NULL
+    `,
+    [userId, values.aboutYou, values.experience, values.methods]
+  );
+
+  await query("DELETE FROM user_about_new WHERE userId = ?", [userId]);
+  await query("DELETE FROM user_about_error WHERE userId = ?", [userId]);
+  await query(
+    `
+      UPDATE user_verifications
+      SET about = false,
+          outstanding = CASE
+            WHEN profilePhoto OR profileVideo OR photo_vs_photo_id OR photo OR photoId OR addressId OR dbs OR reference OR groupName OR addSubject OR profileTitle OR qualCert
+            THEN true
+            ELSE false
+          END
+      WHERE userId = ?
+    `,
+    [userId]
+  );
+}
+
 export async function saveAboutValues(
   rawInput: AboutFormValues
 ): Promise<SaveAboutResult> {
@@ -98,11 +132,35 @@ export async function saveAboutValues(
   }
 
   const values = parsed.data;
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+
+  if (roleFlags.isParentOrStudent) {
+    try {
+      await saveAboutWithoutVerification(sessionMember.userId, values);
+
+      revalidatePath(memberProfileRoute(sessionMember.userId));
+      revalidatePath(memberProfileSectionRoute(sessionMember.userId, "about"));
+
+      return {
+        ok: true,
+        values
+      };
+    } catch (error) {
+      console.error("[about] failed to save values", error);
+      return {
+        ok: false,
+        message: "Unable to save your changes right now. Please try again."
+      };
+    }
+  }
 
   let lastError: unknown = null;
   for (const procedureName of SAVE_PROCEDURE_CANDIDATES) {
     try {
       await callSaveProcedure(procedureName, sessionMember.userId, values);
+
+      revalidatePath(memberProfileRoute(sessionMember.userId));
+      revalidatePath(memberProfileSectionRoute(sessionMember.userId, "about"));
 
       return {
         ok: true,

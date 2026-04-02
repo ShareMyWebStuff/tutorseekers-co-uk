@@ -79,6 +79,19 @@ export function memberScheduleRoute(): string {
   return "/member/schedule";
 }
 
+export function memberMessagesRoute(threadId?: number | string): string {
+  const baseRoute = "/member/messages";
+  if (threadId === undefined || threadId === null) {
+    return baseRoute;
+  }
+
+  const searchParams = new URLSearchParams({
+    thread: stringifyUserId(threadId)
+  });
+
+  return `${baseRoute}?${searchParams.toString()}`;
+}
+
 export function memberRequestsRoute(): string {
   return "/member/requests";
 }

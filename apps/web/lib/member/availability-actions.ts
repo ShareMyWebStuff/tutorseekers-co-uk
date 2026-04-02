@@ -8,7 +8,8 @@ import type {
   BookLessonResult,
   TutorAvailabilityBlock,
   TutorAvailabilityEditorData,
-  TutorAvailabilityOverride
+  TutorAvailabilityOverride,
+  TutorWeeklyAvailabilityView
 } from "@/lib/member/availability-models";
 import {
   availabilityBlockSchema,
@@ -21,7 +22,8 @@ import {
 import {
   getAvailabilityConflictState,
   getLessonBookingBySlotId,
-  getTutorAvailabilityEditorData
+  getTutorAvailabilityEditorData,
+  getTutorWeekAvailabilityView
 } from "@/lib/member/availability-service";
 import {
   rulesOverlap,
@@ -47,6 +49,10 @@ type AvailabilityMutationResult =
 
 type LessonBookingActionResult =
   | { ok: true; booking: BookLessonResult }
+  | { ok: false; message: string };
+
+type AvailabilityWeekActionResult =
+  | { ok: true; availability: TutorWeeklyAvailabilityView }
   | { ok: false; message: string };
 
 function revalidateBookingSurfaces(tutorUserId: number): void {
@@ -124,6 +130,25 @@ export async function saveTutorAvailabilitySettingsForSession(
     return {
       ok: false,
       message: error instanceof Error ? error.message : "Unable to save availability settings."
+    };
+  }
+}
+
+export async function getTutorAvailabilityForWeekForSession(
+  selectedDate: string
+): Promise<AvailabilityWeekActionResult> {
+  try {
+    const userId = await requireTutorSessionUserId();
+    const availability = await getTutorWeekAvailabilityView(userId, selectedDate);
+
+    return {
+      ok: true,
+      availability
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "Unable to load tutor availability."
     };
   }
 }

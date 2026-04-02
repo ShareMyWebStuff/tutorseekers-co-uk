@@ -1,12 +1,12 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 
+import { GoogleLogo } from "@/components/auth/google-logo";
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -24,9 +24,6 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
     formState: { errors }
   } = useFormContext<SignupWizardValues>();
 
-  const [showPassword, setShowPassword] = useState(false);
-  const [showRepeatPassword, setShowRepeatPassword] = useState(false);
-
   return (
     <>
       <CardHeader className="p-0 pb-6">
@@ -36,7 +33,8 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
 
       <div className="grid gap-4">
         <Button type="button" onClick={onGoogleSignup} disabled={isGooglePending || isCreatePending}>
-          {isGooglePending ? "Redirecting..." : "Signup with Google"}
+          <GoogleLogo />
+          <span>{isGooglePending ? "Redirecting..." : "Google"}</span>
         </Button>
 
         <div className="flex w-full items-center gap-3">
@@ -53,43 +51,19 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
 
         <div className="grid gap-2">
           <Label htmlFor="password">Password</Label>
-          <div className="relative">
-            <Input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              {...register("password")}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((value) => !value)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              aria-label="Toggle password visibility"
-            >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
+          <PasswordInput id="password" autoComplete="new-password" {...register("password")} />
           {errors.password ? <p className="text-sm text-error">{errors.password.message}</p> : null}
         </div>
 
         <div className="grid gap-2">
           <Label htmlFor="repeatPassword">Repeat password</Label>
-          <div className="relative">
-            <Input
-              id="repeatPassword"
-              type={showRepeatPassword ? "text" : "password"}
-              autoComplete="new-password"
-              {...register("repeatPassword")}
-            />
-            <button
-              type="button"
-              onClick={() => setShowRepeatPassword((value) => !value)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              aria-label="Toggle repeat password visibility"
-            >
-              {showRepeatPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
-          </div>
+          <PasswordInput
+            id="repeatPassword"
+            autoComplete="new-password"
+            showLabel="Show repeat password"
+            hideLabel="Hide repeat password"
+            {...register("repeatPassword")}
+          />
           {errors.repeatPassword ? <p className="text-sm text-error">{errors.repeatPassword.message}</p> : null}
         </div>
 

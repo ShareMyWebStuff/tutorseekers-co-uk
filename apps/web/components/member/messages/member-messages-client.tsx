@@ -3,28 +3,26 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { FaArrowLeft, FaEnvelope, FaPlus, FaTrash, FaUsers } from "react-icons/fa";
+import { FaArrowLeft, FaEnvelope, FaTrash } from "react-icons/fa";
 
 import {
-  createMailGroupForSession,
   deleteMailMessageForSession,
   deleteMailThreadForSession,
-  searchMailUsersForSession,
   sendMailMessageForSession
 } from "@/lib/mail/actions";
-import type { MailInboxPageData, MailRecipientKind, MailUserOption } from "@/lib/mail/types";
+import type { MailInboxPageData } from "@/lib/mail/types";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 
 type MemberMessagesClientProps = {
   data: MailInboxPageData;
@@ -39,42 +37,12 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [status, setStatus] = useState<StatusState>(null);
-  const [recipientKind, setRecipientKind] = useState<MailRecipientKind>("user");
-  const [selectedUser, setSelectedUser] = useState<MailUserOption | null>(null);
-  const [selectedGroupId, setSelectedGroupId] = useState<number>(data.groups[0]?.groupId ?? 0);
-  const [composeMessage, setComposeMessage] = useState("");
   const [replyMessage, setReplyMessage] = useState("");
-  const [userSearch, setUserSearch] = useState("");
-  const [userResults, setUserResults] = useState<MailUserOption[]>([]);
-  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
-  const [groupName, setGroupName] = useState("");
-  const [groupSearch, setGroupSearch] = useState("");
-  const [groupSearchResults, setGroupSearchResults] = useState<MailUserOption[]>([]);
-  const [selectedMembers, setSelectedMembers] = useState<MailUserOption[]>([]);
+  const [deleteMessageTarget, setDeleteMessageTarget] = useState<number | null>(null);
+  const [deleteThreadTarget, setDeleteThreadTarget] = useState<number | null>(null);
 
   function showStatus(ok: boolean, message: string) {
     setStatus({ ok, message });
-  }
-
-  function resetCompose() {
-    setComposeMessage("");
-    setSelectedUser(null);
-    setUserResults([]);
-    setUserSearch("");
-  }
-
-  function addGroupMember(option: MailUserOption) {
-    setSelectedMembers((current) => {
-      if (current.some((entry) => entry.userId === option.userId)) {
-        return current;
-      }
-
-      return [...current, option];
-    });
-  }
-
-  function removeGroupMember(userId: number) {
-    setSelectedMembers((current) => current.filter((entry) => entry.userId !== userId));
   }
 
   function refreshWithThread(threadId: number | undefined) {
@@ -84,52 +52,16 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
     router.refresh();
   }
 
-  function handleUserSearch() {
-    startTransition(async () => {
-      const results = await searchMailUsersForSession({ search: userSearch });
-      setUserResults(results);
-      if (results.length === 0) {
-        showStatus(false, "No matching users were found.");
-      } else {
-        setStatus(null);
-      }
-    });
-  }
-
-  function handleGroupSearch() {
-    startTransition(async () => {
-      const results = await searchMailUsersForSession({ search: groupSearch });
-      setGroupSearchResults(results);
-    });
-  }
-
-  function handleSendNewMessage() {
-    startTransition(async () => {
-      const result = await sendMailMessageForSession({
-        recipientId: recipientKind === "user" ? selectedUser?.userId ?? null : selectedGroupId || null,
-        recipientKind,
-        message: composeMessage
-      });
-
-      if (!result.ok) {
-        showStatus(false, result.message);
-        return;
-      }
-
-      showStatus(true, result.message);
-      resetCompose();
-      refreshWithThread(result.threadId);
-    });
-  }
-
   function handleReply() {
     if (!data.selectedThread) {
       return;
     }
 
+    const threadId = data.selectedThread.threadId;
+
     startTransition(async () => {
       const result = await sendMailMessageForSession({
-        threadId: data.selectedThread?.threadId,
+        threadId,
         message: replyMessage
       });
 
@@ -144,49 +76,33 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
     });
   }
 
-  function handleDeleteMessage(msgId: number) {
-    if (!window.confirm("Delete this message from your inbox?")) {
+  function handleDeleteMessage() {
+    if (!deleteMessageTarget) {
       return;
     }
 
     startTransition(async () => {
-      const result = await deleteMailMessageForSession({ msgId });
+      const result = await deleteMailMessageForSession({ msgId: deleteMessageTarget });
       showStatus(result.ok, result.message);
-      router.refresh();
-    });
-  }
-
-  function handleDeleteThread(threadId: number) {
-    if (!window.confirm("Delete this conversation from your inbox?")) {
-      return;
-    }
-
-    startTransition(async () => {
-      const result = await deleteMailThreadForSession({ threadId });
-      showStatus(result.ok, result.message);
-      router.push("/member/messages");
-      router.refresh();
-    });
-  }
-
-  function handleCreateGroup() {
-    startTransition(async () => {
-      const result = await createMailGroupForSession({
-        groupName,
-        memberUserIds: selectedMembers.map((member) => member.userId)
-      });
-
-      if (!result.ok) {
-        showStatus(false, result.message);
-        return;
+      if (result.ok) {
+        setDeleteMessageTarget(null);
       }
+      router.refresh();
+    });
+  }
 
-      showStatus(true, result.message);
-      setIsCreateGroupOpen(false);
-      setGroupName("");
-      setGroupSearch("");
-      setGroupSearchResults([]);
-      setSelectedMembers([]);
+  function handleDeleteThread() {
+    if (!deleteThreadTarget) {
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await deleteMailThreadForSession({ threadId: deleteThreadTarget });
+      showStatus(result.ok, result.message);
+      if (result.ok) {
+        setDeleteThreadTarget(null);
+      }
+      router.push("/member/messages");
       router.refresh();
     });
   }
@@ -204,7 +120,7 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
         <header className="space-y-2">
           <h1 className="text-3xl font-semibold text-[#1c4966] md:text-4xl">Messages</h1>
           <p className="text-sm text-muted-foreground">
-            Send direct messages, follow conversation threads, and create groups for shared discussions.
+            Follow your conversation threads and reply to messages here.
           </p>
         </header>
 
@@ -221,7 +137,7 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
         ) : null}
 
         <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="space-y-5">
+          <div>
             <Card className="border-[#d4dce4] bg-card shadow-sm">
               <CardHeader className="pb-4">
                 <CardTitle className="flex items-center gap-2 text-xl text-[#1c4966]">
@@ -264,172 +180,9 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
                 )}
               </CardContent>
             </Card>
-
-            <Card className="border-[#d4dce4] bg-card shadow-sm">
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between gap-3">
-                  <CardTitle className="flex items-center gap-2 text-xl text-[#1c4966]">
-                    <FaUsers className="h-5 w-5" />
-                    Groups
-                  </CardTitle>
-                  <Button size="sm" onClick={() => setIsCreateGroupOpen(true)}>
-                    <FaPlus className="h-3.5 w-3.5" />
-                    Create group
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {data.groups.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No groups yet. Create one to message multiple members together.
-                  </p>
-                ) : (
-                  data.groups.map((group) => (
-                    <div key={group.groupId} className="rounded-lg border border-[#d4dce4] bg-white p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="font-medium text-[#1c4966]">{group.groupName}</p>
-                        <Badge variant="secondary">
-                          {group.memberCount} member{group.memberCount === 1 ? "" : "s"}
-                        </Badge>
-                      </div>
-
-                      {group.members.length > 0 ? (
-                        <p className="mt-2 text-sm text-muted-foreground">
-                          {group.members.map((member) => member.label).join(", ")}
-                        </p>
-                      ) : null}
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
           </div>
 
-          <div className="space-y-5">
-            <Card className="border-[#d4dce4] bg-card shadow-sm">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-xl text-[#1c4966]">New message</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant={recipientKind === "user" ? "default" : "outline"}
-                    onClick={() => setRecipientKind("user")}
-                  >
-                    Person
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={recipientKind === "group" ? "default" : "outline"}
-                    onClick={() => setRecipientKind("group")}
-                  >
-                    Group
-                  </Button>
-                </div>
-
-                {recipientKind === "user" ? (
-                  <div className="space-y-3">
-                    <div className="flex gap-2">
-                      <Input
-                        value={userSearch}
-                        onChange={(event) => setUserSearch(event.target.value)}
-                        placeholder="Search by name or email"
-                      />
-                      <Button type="button" variant="outline" onClick={handleUserSearch} disabled={isPending}>
-                        Search
-                      </Button>
-                    </div>
-
-                    {selectedUser ? (
-                      <div className="rounded-lg border border-[#d4dce4] bg-white px-3 py-2 text-sm">
-                        <p className="font-medium text-[#1c4966]">{selectedUser.label}</p>
-                        {selectedUser.subtitle ? (
-                          <p className="text-muted-foreground">{selectedUser.subtitle}</p>
-                        ) : null}
-                      </div>
-                    ) : data.recentUsers.length > 0 ? (
-                      <div className="space-y-2">
-                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                          Recent contacts
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {data.recentUsers.map((user) => (
-                            <Button
-                              key={user.userId}
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedUser(user)}
-                            >
-                              {user.label}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                    ) : null}
-
-                    {userResults.length > 0 ? (
-                      <div className="space-y-2 rounded-lg border border-[#d4dce4] bg-white p-3">
-                        {userResults.map((user) => (
-                          <button
-                            key={user.userId}
-                            type="button"
-                            className="flex w-full items-start justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-[#f8fafc]"
-                            onClick={() => setSelectedUser(user)}
-                          >
-                            <span>
-                              <span className="block font-medium text-[#1c4966]">{user.label}</span>
-                              {user.subtitle ? (
-                                <span className="block text-xs text-muted-foreground">{user.subtitle}</span>
-                              ) : null}
-                            </span>
-                            <span className="text-xs text-[#e6b25c]">Select</span>
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <label className="block text-sm font-medium text-[#1c4966]">Choose a group</label>
-                    <select
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      value={selectedGroupId || ""}
-                      onChange={(event) => setSelectedGroupId(Number.parseInt(event.target.value, 10))}
-                    >
-                      <option value="">Select a group</option>
-                      {data.groups.map((group) => (
-                        <option key={group.groupId} value={group.groupId}>
-                          {group.groupName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <Textarea
-                  value={composeMessage}
-                  onChange={(event) => setComposeMessage(event.target.value)}
-                  placeholder="Write your message"
-                  rows={6}
-                />
-
-                <div className="flex justify-end">
-                  <Button
-                    onClick={handleSendNewMessage}
-                    disabled={
-                      isPending ||
-                      composeMessage.trim().length === 0 ||
-                      (recipientKind === "user" ? selectedUser === null : selectedGroupId === 0)
-                    }
-                  >
-                    Send message
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
+          <div>
             <Card className="border-[#d4dce4] bg-card shadow-sm">
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between gap-3">
@@ -447,7 +200,7 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => handleDeleteThread(data.selectedThread!.threadId)}
+                      onClick={() => setDeleteThreadTarget(data.selectedThread!.threadId)}
                     >
                       <FaTrash className="h-3.5 w-3.5" />
                       Delete thread
@@ -486,7 +239,7 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                onClick={() => handleDeleteMessage(message.msgId)}
+                                onClick={() => setDeleteMessageTarget(message.msgId)}
                               >
                                 <FaTrash className="h-3.5 w-3.5" />
                               </Button>
@@ -521,84 +274,59 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
           </div>
         </div>
 
-        <Dialog open={isCreateGroupOpen} onOpenChange={setIsCreateGroupOpen}>
-          <DialogContent className="sm:max-w-[720px]">
+        <Dialog
+          open={deleteMessageTarget !== null}
+          onOpenChange={(open) => (!open ? setDeleteMessageTarget(null) : null)}
+        >
+          <DialogContent className="max-w-lg border-[#d4dce4] bg-white">
             <DialogHeader>
-              <DialogTitle>Create group</DialogTitle>
+              <DialogTitle className="text-[#1c4966]">Delete message</DialogTitle>
               <DialogDescription>
-                Create a reusable messaging group and add the members who should receive group conversations.
+                Are you sure you want to delete this message from your inbox?
               </DialogDescription>
             </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-[#c8d6e2] bg-white text-[#1c4966]"
+                onClick={() => setDeleteMessageTarget(null)}
+                disabled={isPending}
+              >
+                Cancel
+              </Button>
+              <Button type="button" variant="destructive" onClick={handleDeleteMessage} disabled={isPending}>
+                {isPending ? "Deleting..." : "Delete"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="block text-sm font-medium text-[#1c4966]">Group name</label>
-                <Input value={groupName} onChange={(event) => setGroupName(event.target.value)} />
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex gap-2">
-                  <Input
-                    value={groupSearch}
-                    onChange={(event) => setGroupSearch(event.target.value)}
-                    placeholder="Search users to add"
-                  />
-                  <Button type="button" variant="outline" onClick={handleGroupSearch} disabled={isPending}>
-                    Search
-                  </Button>
-                </div>
-
-                {groupSearchResults.length > 0 ? (
-                  <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-[#d4dce4] bg-white p-3">
-                    {groupSearchResults.map((user) => (
-                      <button
-                        key={user.userId}
-                        type="button"
-                        className="flex w-full items-start justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-[#f8fafc]"
-                        onClick={() => addGroupMember(user)}
-                      >
-                        <span>
-                          <span className="block font-medium text-[#1c4966]">{user.label}</span>
-                          {user.subtitle ? (
-                            <span className="block text-xs text-muted-foreground">{user.subtitle}</span>
-                          ) : null}
-                        </span>
-                        <span className="text-xs text-[#e6b25c]">Add</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-[#1c4966]">Selected members</p>
-                  {selectedMembers.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Add members to the group. You will be added automatically.</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedMembers.map((member) => (
-                        <button
-                          key={member.userId}
-                          type="button"
-                          className="rounded-full border border-[#d4dce4] bg-[#f8fafc] px-3 py-1 text-sm text-[#1c4966]"
-                          onClick={() => removeGroupMember(member.userId)}
-                        >
-                          {member.label} ×
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setIsCreateGroupOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="button" onClick={handleCreateGroup} disabled={isPending || groupName.trim().length < 2}>
-                  Create group
-                </Button>
-              </div>
-            </div>
+        <Dialog
+          open={deleteThreadTarget !== null}
+          onOpenChange={(open) => (!open ? setDeleteThreadTarget(null) : null)}
+        >
+          <DialogContent className="max-w-lg border-[#d4dce4] bg-white">
+            <DialogHeader>
+              <DialogTitle className="text-[#1c4966]">Delete thread</DialogTitle>
+              <DialogDescription>
+                Are you sure you want to delete this conversation from your inbox?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-[#c8d6e2] bg-white text-[#1c4966]"
+                onClick={() => setDeleteThreadTarget(null)}
+                disabled={isPending}
+              >
+                Cancel
+              </Button>
+              <Button type="button" variant="destructive" onClick={handleDeleteThread} disabled={isPending}>
+                {isPending ? "Deleting..." : "Delete"}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </section>

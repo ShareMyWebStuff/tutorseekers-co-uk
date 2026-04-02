@@ -26,7 +26,9 @@ import {
   TUTORING_YES_NO_OPTIONS,
   TUTOR_TRAVEL_OPTIONS,
   profileOverviewFormSchema,
+  profileOverviewParentStudentFormSchema,
   type ProfileOverviewFormErrors,
+  type ProfileOverviewParentStudentFormValues,
   type ProfileOverviewFormValues
 } from "@/lib/member/profile-overview-schema";
 import { memberProfileRoute } from "@/lib/member/profile-routes";
@@ -36,6 +38,7 @@ type ProfileOverviewFormProps = {
   initialValues: ProfileOverviewFormValues;
   profileTitleError: string | null;
   countryOptions: ProfileOverviewCountryOption[];
+  showParentStudentFieldsOnly?: boolean;
 };
 
 function toValidationErrorsFromResult(errors: ProfileOverviewFormErrors | undefined): ProfileOverviewFormErrors {
@@ -66,15 +69,9 @@ function toValidationErrorsFromResult(errors: ProfileOverviewFormErrors | undefi
   };
 }
 
-function toValidationErrorsFromZod(
-  parseResult: ReturnType<typeof profileOverviewFormSchema.safeParse>
-): ProfileOverviewFormErrors {
-  if (parseResult.success) {
-    return {};
-  }
-
+function toValidationErrorsFromZod(issues: { path: ReadonlyArray<PropertyKey>; message: string }[]): ProfileOverviewFormErrors {
   const fieldErrors: ProfileOverviewFormErrors = {};
-  for (const issue of parseResult.error.issues) {
+  for (const issue of issues) {
     const fieldName = issue.path[0];
     if (typeof fieldName !== "string" || fieldErrors[fieldName as keyof ProfileOverviewFormErrors]) {
       continue;
@@ -132,11 +129,34 @@ function haveValuesChanged(current: ProfileOverviewFormValues, initial: ProfileO
   );
 }
 
+function toParentStudentEditableValues(
+  values: ProfileOverviewFormValues
+): ProfileOverviewParentStudentFormValues {
+  return {
+    profileTitle: values.profileTitle,
+    preferredName: values.preferredName,
+    town: values.town,
+    postcode: values.postcode,
+    countryId: values.countryId
+  };
+}
+
+function mergeParentStudentEditableValues(
+  base: ProfileOverviewFormValues,
+  values: ProfileOverviewParentStudentFormValues
+): ProfileOverviewFormValues {
+  return {
+    ...base,
+    ...values
+  };
+}
+
 export function ProfileOverviewForm({
   userId,
   initialValues,
   profileTitleError,
-  countryOptions
+  countryOptions,
+  showParentStudentFieldsOnly = false
 }: ProfileOverviewFormProps) {
   const router = useRouter();
   const [isSaving, startTransition] = useTransition();
@@ -148,7 +168,10 @@ export function ProfileOverviewForm({
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
 
   const profileRoute = useMemo(() => memberProfileRoute(userId), [userId]);
-  const isDirty = haveValuesChanged(values, initialSnapshot);
+  const normalizedValues = showParentStudentFieldsOnly
+    ? mergeParentStudentEditableValues(initialSnapshot, toParentStudentEditableValues(values))
+    : values;
+  const isDirty = haveValuesChanged(normalizedValues, initialSnapshot);
 
   function updateField<K extends keyof ProfileOverviewFormValues>(
     fieldName: K,
@@ -163,23 +186,48 @@ export function ProfileOverviewForm({
   async function persistChanges(redirectAfterSave: boolean) {
     setSubmissionError(null);
 
-    const clientValidation = profileOverviewFormSchema.safeParse(values);
-    if (!clientValidation.success) {
-      setValidationErrors(toValidationErrorsFromZod(clientValidation));
+    const result = (() => {
+      if (showParentStudentFieldsOnly) {
+        const parentStudentValidation = profileOverviewParentStudentFormSchema.safeParse(
+          toParentStudentEditableValues(values)
+        );
+
+        if (!parentStudentValidation.success) {
+          setValidationErrors(toValidationErrorsFromZod(parentStudentValidation.error.issues));
+          return null;
+        }
+
+        setValidationErrors({});
+
+        return saveProfileOverviewValues(
+          mergeParentStudentEditableValues(initialSnapshot, parentStudentValidation.data)
+        );
+      }
+
+      const clientValidation = profileOverviewFormSchema.safeParse(values);
+      if (!clientValidation.success) {
+        setValidationErrors(toValidationErrorsFromZod(clientValidation.error.issues));
+        return null;
+      }
+
+      setValidationErrors({});
+
+      return saveProfileOverviewValues(clientValidation.data);
+    })();
+
+    if (!result) {
       return;
     }
 
-    setValidationErrors({});
-
-    const result = await saveProfileOverviewValues(clientValidation.data);
-    if (!result.ok) {
-      setValidationErrors(toValidationErrorsFromResult(result.fieldErrors));
-      setSubmissionError(result.message);
+    const saveResult = await result;
+    if (!saveResult.ok) {
+      setValidationErrors(toValidationErrorsFromResult(saveResult.fieldErrors));
+      setSubmissionError(saveResult.message);
       return;
     }
 
-    setValues(result.values);
-    setInitialSnapshot(result.values);
+    setValues(saveResult.values);
+    setInitialSnapshot(saveResult.values);
     setShowUnsavedDialog(false);
 
     if (redirectAfterSave) {
@@ -247,95 +295,99 @@ export function ProfileOverviewForm({
             ) : null}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="title">Title</Label>
-            <Select value={values.title} onValueChange={(value) => updateField("title", value)}>
-              <SelectTrigger id="title">
-                <SelectValue placeholder="Select title" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="0">Not Selected</SelectItem>
-                <SelectItem value="1">Miss</SelectItem>
-                <SelectItem value="2">Mrs</SelectItem>
-                <SelectItem value="3">Ms</SelectItem>
-                <SelectItem value="4">Mr</SelectItem>
-                <SelectItem value="5">Mx</SelectItem>
-                <SelectItem value="6">Dr</SelectItem>
-                <SelectItem value="7">Prof</SelectItem>
-              </SelectContent>
-            </Select>
-            {validationErrors.title ? <FieldErrorText message={validationErrors.title} /> : null}
-          </div>
+          {showParentStudentFieldsOnly ? null : (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="title">Title</Label>
+                <Select value={values.title} onValueChange={(value) => updateField("title", value)}>
+                  <SelectTrigger id="title">
+                    <SelectValue placeholder="Select title" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Not Selected</SelectItem>
+                    <SelectItem value="1">Miss</SelectItem>
+                    <SelectItem value="2">Mrs</SelectItem>
+                    <SelectItem value="3">Ms</SelectItem>
+                    <SelectItem value="4">Mr</SelectItem>
+                    <SelectItem value="5">Mx</SelectItem>
+                    <SelectItem value="6">Dr</SelectItem>
+                    <SelectItem value="7">Prof</SelectItem>
+                  </SelectContent>
+                </Select>
+                {validationErrors.title ? <FieldErrorText message={validationErrors.title} /> : null}
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="first-name">First Name</Label>
-            <Input
-              id="first-name"
-              value={values.firstName}
-              onChange={(event) => updateField("firstName", event.target.value)}
-              maxLength={50}
-            />
-            {validationErrors.firstName ? (
-              <FieldErrorText message={validationErrors.firstName} />
-            ) : null}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="first-name">First Name</Label>
+                <Input
+                  id="first-name"
+                  value={values.firstName}
+                  onChange={(event) => updateField("firstName", event.target.value)}
+                  maxLength={50}
+                />
+                {validationErrors.firstName ? (
+                  <FieldErrorText message={validationErrors.firstName} />
+                ) : null}
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="last-name">Last Name</Label>
-            <Input
-              id="last-name"
-              value={values.lastName}
-              onChange={(event) => updateField("lastName", event.target.value)}
-              maxLength={50}
-            />
-            {validationErrors.lastName ? (
-              <FieldErrorText message={validationErrors.lastName} />
-            ) : null}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="last-name">Last Name</Label>
+                <Input
+                  id="last-name"
+                  value={values.lastName}
+                  onChange={(event) => updateField("lastName", event.target.value)}
+                  maxLength={50}
+                />
+                {validationErrors.lastName ? (
+                  <FieldErrorText message={validationErrors.lastName} />
+                ) : null}
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="phone">Phone</Label>
-            <Input
-              id="phone"
-              value={values.phone}
-              onChange={(event) => updateField("phone", event.target.value)}
-              maxLength={PHONE_MAX}
-            />
-            {validationErrors.phone ? <FieldErrorText message={validationErrors.phone} /> : null}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="phone">Phone</Label>
+                <Input
+                  id="phone"
+                  value={values.phone}
+                  onChange={(event) => updateField("phone", event.target.value)}
+                  maxLength={PHONE_MAX}
+                />
+                {validationErrors.phone ? <FieldErrorText message={validationErrors.phone} /> : null}
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="mobile">Mobile</Label>
-            <Input
-              id="mobile"
-              value={values.mobile}
-              onChange={(event) => updateField("mobile", event.target.value)}
-              maxLength={MOBILE_MAX}
-            />
-            {validationErrors.mobile ? <FieldErrorText message={validationErrors.mobile} /> : null}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="mobile">Mobile</Label>
+                <Input
+                  id="mobile"
+                  value={values.mobile}
+                  onChange={(event) => updateField("mobile", event.target.value)}
+                  maxLength={MOBILE_MAX}
+                />
+                {validationErrors.mobile ? <FieldErrorText message={validationErrors.mobile} /> : null}
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="address-line-1">Address Line 1</Label>
-            <Input
-              id="address-line-1"
-              value={values.address1}
-              onChange={(event) => updateField("address1", event.target.value)}
-              maxLength={80}
-            />
-            {validationErrors.address1 ? <FieldErrorText message={validationErrors.address1} /> : null}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="address-line-1">Address Line 1</Label>
+                <Input
+                  id="address-line-1"
+                  value={values.address1}
+                  onChange={(event) => updateField("address1", event.target.value)}
+                  maxLength={80}
+                />
+                {validationErrors.address1 ? <FieldErrorText message={validationErrors.address1} /> : null}
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="address-line-2">Address Line 2 (Optional)</Label>
-            <Input
-              id="address-line-2"
-              value={values.address2}
-              onChange={(event) => updateField("address2", event.target.value)}
-              maxLength={80}
-            />
-            {validationErrors.address2 ? <FieldErrorText message={validationErrors.address2} /> : null}
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="address-line-2">Address Line 2 (Optional)</Label>
+                <Input
+                  id="address-line-2"
+                  value={values.address2}
+                  onChange={(event) => updateField("address2", event.target.value)}
+                  maxLength={80}
+                />
+                {validationErrors.address2 ? <FieldErrorText message={validationErrors.address2} /> : null}
+              </div>
+            </>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="town">Town</Label>
@@ -348,16 +400,18 @@ export function ProfileOverviewForm({
             {validationErrors.town ? <FieldErrorText message={validationErrors.town} /> : null}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="county">County</Label>
-            <Input
-              id="county"
-              value={values.county}
-              onChange={(event) => updateField("county", event.target.value)}
-              maxLength={80}
-            />
-            {validationErrors.county ? <FieldErrorText message={validationErrors.county} /> : null}
-          </div>
+          {showParentStudentFieldsOnly ? null : (
+            <div className="space-y-2">
+              <Label htmlFor="county">County</Label>
+              <Input
+                id="county"
+                value={values.county}
+                onChange={(event) => updateField("county", event.target.value)}
+                maxLength={80}
+              />
+              {validationErrors.county ? <FieldErrorText message={validationErrors.county} /> : null}
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="postcode">Postcode</Label>
@@ -394,133 +448,137 @@ export function ProfileOverviewForm({
           </div>
         </div>
 
-        <Separator />
+        {showParentStudentFieldsOnly ? null : (
+          <>
+            <Separator />
 
-        <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Select how or where you tutor. Do you only tutor from home, do you travel or only tutor
-            online.
-          </p>
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Select how or where you tutor. Do you only tutor from home, do you travel or only tutor
+                online.
+              </p>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <div className="space-y-2">
-              <Label htmlFor="tutors-home">Home</Label>
-              <Select
-                value={values.tutorsHome}
-                onValueChange={(value) => updateField("tutorsHome", value)}
-              >
-                <SelectTrigger id="tutors-home">
-                  <SelectValue placeholder="Select option" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TUTORING_YES_NO_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {validationErrors.tutorsHome ? (
-                <FieldErrorText message={validationErrors.tutorsHome} />
-              ) : null}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="tutors-home">Home</Label>
+                  <Select
+                    value={values.tutorsHome}
+                    onValueChange={(value) => updateField("tutorsHome", value)}
+                  >
+                    <SelectTrigger id="tutors-home">
+                      <SelectValue placeholder="Select option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TUTORING_YES_NO_OPTIONS.map((option) => (
+                        <SelectItem key={option.key} value={option.key}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {validationErrors.tutorsHome ? (
+                    <FieldErrorText message={validationErrors.tutorsHome} />
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="tutor-travels">Travel</Label>
+                  <Select
+                    value={values.tutorTravels}
+                    onValueChange={(value) => updateField("tutorTravels", value)}
+                  >
+                    <SelectTrigger id="tutor-travels">
+                      <SelectValue placeholder="Select option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TUTOR_TRAVEL_OPTIONS.map((option) => (
+                        <SelectItem key={option.key} value={option.key}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {validationErrors.tutorTravels ? (
+                    <FieldErrorText message={validationErrors.tutorTravels} />
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="tutor-online">Online</Label>
+                  <Select
+                    value={values.tutorOnline}
+                    onValueChange={(value) => updateField("tutorOnline", value)}
+                  >
+                    <SelectTrigger id="tutor-online">
+                      <SelectValue placeholder="Select option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TUTORING_YES_NO_OPTIONS.map((option) => (
+                        <SelectItem key={option.key} value={option.key}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {validationErrors.tutorOnline ? (
+                    <FieldErrorText message={validationErrors.tutorOnline} />
+                  ) : null}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="teacher">Teacher</Label>
+                  <Select value={values.teacher} onValueChange={(value) => updateField("teacher", value)}>
+                    <SelectTrigger id="teacher">
+                      <SelectValue placeholder="Select option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TUTORING_YES_NO_OPTIONS.map((option) => (
+                        <SelectItem key={option.key} value={option.key}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {validationErrors.teacher ? <FieldErrorText message={validationErrors.teacher} /> : null}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="student">In Education</Label>
+                  <Select value={values.student} onValueChange={(value) => updateField("student", value)}>
+                    <SelectTrigger id="student">
+                      <SelectValue placeholder="Select option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TUTORING_YES_NO_OPTIONS.map((option) => (
+                        <SelectItem key={option.key} value={option.key}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {validationErrors.student ? <FieldErrorText message={validationErrors.student} /> : null}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="degree">Degree</Label>
+                  <Select value={values.degree} onValueChange={(value) => updateField("degree", value)}>
+                    <SelectTrigger id="degree">
+                      <SelectValue placeholder="Select option" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TUTORING_YES_NO_OPTIONS.map((option) => (
+                        <SelectItem key={option.key} value={option.key}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {validationErrors.degree ? <FieldErrorText message={validationErrors.degree} /> : null}
+                </div>
+              </div>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="tutor-travels">Travel</Label>
-              <Select
-                value={values.tutorTravels}
-                onValueChange={(value) => updateField("tutorTravels", value)}
-              >
-                <SelectTrigger id="tutor-travels">
-                  <SelectValue placeholder="Select option" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TUTOR_TRAVEL_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {validationErrors.tutorTravels ? (
-                <FieldErrorText message={validationErrors.tutorTravels} />
-              ) : null}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="tutor-online">Online</Label>
-              <Select
-                value={values.tutorOnline}
-                onValueChange={(value) => updateField("tutorOnline", value)}
-              >
-                <SelectTrigger id="tutor-online">
-                  <SelectValue placeholder="Select option" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TUTORING_YES_NO_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {validationErrors.tutorOnline ? (
-                <FieldErrorText message={validationErrors.tutorOnline} />
-              ) : null}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="teacher">Teacher</Label>
-              <Select value={values.teacher} onValueChange={(value) => updateField("teacher", value)}>
-                <SelectTrigger id="teacher">
-                  <SelectValue placeholder="Select option" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TUTORING_YES_NO_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {validationErrors.teacher ? <FieldErrorText message={validationErrors.teacher} /> : null}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="student">In Education</Label>
-              <Select value={values.student} onValueChange={(value) => updateField("student", value)}>
-                <SelectTrigger id="student">
-                  <SelectValue placeholder="Select option" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TUTORING_YES_NO_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {validationErrors.student ? <FieldErrorText message={validationErrors.student} /> : null}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="degree">Degree</Label>
-              <Select value={values.degree} onValueChange={(value) => updateField("degree", value)}>
-                <SelectTrigger id="degree">
-                  <SelectValue placeholder="Select option" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TUTORING_YES_NO_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {validationErrors.degree ? <FieldErrorText message={validationErrors.degree} /> : null}
-            </div>
-          </div>
-        </div>
+          </>
+        )}
 
         {submissionError ? (
           <Alert variant="destructive">

@@ -6,9 +6,12 @@ import { FormEvent, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { resolvePostLoginRedirectPath } from "@/lib/auth-routes";
+import { GoogleLogo } from "@/components/auth/google-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Separator } from "@/components/ui/separator";
 
 function getReadableSignInErrorMessage(error: unknown): string {
   if (error && typeof error === "object" && "message" in error) {
@@ -78,13 +81,26 @@ export function SignInForm({ redirectTo }: SignInFormProps) {
       ) : null}
 
       <div className="mt-6 space-y-3">
-        <Button type="button" variant="outline" className="w-full" onClick={onGoogleSignIn}>
-          Continue with Google
+        <Button type="button" className="w-full" onClick={onGoogleSignIn}>
+          <GoogleLogo />
+          <span>Google</span>
         </Button>
+
+        <div className="flex w-full items-center gap-3">
+          <Separator className="flex-1" />
+          <span className="shrink-0 text-xs text-muted-foreground">OR</span>
+          <Separator className="flex-1" />
+        </div>
 
         <form className="space-y-3" onSubmit={onSubmit}>
           <Input name="email" type="email" placeholder="Email" required />
-          <Input name="password" type="password" placeholder="Password" required minLength={8} />
+          <PasswordInput
+            name="password"
+            placeholder="Password"
+            autoComplete="current-password"
+            required
+            minLength={8}
+          />
           <Button type="submit" className="w-full" disabled={isLoading}>
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>

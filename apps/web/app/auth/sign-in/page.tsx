@@ -23,8 +23,10 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const redirectTo = readSearchParam((await searchParams).redirectTo);
 
   return (
-    <main className="mx-auto w-full max-w-[1280px] p-6 sm:p-8">
-      <SignInForm redirectTo={redirectTo} />
+    <main className="flex-1 px-6 py-8 sm:px-8 sm:py-10">
+      <div className="mx-auto w-full max-w-[1280px]">
+        <SignInForm redirectTo={redirectTo} />
+      </div>
     </main>
   );
 }

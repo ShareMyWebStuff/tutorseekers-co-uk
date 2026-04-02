@@ -5,7 +5,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FaArrowLeft } from "react-icons/fa";
 
+import { AboutSectionCard } from "@/components/member/profile/about-section-card";
 import { EmptyState } from "@/components/member/profile/empty-state";
+import { LanguagesSectionCard } from "@/components/member/profile/languages-section-card";
+import { ProfileHeaderCard } from "@/components/member/profile/profile-header-card";
 import { SectionCard } from "@/components/member/profile/section-card";
 import { StarRating } from "@/components/member/profile/star-rating";
 import { PublicTutorAvailabilityCard } from "@/components/member/public-profile/public-tutor-availability-card";
@@ -13,19 +16,22 @@ import { PublicTutorHeader } from "@/components/member/public-profile/public-tut
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getWeekStartDate } from "@/lib/member/availability-rules";
-import { isTutorFavouritedByUser } from "@/lib/member/favourites-service";
-import { recordProfileVisit } from "@/lib/member/profile-visits-service";
-import { getPublicTutorProfileData } from "@/lib/member/public-tutor-profile-data";
 import {
   getCurrentDateInTimeZone,
   parseDateOnly
 } from "@/lib/member/availability-time";
-import { parseMemberUserIdParam } from "@/lib/member/profile-routes";
+import { isTutorFavouritedByUser } from "@/lib/member/favourites-service";
+import { getPublicMemberProfileData } from "@/lib/member/public-member-profile-data";
+import { recordProfileVisit } from "@/lib/member/profile-visits-service";
+import { getPublicTutorProfileData } from "@/lib/member/public-tutor-profile-data";
+import {
+  parseMemberUserIdParam
+} from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { formatPoundRate, type UserSubject } from "@/lib/member/subject-shared";
 import { readTutorSearchParamValue } from "@/lib/search/tutor-search-shared";
 
-type PublicTutorProfilePageProps = {
+type PublicProfilePageProps = {
   params: Promise<{ memberId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
@@ -114,107 +120,102 @@ function getAvailabilitySelectedDate(
   return new Date().toISOString().slice(0, 10);
 }
 
-export default async function PublicTutorProfilePage({
+export default async function PublicProfilePage({
   params,
   searchParams
-}: PublicTutorProfilePageProps) {
+}: PublicProfilePageProps) {
   const [{ memberId: rawMemberId }, rawSearchParams] = await Promise.all([params, searchParams]);
-  const tutorUserId = parseMemberUserIdParam(rawMemberId);
-  if (!tutorUserId) {
+  const memberUserId = parseMemberUserIdParam(rawMemberId);
+  if (!memberUserId) {
     notFound();
   }
+
   const selectedAvailabilityDate = getAvailabilitySelectedDate(rawSearchParams);
-
-  const [profileData, sessionMember] = await Promise.all([
-    getPublicTutorProfileData(tutorUserId, selectedAvailabilityDate),
-    getSessionMemberContext()
-  ]);
-
-  if (!profileData) {
-    notFound();
-  }
-
-  const groupedSubjects = groupSubjects(profileData.subjects);
   const backNavigation = getBackNavigation(rawSearchParams);
-  const showActionCard = sessionMember !== null && sessionMember.userId !== profileData.tutorUserId;
   const returnTo = readTutorSearchParamValue(rawSearchParams.returnTo);
-  const currentAvailabilityWeekStartDate = getWeekStartDate(
-    getCurrentDateInTimeZone(profileData.availability.timeZone)
-  );
-  let initialIsFavourite = false;
+  const sessionMember = await getSessionMemberContext();
 
-  if (showActionCard && sessionMember) {
-    const [isFavourite] = await Promise.all([
-      isTutorFavouritedByUser(sessionMember.userId, profileData.tutorUserId),
-      recordProfileVisit(sessionMember.userId, profileData.tutorUserId).catch(() => undefined)
-    ]);
-    initialIsFavourite = isFavourite;
-  }
+  const tutorProfileData = await getPublicTutorProfileData(memberUserId, selectedAvailabilityDate);
+  if (tutorProfileData) {
+    const groupedSubjects = groupSubjects(tutorProfileData.subjects);
+    const showActionCard = sessionMember !== null && sessionMember.userId !== tutorProfileData.tutorUserId;
+    const currentAvailabilityWeekStartDate = getWeekStartDate(
+      getCurrentDateInTimeZone(tutorProfileData.availability.timeZone)
+    );
+    let initialIsFavourite = false;
 
-  return (
-    <main className="flex-1 py-8 md:py-10">
-      <section className="mx-auto w-full max-w-[1280px] space-y-6 px-4 md:px-6">
-        <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
-          <Link href={backNavigation.href}>
-            <FaArrowLeft className="h-4 w-4" />
-            {backNavigation.label}
-          </Link>
-        </Button>
+    if (showActionCard && sessionMember) {
+      const [isFavourite] = await Promise.all([
+        isTutorFavouritedByUser(sessionMember.userId, tutorProfileData.tutorUserId),
+        recordProfileVisit(sessionMember.userId, tutorProfileData.tutorUserId).catch(() => undefined)
+      ]);
+      initialIsFavourite = isFavourite;
+    }
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Tutor profile
-          </p>
-          <h1 className="text-3xl font-semibold text-[#1c4966] md:text-4xl">
-            Public tutor profile
-          </h1>
-          <p className="max-w-3xl text-sm text-muted-foreground">
-            Browse the tutor&apos;s profile, review public qualifications and languages, and explore availability before getting in touch.
-          </p>
-        </div>
+    return (
+      <main className="flex-1 py-8 md:py-10">
+        <section className="mx-auto w-full max-w-[1280px] space-y-6 px-4 md:px-6">
+          <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
+            <Link href={backNavigation.href}>
+              <FaArrowLeft className="h-4 w-4" />
+              {backNavigation.label}
+            </Link>
+          </Button>
 
-        <PublicTutorHeader
-          header={profileData.header}
-          contact={
-            showActionCard
-              ? {
-                  tutorUserId: profileData.tutorUserId,
-                  preferredName: profileData.header.preferredName
-                }
-              : null
-          }
-          favourite={
-            showActionCard
-              ? {
-                  tutorUserId: profileData.tutorUserId,
-                  preferredName: profileData.header.preferredName,
-                  initialIsFavourite
-                }
-              : null
-          }
-        />
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Tutor profile
+            </p>
+            <h1 className="text-3xl font-semibold text-[#1c4966] md:text-4xl">
+              Public tutor profile
+            </h1>
+            <p className="max-w-3xl text-sm text-muted-foreground">
+              Browse the tutor&apos;s profile, review public qualifications and languages, and explore availability before getting in touch.
+            </p>
+          </div>
 
-        <div className="space-y-6">
+          <PublicTutorHeader
+            header={tutorProfileData.header}
+            contact={
+              showActionCard
+                ? {
+                    tutorUserId: tutorProfileData.tutorUserId,
+                    preferredName: tutorProfileData.header.preferredName
+                  }
+                : null
+            }
+            favourite={
+              showActionCard
+                ? {
+                    tutorUserId: tutorProfileData.tutorUserId,
+                    preferredName: tutorProfileData.header.preferredName,
+                    initialIsFavourite
+                  }
+                : null
+            }
+          />
+
+          <div className="space-y-6">
             <SectionCard title="About You">
-              {profileData.about.isEmpty ? (
+              {tutorProfileData.about.isEmpty ? (
                 <EmptyState message="This tutor has not published an about section yet." />
               ) : (
                 <div className="space-y-4 text-sm leading-7 text-[#1c4966]">
-                  {profileData.about.aboutYou ? (
-                    <p className="whitespace-pre-wrap">{profileData.about.aboutYou}</p>
+                  {tutorProfileData.about.aboutYou ? (
+                    <p className="whitespace-pre-wrap">{tutorProfileData.about.aboutYou}</p>
                   ) : null}
 
-                  {profileData.about.experience ? (
+                  {tutorProfileData.about.experience ? (
                     <div className="space-y-1">
                       <h3 className="text-sm font-semibold text-[#1c4966]">Teaching Experience</h3>
-                      <p className="whitespace-pre-wrap">{profileData.about.experience}</p>
+                      <p className="whitespace-pre-wrap">{tutorProfileData.about.experience}</p>
                     </div>
                   ) : null}
 
-                  {profileData.about.methods ? (
+                  {tutorProfileData.about.methods ? (
                     <div className="space-y-1">
                       <h3 className="text-sm font-semibold text-[#1c4966]">Teaching Methods</h3>
-                      <p className="whitespace-pre-wrap">{profileData.about.methods}</p>
+                      <p className="whitespace-pre-wrap">{tutorProfileData.about.methods}</p>
                     </div>
                   ) : null}
                 </div>
@@ -222,18 +223,18 @@ export default async function PublicTutorProfilePage({
             </SectionCard>
 
             <PublicTutorAvailabilityCard
-              tutorUserId={profileData.tutorUserId}
-              preferredName={profileData.header.preferredName}
-              initialAvailability={profileData.availability}
+              tutorUserId={tutorProfileData.tutorUserId}
+              preferredName={tutorProfileData.header.preferredName}
+              initialAvailability={tutorProfileData.availability}
               minimumWeekStartDate={currentAvailabilityWeekStartDate}
               returnTo={typeof returnTo === "string" ? returnTo : null}
               showRequestBookingButton={showActionCard}
             />
 
-            {profileData.qualifications.length > 0 ? (
+            {tutorProfileData.qualifications.length > 0 ? (
               <SectionCard title="Qualifications">
                 <div className="space-y-3">
-                  {profileData.qualifications.map((qualification) => (
+                  {tutorProfileData.qualifications.map((qualification) => (
                     <div
                       key={`${qualification.certificateId ?? "qualification"}-${qualification.institute}-${qualification.certificateYear}`}
                       className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4"
@@ -247,7 +248,7 @@ export default async function PublicTutorProfilePage({
                             <Badge variant="success">Verified</Badge>
                           </div>
                           <p className="mt-1 text-sm text-muted-foreground">
-                            {qualification.level} · {qualification.certificateYear}
+                            {qualification.level} - {qualification.certificateYear}
                           </p>
                         </div>
                       </div>
@@ -313,11 +314,11 @@ export default async function PublicTutorProfilePage({
             </SectionCard>
 
             <SectionCard title="Languages">
-              {profileData.languages.length === 0 ? (
+              {tutorProfileData.languages.length === 0 ? (
                 <EmptyState message="No languages are currently published for this tutor." />
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
-                  {profileData.languages.map((language) => (
+                  {tutorProfileData.languages.map((language) => (
                     <div
                       key={`${language.languageId}-${language.spokenProficiencyId}-${language.writtenProficiencyId}`}
                       className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4"
@@ -343,11 +344,11 @@ export default async function PublicTutorProfilePage({
             </SectionCard>
 
             <SectionCard title="Reviews">
-              {profileData.reviews.length === 0 ? (
+              {tutorProfileData.reviews.length === 0 ? (
                 <EmptyState message="This tutor does not have any reviews yet." />
               ) : (
                 <div className="space-y-4">
-                  {profileData.reviews.map((review) => (
+                  {tutorProfileData.reviews.map((review) => (
                     <div
                       key={`${review.reviewerId}-${review.reviewDate}`}
                       className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4"
@@ -369,6 +370,63 @@ export default async function PublicTutorProfilePage({
                 </div>
               )}
             </SectionCard>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const memberProfileData = await getPublicMemberProfileData(memberUserId);
+  if (!memberProfileData) {
+    notFound();
+  }
+
+  if (sessionMember && sessionMember.userId !== memberProfileData.memberUserId) {
+    await recordProfileVisit(sessionMember.userId, memberProfileData.memberUserId).catch(() => undefined);
+  }
+
+  return (
+    <main className="flex-1 py-8 md:py-10">
+      <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
+        <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
+          <Link href={backNavigation.href}>
+            <FaArrowLeft className="h-4 w-4" />
+            {backNavigation.label}
+          </Link>
+        </Button>
+
+        <ProfileHeaderCard
+          userId={memberProfileData.memberUserId}
+          preferredName={memberProfileData.preferredName}
+          profileTitle={memberProfileData.profileTitle}
+          statusText={memberProfileData.statusText}
+          rating={0}
+          reviewCount={0}
+          showReviewSummary={false}
+          showTutorSummary={false}
+          showVideoButton={false}
+          showEditButton={false}
+          showPhotoManagementButton={false}
+          headerStats={memberProfileData.headerStats}
+          profilePhotoUrl={memberProfileData.profilePhotoUrl}
+        />
+
+        <AboutSectionCard
+          userId={memberProfileData.memberUserId}
+          aboutData={memberProfileData.aboutData}
+          showTeachingSections={false}
+          showStatusBadge={false}
+          showEditButton={false}
+        />
+
+        <div className="space-y-5">
+          {memberProfileData.visibility.showLanguages ? (
+            <LanguagesSectionCard
+              userId={memberProfileData.memberUserId}
+              languages={memberProfileData.languages}
+              showEditButton={false}
+            />
+          ) : null}
         </div>
       </section>
     </main>
