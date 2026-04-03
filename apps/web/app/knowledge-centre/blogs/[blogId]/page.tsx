@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { FaArrowLeft } from "react-icons/fa";
 
 import { KnowledgeCentreContentRenderer } from "@/components/knowledge-centre/knowledge-centre-content-renderer";
+import { KnowledgeCentreBlogShareControls } from "@/components/knowledge-centre/knowledge-centre-blog-share-controls";
 import { KnowledgeCentreReviewSection } from "@/components/knowledge-centre/knowledge-centre-review-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,9 @@ export default async function KnowledgeCentreBlogDetailPage({
   if (!blog) {
     notFound();
   }
+  const isRestrictedVisibility =
+    blog.visibilityScope === knowledgeCentreVisibility.SUBSCRIBER ||
+    blog.visibilityScope === knowledgeCentreVisibility.PRIVATE;
 
   return (
     <main className="flex-1 py-8 md:py-10">
@@ -91,7 +95,7 @@ export default async function KnowledgeCentreBlogDetailPage({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant={blog.visibilityScope === knowledgeCentreVisibility.SUBSCRIBER ? "warning" : "success"}>
+                  <Badge variant={isRestrictedVisibility ? "warning" : "success"}>
                     {getKnowledgeCentreVisibilityLabel(blog.visibilityScope)}
                   </Badge>
                   <Badge variant="secondary">{blog.subjectLabel}</Badge>
@@ -110,13 +114,24 @@ export default async function KnowledgeCentreBlogDetailPage({
                 </div>
               </div>
 
-              {blog.canEdit ? (
-                <Button asChild variant="outline">
-                  <Link href={knowledgeCentreBlogEditRoute(blog.blogId, { returnTo })}>
-                    Edit blog
-                  </Link>
-                </Button>
-              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {blog.canEdit ? (
+                  <Button asChild variant="outline">
+                    <Link href={knowledgeCentreBlogEditRoute(blog.blogId, { returnTo })}>
+                      Edit blog
+                    </Link>
+                  </Button>
+                ) : null}
+
+                <KnowledgeCentreBlogShareControls
+                  blogId={blog.blogId}
+                  blogTitle={blog.title}
+                  visibilityScope={blog.visibilityScope}
+                  canManageSharing={blog.canManageSharing}
+                  shareTargets={blog.shareTargets}
+                  activePrivateShares={blog.activePrivateShares}
+                />
+              </div>
             </div>
 
             {blog.tags.length > 0 ? (

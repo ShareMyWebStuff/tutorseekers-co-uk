@@ -1,11 +1,14 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getSessionMemberContext, type SessionMemberContext } from "@/lib/member/session-member";
 import { isKnowledgeCentreReviewer } from "@/lib/knowledge-centre/access";
 import {
   knowledgeCentreBlogSaveSchema,
+  knowledgeCentreBlogShareRevokeSchema,
+  knowledgeCentreBlogShareSchema,
   knowledgeCentreCourseSaveSchema,
   knowledgeCentreImageUploadRequestSchema,
   knowledgeCentreImageSearchSchema,
@@ -14,6 +17,8 @@ import {
   knowledgeCentreReviewSchema
 } from "@/lib/knowledge-centre/schema";
 import {
+  revokeKnowledgeCentrePrivateBlogShare,
+  shareKnowledgeCentreBlog,
   deleteKnowledgeCentreImage,
   requestKnowledgeCentreImageUpload,
   saveKnowledgeCentreBlog,
@@ -74,6 +79,15 @@ function toErrorMessage(error: unknown, fallback: string): string {
   }
 
   return error instanceof Error ? error.message : fallback;
+}
+
+function refreshKnowledgeCentreSurfaces(blogId?: number) {
+  revalidatePath("/knowledge-centre");
+  if (blogId) {
+    revalidatePath(`/knowledge-centre/blogs/${blogId}`);
+  }
+  revalidatePath("/member/messages");
+  revalidatePath("/", "layout");
 }
 
 async function requireKnowledgeCentreSession(): Promise<SessionMemberContext> {
@@ -174,6 +188,7 @@ export async function saveKnowledgeCentreBlogForSession(
     const sessionMember = await requireKnowledgeCentreSession();
     const parsed = knowledgeCentreBlogSaveSchema.parse(input);
     const blogId = await saveKnowledgeCentreBlog(parsed, sessionMember);
+    refreshKnowledgeCentreSurfaces(blogId);
     return {
       ok: true,
       blogId,
@@ -197,6 +212,7 @@ export async function saveKnowledgeCentreCourseForSession(
     const sessionMember = await requireKnowledgeCentreSession();
     const parsed = knowledgeCentreCourseSaveSchema.parse(input);
     const result = await saveKnowledgeCentreCourse(parsed, sessionMember);
+    refreshKnowledgeCentreSurfaces();
     return {
       ok: true,
       courseId: result.courseId,
@@ -290,6 +306,44 @@ export async function saveKnowledgeCentreCourseReviewReplyForSession(
     return {
       ok: false,
       message: toErrorMessage(error, "Unable to save reply.")
+    };
+  }
+}
+
+export async function shareKnowledgeCentreBlogForSession(
+  blogId: number,
+  input: unknown
+): Promise<KnowledgeCentreActionResult> {
+  try {
+    const sessionMember = await requireKnowledgeCentreSession();
+    const parsedBlogId = z.number().int().positive().parse(blogId);
+    const parsed = knowledgeCentreBlogShareSchema.parse(input);
+    await shareKnowledgeCentreBlog(parsedBlogId, parsed.recipientUserId, sessionMember);
+    refreshKnowledgeCentreSurfaces(parsedBlogId);
+    return { ok: true, message: "Blog shared." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: toErrorMessage(error, "Unable to share the blog.")
+    };
+  }
+}
+
+export async function revokeKnowledgeCentrePrivateBlogShareForSession(
+  blogId: number,
+  input: unknown
+): Promise<KnowledgeCentreActionResult> {
+  try {
+    const sessionMember = await requireKnowledgeCentreSession();
+    const parsedBlogId = z.number().int().positive().parse(blogId);
+    const parsed = knowledgeCentreBlogShareRevokeSchema.parse(input);
+    await revokeKnowledgeCentrePrivateBlogShare(parsedBlogId, parsed.sharedUserId, sessionMember);
+    refreshKnowledgeCentreSurfaces(parsedBlogId);
+    return { ok: true, message: "Private blog access revoked." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: toErrorMessage(error, "Unable to revoke blog access.")
     };
   }
 }

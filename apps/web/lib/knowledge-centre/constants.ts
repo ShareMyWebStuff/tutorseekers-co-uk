@@ -10,7 +10,8 @@ export type KnowledgeCentreSearchContentType =
 
 export const knowledgeCentreVisibility = {
   PUBLIC: "P",
-  SUBSCRIBER: "S"
+  SUBSCRIBER: "S",
+  PRIVATE: "R"
 } as const;
 
 export type KnowledgeCentreVisibilityScope =
@@ -66,7 +67,14 @@ export function isKnowledgeCentreImagePickerTarget(
 export function getKnowledgeCentreVisibilityLabel(
   value: KnowledgeCentreVisibilityScope
 ): string {
-  return value === knowledgeCentreVisibility.SUBSCRIBER ? "Subscriber only" : "Public";
+  switch (value) {
+    case knowledgeCentreVisibility.SUBSCRIBER:
+      return "Subscriber only";
+    case knowledgeCentreVisibility.PRIVATE:
+      return "Private";
+    default:
+      return "Public";
+  }
 }
 
 export function getKnowledgeCentrePublicationStatusLabel(

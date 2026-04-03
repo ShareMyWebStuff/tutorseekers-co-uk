@@ -36,6 +36,13 @@ export type KnowledgeCentreImageLibraryItem = {
   allowContent: boolean;
 };
 
+export type KnowledgeCentreBlogShareMember = {
+  userId: number;
+  label: string;
+  subtitle: string | null;
+  accountTypeLabel: string;
+};
+
 export type KnowledgeCentreBlogListItem = {
   blogId: number;
   title: string;
@@ -50,7 +57,9 @@ export type KnowledgeCentreBlogListItem = {
   course: { courseId: number; title: string } | null;
   canView: boolean;
   canEdit: boolean;
+  canManageSharing: boolean;
   createdByCurrentUser: boolean;
+  activePrivateShares: KnowledgeCentreBlogShareMember[];
 };
 
 export type KnowledgeCentreCourseListItem = {
@@ -164,8 +173,11 @@ export type KnowledgeCentreBlogDetailData = {
   averageRating: number;
   numberOfViews: number;
   canEdit: boolean;
+  canManageSharing: boolean;
   canReplyToReviews: boolean;
   canReview: boolean;
+  shareTargets: KnowledgeCentreBlogShareMember[];
+  activePrivateShares: KnowledgeCentreBlogShareMember[];
 };
 
 export type KnowledgeCentreCourseDetailBlogItem = {
@@ -196,4 +208,15 @@ export type KnowledgeCentreCourseDetailData = {
   canEdit: boolean;
   canReplyToReviews: boolean;
   canReview: boolean;
+};
+
+export type KnowledgeCentreSearchPageData = {
+  criteria: KnowledgeCentreSearchCriteria;
+  selectedSubject: KnowledgeCentreSubjectSelection | null;
+  levelOptions: KnowledgeCentreLevelOption[];
+  keywordInput: string;
+  blogResults: KnowledgeCentreBlogListItem[];
+  courseResults: KnowledgeCentreCourseListItem[];
+  canCreate: boolean;
+  blogShareTargets: KnowledgeCentreBlogShareMember[];
 };

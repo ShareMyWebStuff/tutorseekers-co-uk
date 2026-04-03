@@ -113,7 +113,11 @@ export const knowledgeCentreBlogSaveSchema = z
       .min(1, "Select at least one level.")
       .max(12, "Use no more than 12 levels."),
     tags: z.array(tagValueSchema).max(20, "Use no more than 20 tags."),
-    visibilityScope: z.enum([knowledgeCentreVisibility.PUBLIC, knowledgeCentreVisibility.SUBSCRIBER]),
+    visibilityScope: z.enum([
+      knowledgeCentreVisibility.PUBLIC,
+      knowledgeCentreVisibility.SUBSCRIBER,
+      knowledgeCentreVisibility.PRIVATE
+    ]),
     publicationStatus: z.enum([
       knowledgeCentrePublicationStatus.DRAFT,
       knowledgeCentrePublicationStatus.APPROVED
@@ -205,4 +209,12 @@ export const knowledgeCentreReviewSchema = z.object({
 
 export const knowledgeCentreReplySchema = z.object({
   comment: z.string().trim().min(2).max(2000)
+});
+
+export const knowledgeCentreBlogShareSchema = z.object({
+  recipientUserId: positiveInt
+});
+
+export const knowledgeCentreBlogShareRevokeSchema = z.object({
+  sharedUserId: positiveInt
 });

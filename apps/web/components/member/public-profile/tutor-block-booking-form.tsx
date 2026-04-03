@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 
 import { SLOT_DURATION_OPTIONS, WEEKDAY_OPTIONS } from "@/lib/member/availability-models";
 import { createBlockBookingRequestForSession } from "@/lib/member/public-tutor-actions";
+import type { BookingRequestLessonLocation } from "@/lib/member/booking-request-shared";
 import type { UserSubject } from "@/lib/member/subject-shared";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -30,6 +31,28 @@ type SubjectGroup = {
   subject: string;
   levels: Array<{ subLevelId: number; levelItem: string }>;
 };
+
+const LESSON_LOCATION_OPTIONS: Array<{
+  value: BookingRequestLessonLocation;
+  title: string;
+  description: string;
+}> = [
+  {
+    value: "tutorOffice",
+    title: "Tutors Office",
+    description: "The lessons will take place at the tutor's office."
+  },
+  {
+    value: "studentHome",
+    title: "Students Home",
+    description: "The tutor will travel to the student's home for the lessons."
+  },
+  {
+    value: "online",
+    title: "Online",
+    description: "The lessons will be held online."
+  }
+];
 
 function getTodayDateOnly(): string {
   return new Date().toISOString().slice(0, 10);
@@ -73,6 +96,7 @@ export function TutorBlockBookingForm({
   const [weekdays, setWeekdays] = useState<number[]>([1]);
   const [preferredStartTimeLocal, setPreferredStartTimeLocal] = useState("17:00");
   const [preferredEndTimeLocal, setPreferredEndTimeLocal] = useState("18:00");
+  const [lessonLocation, setLessonLocation] = useState<BookingRequestLessonLocation | null>(null);
   const [note, setNote] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -108,6 +132,7 @@ export function TutorBlockBookingForm({
           weekdays,
           preferredStartTimeLocal,
           preferredEndTimeLocal,
+          lessonLocation,
           note
         });
 
@@ -123,6 +148,7 @@ export function TutorBlockBookingForm({
         setWeekdays([1]);
         setPreferredStartTimeLocal("17:00");
         setPreferredEndTimeLocal("18:00");
+        setLessonLocation(null);
         setNote("");
       })();
     });
@@ -337,6 +363,29 @@ export function TutorBlockBookingForm({
       </div>
 
       <div className="space-y-2 rounded-3xl border border-[#d4dce4] bg-white p-5">
+        <div className="space-y-3">
+          <Label>Where should the lessons be held?</Label>
+          <div className="grid gap-3 md:grid-cols-3">
+            {LESSON_LOCATION_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setLessonLocation(option.value)}
+                disabled={isPending}
+                className={cn(
+                  "rounded-2xl border px-4 py-4 text-left transition",
+                  lessonLocation === option.value
+                    ? "border-[#1c4966] bg-[#eef5fb] shadow-sm"
+                    : "border-[#d4dce4] bg-white hover:border-[#1c4966] hover:bg-[#f8fafc]"
+                )}
+              >
+                <p className="text-sm font-semibold text-[#1c4966]">{option.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{option.description}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <Label htmlFor="block-booking-note">Message for the tutor</Label>
         <Textarea
           id="block-booking-note"

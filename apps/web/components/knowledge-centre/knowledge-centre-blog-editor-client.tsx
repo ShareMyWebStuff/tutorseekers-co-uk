@@ -83,7 +83,7 @@ type KnowledgeCentreBlogEditorDraft = {
   shortDescription: string;
   levelIds: number[];
   tagsInput: string;
-  visibilityScope: "P" | "S";
+  visibilityScope: "P" | "S" | "R";
   headerImageMediaId: number | null;
   courseId: number | null;
   courseSectionId: number | null;
@@ -263,7 +263,13 @@ export function KnowledgeCentreBlogEditorClient({
       setShortDescription(draft.shortDescription ?? "");
       setSelectedLevelIds(Array.isArray(draft.levelIds) ? draft.levelIds : []);
       setTagsInput(draft.tagsInput ?? "");
-      setVisibilityScope(draft.visibilityScope === "S" ? "S" : "P");
+      setVisibilityScope(
+        draft.visibilityScope === knowledgeCentreVisibility.SUBSCRIBER
+          ? knowledgeCentreVisibility.SUBSCRIBER
+          : draft.visibilityScope === knowledgeCentreVisibility.PRIVATE
+            ? knowledgeCentreVisibility.PRIVATE
+            : knowledgeCentreVisibility.PUBLIC
+      );
       setCourseId(draft.courseId ?? null);
       setCourseSectionId(draft.courseSectionId ?? null);
       setContent(draft.content ?? initialBlog.content);
@@ -596,7 +602,7 @@ export function KnowledgeCentreBlogEditorClient({
           Current status: {getKnowledgeCentrePublicationStatusLabel(initialBlog.publicationStatus)}
         </Badge>
         <Badge
-          variant={visibilityScope === knowledgeCentreVisibility.SUBSCRIBER ? "warning" : "success"}
+          variant={visibilityScope === knowledgeCentreVisibility.PUBLIC ? "success" : "warning"}
         >
           {getKnowledgeCentreVisibilityLabel(visibilityScope)}
         </Badge>
@@ -636,7 +642,7 @@ export function KnowledgeCentreBlogEditorClient({
             <Label>Visibility</Label>
             <Select
               value={visibilityScope}
-              onValueChange={(value) => setVisibilityScope(value as "P" | "S")}
+              onValueChange={(value) => setVisibilityScope(value as "P" | "S" | "R")}
             >
               <SelectTrigger>
                 <SelectValue />
@@ -644,6 +650,7 @@ export function KnowledgeCentreBlogEditorClient({
               <SelectContent>
                 <SelectItem value="P">Public / free</SelectItem>
                 <SelectItem value="S">Subscriber only</SelectItem>
+                <SelectItem value="R">Private</SelectItem>
               </SelectContent>
             </Select>
           </div>

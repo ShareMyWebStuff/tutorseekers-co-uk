@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
@@ -9,7 +10,10 @@ import {
   sendBookingRequestMessageForSession,
   updateBookingRequestProposalForSession
 } from "@/lib/member/booking-request-actions";
+import type { BookingRequestLessonLocation } from "@/lib/member/booking-request-shared";
+import { formatBookingRequestLessonLocationLabel } from "@/lib/member/booking-request-shared";
 import type { BookingRequestDetail } from "@/lib/member/booking-request-service";
+import { memberBookingRoute, memberRequestsRoute } from "@/lib/member/profile-routes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +33,30 @@ import { Textarea } from "@/components/ui/textarea";
 type MemberBookingRequestDetailProps = {
   request: BookingRequestDetail;
 };
+
+type ChangeRequestStep = "schedule" | "location" | "message";
+
+const CHANGE_REQUEST_LOCATION_OPTIONS: Array<{
+  value: BookingRequestLessonLocation;
+  title: string;
+  description: string;
+}> = [
+  {
+    value: "tutorOffice",
+    title: "Tutors Office",
+    description: "The lessons will take place at the tutor's office."
+  },
+  {
+    value: "studentHome",
+    title: "Students Home",
+    description: "The tutor will travel to the student's home for the lessons."
+  },
+  {
+    value: "online",
+    title: "Online",
+    description: "The lessons will be held online."
+  }
+];
 
 function getStatusVariant(request: BookingRequestDetail): "success" | "warning" | "secondary" {
   if (request.status === "accepted") {
@@ -100,9 +128,13 @@ export function MemberBookingRequestDetail({
   const [proposalRepeatUnit, setProposalRepeatUnit] = useState<"days" | "weeks">(
     request.proposal.repeatUnit ?? "weeks"
   );
+  const [proposalLessonLocation, setProposalLessonLocation] = useState<BookingRequestLessonLocation | null>(
+    request.proposal.lessonLocation
+  );
   const [proposalMessage, setProposalMessage] = useState("");
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [changeRequestOpen, setChangeRequestOpen] = useState(false);
+  const [changeRequestStep, setChangeRequestStep] = useState<ChangeRequestStep>("schedule");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -180,6 +212,12 @@ export function MemberBookingRequestDetail({
             </p>
             <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.timeRangeLabel}</p>
           </div>
+          <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              Location
+            </p>
+            <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.locationLabel}</p>
+          </div>
         </div>
 
         <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
@@ -192,6 +230,18 @@ export function MemberBookingRequestDetail({
         </div>
 
         <div className="flex flex-wrap gap-3">
+          {request.status === "accepted" ? (
+            <Button asChild type="button" variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
+              <Link
+                href={memberBookingRoute(request.blockBookingRequestId, {
+                  returnTo: memberRequestsRoute()
+                })}
+              >
+                Open Booking
+              </Link>
+            </Button>
+          ) : null}
+
           <Button
             type="button"
             variant="outline"
@@ -216,7 +266,10 @@ export function MemberBookingRequestDetail({
             type="button"
             variant="outline"
             className="border-[#c8d6e2] bg-white text-[#1c4966]"
-            onClick={() => setChangeRequestOpen(true)}
+            onClick={() => {
+              setChangeRequestStep("schedule");
+              setChangeRequestOpen(true);
+            }}
             disabled={isPending || !request.canUpdateProposal}
           >
             Change Request
@@ -313,141 +366,212 @@ export function MemberBookingRequestDetail({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={changeRequestOpen} onOpenChange={setChangeRequestOpen}>
+      <Dialog
+        open={changeRequestOpen}
+        onOpenChange={(nextOpen) => {
+          setChangeRequestOpen(nextOpen);
+          if (!nextOpen) {
+            setChangeRequestStep("schedule");
+          }
+        }}
+      >
         <DialogContent className="max-w-3xl border-[#d4dce4] bg-white">
           <DialogHeader>
             <DialogTitle className="text-[#1c4966]">Change Request</DialogTitle>
             <DialogDescription>
-              {request.currentUserRole === "tutor"
-                ? "Suggest different dates or times and send them back."
-                : "Edit the requested lesson pattern and send the update back."}
+              {changeRequestStep === "schedule"
+                ? request.currentUserRole === "tutor"
+                  ? "Suggest different dates or times for the booking."
+                  : "Edit the requested lesson pattern before sending the update back."
+                : changeRequestStep === "location"
+                  ? "Choose where the lessons should be held."
+                  : "Add the message that will be sent with the updated proposal."}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="proposal-start-date">Start date</Label>
-                <Input
-                  id="proposal-start-date"
-                  type="date"
-                  value={proposalStartDate}
-                  onChange={(event) => setProposalStartDate(event.target.value)}
-                  disabled={isPending}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="proposal-end-date">End date</Label>
-                <Input
-                  id="proposal-end-date"
-                  type="date"
-                  value={proposalEndDate}
-                  onChange={(event) => setProposalEndDate(event.target.value)}
-                  disabled={isPending || (proposalRepeatEnabled && proposalNoEndDate)}
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="proposal-start-time">Start time</Label>
-                <Input
-                  id="proposal-start-time"
-                  type="time"
-                  value={proposalStartTime}
-                  onChange={(event) => setProposalStartTime(event.target.value)}
-                  disabled={isPending}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="proposal-end-time">End time</Label>
-                <Input
-                  id="proposal-end-time"
-                  type="time"
-                  value={proposalEndTime}
-                  onChange={(event) => setProposalEndTime(event.target.value)}
-                  disabled={isPending}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-3 rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-              <label className="flex items-center gap-2 text-sm font-medium text-[#1c4966]">
-                <input
-                  type="checkbox"
-                  checked={proposalRepeatEnabled}
-                  onChange={(event) => {
-                    const nextValue = event.target.checked;
-                    setProposalRepeatEnabled(nextValue);
-                    if (!nextValue) {
-                      setProposalNoEndDate(false);
-                      setProposalEndDate("");
-                    }
-                  }}
-                  disabled={isPending}
-                />
-                Repeat lesson
-              </label>
-
-              {proposalRepeatEnabled ? (
-                <div className="space-y-4">
+            {changeRequestStep === "schedule" ? (
+              <>
+                <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="proposal-repeat-every">Repeat every</Label>
+                    <Label htmlFor="proposal-start-date">Start date</Label>
                     <Input
-                      id="proposal-repeat-every"
-                      type="number"
-                      min={1}
-                      max={52}
-                      value={proposalRepeatEveryWeeks}
-                      onChange={(event) => setProposalRepeatEveryWeeks(event.target.value)}
+                      id="proposal-start-date"
+                      type="date"
+                      value={proposalStartDate}
+                      onChange={(event) => setProposalStartDate(event.target.value)}
                       disabled={isPending}
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="proposal-end-date">End date</Label>
+                    <Input
+                      id="proposal-end-date"
+                      type="date"
+                      value={proposalEndDate}
+                      onChange={(event) => setProposalEndDate(event.target.value)}
+                      disabled={isPending || (proposalRepeatEnabled && proposalNoEndDate)}
+                    />
+                  </div>
+                </div>
 
-                  <RadioGroup
-                    value={proposalRepeatUnit}
-                    onValueChange={(value) => setProposalRepeatUnit(value as "days" | "weeks")}
-                    className="grid gap-3 sm:grid-cols-2"
-                  >
-                    <label className="flex items-center gap-3 rounded-2xl border border-[#d4dce4] bg-white px-4 py-3 text-sm text-[#1c4966]">
-                      <RadioGroupItem value="days" />
-                      <span>Every n days</span>
-                    </label>
-                    <label className="flex items-center gap-3 rounded-2xl border border-[#d4dce4] bg-white px-4 py-3 text-sm text-[#1c4966]">
-                      <RadioGroupItem value="weeks" />
-                      <span>Every n weeks</span>
-                    </label>
-                  </RadioGroup>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="proposal-start-time">Start time</Label>
+                    <Input
+                      id="proposal-start-time"
+                      type="time"
+                      value={proposalStartTime}
+                      onChange={(event) => setProposalStartTime(event.target.value)}
+                      disabled={isPending}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="proposal-end-time">End time</Label>
+                    <Input
+                      id="proposal-end-time"
+                      type="time"
+                      value={proposalEndTime}
+                      onChange={(event) => setProposalEndTime(event.target.value)}
+                      disabled={isPending}
+                    />
+                  </div>
+                </div>
 
-                  <label className="flex items-center gap-2 pb-2 text-sm text-muted-foreground">
+                <div className="space-y-3 rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+                  <label className="flex items-center gap-2 text-sm font-medium text-[#1c4966]">
                     <input
                       type="checkbox"
-                      checked={proposalNoEndDate}
+                      checked={proposalRepeatEnabled}
                       onChange={(event) => {
-                        setProposalNoEndDate(event.target.checked);
-                        if (event.target.checked) {
+                        const nextValue = event.target.checked;
+                        setProposalRepeatEnabled(nextValue);
+                        if (!nextValue) {
+                          setProposalNoEndDate(false);
                           setProposalEndDate("");
                         }
                       }}
                       disabled={isPending}
                     />
-                    No end date
+                    Repeat lesson
                   </label>
-                </div>
-              ) : null}
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="proposal-message">Message for the other person</Label>
-              <Textarea
-                id="proposal-message"
-                value={proposalMessage}
-                onChange={(event) => setProposalMessage(event.target.value)}
-                placeholder="Explain what changed about the proposed lesson schedule."
-                rows={4}
-                disabled={isPending}
-              />
-            </div>
+                  {proposalRepeatEnabled ? (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="proposal-repeat-every">Repeat every</Label>
+                        <Input
+                          id="proposal-repeat-every"
+                          type="number"
+                          min={1}
+                          max={52}
+                          value={proposalRepeatEveryWeeks}
+                          onChange={(event) => setProposalRepeatEveryWeeks(event.target.value)}
+                          disabled={isPending}
+                        />
+                      </div>
+
+                      <RadioGroup
+                        value={proposalRepeatUnit}
+                        onValueChange={(value) => setProposalRepeatUnit(value as "days" | "weeks")}
+                        className="grid gap-3 sm:grid-cols-2"
+                      >
+                        <label className="flex items-center gap-3 rounded-2xl border border-[#d4dce4] bg-white px-4 py-3 text-sm text-[#1c4966]">
+                          <RadioGroupItem value="days" />
+                          <span>Every n days</span>
+                        </label>
+                        <label className="flex items-center gap-3 rounded-2xl border border-[#d4dce4] bg-white px-4 py-3 text-sm text-[#1c4966]">
+                          <RadioGroupItem value="weeks" />
+                          <span>Every n weeks</span>
+                        </label>
+                      </RadioGroup>
+
+                      <label className="flex items-center gap-2 pb-2 text-sm text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={proposalNoEndDate}
+                          onChange={(event) => {
+                            setProposalNoEndDate(event.target.checked);
+                            if (event.target.checked) {
+                              setProposalEndDate("");
+                            }
+                          }}
+                          disabled={isPending}
+                        />
+                        No end date
+                      </label>
+                    </div>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+
+            {changeRequestStep === "location" ? (
+              <div className="grid gap-3 sm:grid-cols-3">
+                {CHANGE_REQUEST_LOCATION_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={
+                      proposalLessonLocation === option.value
+                        ? "rounded-2xl border border-[#1c4966] bg-[#eef5fb] px-4 py-4 text-left shadow-sm transition"
+                        : "rounded-2xl border border-[#c8d6e2] bg-white px-4 py-4 text-left transition hover:border-[#1c4966] hover:bg-[#f8fafc]"
+                    }
+                    onClick={() => {
+                      setProposalLessonLocation(option.value);
+                      setErrorMessage(null);
+                    }}
+                    disabled={isPending}
+                  >
+                    <p className="text-sm font-semibold text-[#1c4966]">{option.title}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{option.description}</p>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {changeRequestStep === "message" ? (
+              <>
+                <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4 text-sm text-[#1c4966]">
+                  <p className="font-semibold">Updated proposal summary</p>
+                  <div className="mt-3 space-y-2 text-muted-foreground">
+                    <p>
+                      <span className="font-medium text-[#1c4966]">Start date:</span> {proposalStartDate || "Not set"}
+                    </p>
+                    <p>
+                      <span className="font-medium text-[#1c4966]">End date:</span>{" "}
+                      {proposalRepeatEnabled
+                        ? proposalNoEndDate
+                          ? "Open ended"
+                          : (proposalEndDate || "Not set")
+                        : (proposalEndDate || "One-off lesson")}
+                    </p>
+                    <p>
+                      <span className="font-medium text-[#1c4966]">Time:</span>{" "}
+                      {proposalStartTime && proposalEndTime
+                        ? `${proposalStartTime} - ${proposalEndTime}`
+                        : "Not set"}
+                    </p>
+                    <p>
+                      <span className="font-medium text-[#1c4966]">Location:</span>{" "}
+                      {formatBookingRequestLessonLocationLabel(proposalLessonLocation)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="proposal-message">Message for the other person</Label>
+                  <Textarea
+                    id="proposal-message"
+                    value={proposalMessage}
+                    onChange={(event) => setProposalMessage(event.target.value)}
+                    placeholder="Explain what changed about the proposed lesson schedule."
+                    rows={4}
+                    disabled={isPending}
+                  />
+                </div>
+              </>
+            ) : null}
           </div>
 
           <DialogFooter>
@@ -455,38 +579,100 @@ export function MemberBookingRequestDetail({
               type="button"
               variant="outline"
               className="border-[#c8d6e2] bg-white text-[#1c4966]"
-              onClick={() => setChangeRequestOpen(false)}
+              onClick={() => {
+                if (changeRequestStep === "schedule") {
+                  setChangeRequestOpen(false);
+                  return;
+                }
+
+                if (changeRequestStep === "location") {
+                  setChangeRequestStep("schedule");
+                  return;
+                }
+
+                setChangeRequestStep("location");
+              }}
               disabled={isPending}
             >
-              Close
+              {changeRequestStep === "schedule" ? "Close" : "Back"}
             </Button>
 
-            <Button
-              type="button"
-              disabled={isPending || !request.canUpdateProposal}
-              onClick={() =>
-                handleServerResult(
-                  () =>
-                    updateBookingRequestProposalForSession(request.blockBookingRequestId, {
-                      preferredStartDate: proposalStartDate,
-                      preferredEndDate: proposalEndDate,
-                      noEndDate: proposalNoEndDate,
-                      preferredStartTimeLocal: proposalStartTime,
-                      preferredEndTimeLocal: proposalEndTime,
-                      repeatEnabled: proposalRepeatEnabled,
-                      repeatEveryWeeks: proposalRepeatEveryWeeks,
-                      repeatUnit: proposalRepeatEnabled ? proposalRepeatUnit : null,
-                      message: proposalMessage
-                    }),
-                  () => {
-                    setProposalMessage("");
-                    setChangeRequestOpen(false);
+            {changeRequestStep === "schedule" ? (
+              <Button
+                type="button"
+                disabled={isPending || !request.canUpdateProposal}
+                onClick={() => {
+                  if (proposalStartDate.trim().length === 0) {
+                    setErrorMessage("Choose a start date before continuing.");
+                    return;
                   }
-                )
-              }
-            >
-              {isPending ? "Saving..." : "Send updated proposal"}
-            </Button>
+
+                  if (proposalStartTime.trim().length === 0 || proposalEndTime.trim().length === 0) {
+                    setErrorMessage("Choose the lesson start and end time before continuing.");
+                    return;
+                  }
+
+                  if (proposalRepeatEnabled && !proposalNoEndDate && proposalEndDate.trim().length === 0) {
+                    setErrorMessage("Choose an end date or select no end date.");
+                    return;
+                  }
+
+                  setErrorMessage(null);
+                  setChangeRequestStep("location");
+                }}
+              >
+                Continue
+              </Button>
+            ) : null}
+
+            {changeRequestStep === "location" ? (
+              <Button
+                type="button"
+                disabled={isPending || !request.canUpdateProposal}
+                onClick={() => {
+                  if (!proposalLessonLocation) {
+                    setErrorMessage("Choose where the lesson should be held.");
+                    return;
+                  }
+
+                  setErrorMessage(null);
+                  setChangeRequestStep("message");
+                }}
+              >
+                Continue
+              </Button>
+            ) : null}
+
+            {changeRequestStep === "message" ? (
+              <Button
+                type="button"
+                disabled={isPending || !request.canUpdateProposal}
+                onClick={() =>
+                  handleServerResult(
+                    () =>
+                      updateBookingRequestProposalForSession(request.blockBookingRequestId, {
+                        preferredStartDate: proposalStartDate,
+                        preferredEndDate: proposalEndDate,
+                        noEndDate: proposalNoEndDate,
+                        preferredStartTimeLocal: proposalStartTime,
+                        preferredEndTimeLocal: proposalEndTime,
+                        repeatEnabled: proposalRepeatEnabled,
+                        repeatEveryWeeks: proposalRepeatEveryWeeks,
+                        repeatUnit: proposalRepeatEnabled ? proposalRepeatUnit : null,
+                        lessonLocation: proposalLessonLocation,
+                        message: proposalMessage
+                      }),
+                    () => {
+                      setProposalMessage("");
+                      setChangeRequestStep("schedule");
+                      setChangeRequestOpen(false);
+                    }
+                  )
+                }
+              >
+                {isPending ? "Saving..." : "Send updated proposal"}
+              </Button>
+            ) : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>

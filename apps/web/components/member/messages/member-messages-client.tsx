@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { FaArrowLeft, FaEnvelope, FaTrash } from "react-icons/fa";
 
 import {
@@ -32,6 +32,48 @@ type StatusState = {
   ok: boolean;
   message: string;
 } | null;
+
+const MESSAGE_LINK_PATTERN = /(https?:\/\/[^\s]+|\/(?:knowledge-centre|member)\/[^\s]+)/g;
+
+function renderMessageWithLinks(message: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+
+  for (const match of message.matchAll(MESSAGE_LINK_PATTERN)) {
+    const href = match[0];
+    const index = match.index ?? 0;
+
+    if (index > lastIndex) {
+      parts.push(message.slice(lastIndex, index));
+    }
+
+    parts.push(
+      href.startsWith("/") ? (
+        <Link key={`${href}-${index}`} href={href} className="font-medium text-[#1c4966] underline">
+          {href}
+        </Link>
+      ) : (
+        <a
+          key={`${href}-${index}`}
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-[#1c4966] underline"
+        >
+          {href}
+        </a>
+      )
+    );
+
+    lastIndex = index + href.length;
+  }
+
+  if (lastIndex < message.length) {
+    parts.push(message.slice(lastIndex));
+  }
+
+  return parts;
+}
 
 export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
   const router = useRouter();
@@ -246,9 +288,9 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
                             </div>
                           </div>
 
-                          <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground">
-                            {message.message}
-                          </p>
+                          <div className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground">
+                            {renderMessageWithLinks(message.message)}
+                          </div>
                         </div>
                       ))}
                     </div>

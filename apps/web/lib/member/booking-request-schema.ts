@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { parseDateOnly, parseTimeLocal } from "@/lib/member/availability-time";
-import type { BookingRequestRepeatUnit } from "@/lib/member/booking-request-shared";
+import type {
+  BookingRequestLessonLocation,
+  BookingRequestRepeatUnit
+} from "@/lib/member/booking-request-shared";
 
 function optionalDateField() {
   return z
@@ -22,6 +25,16 @@ const repeatUnitField = z
   .optional()
   .default(null);
 
+const lessonLocationField = z.enum([
+  "tutorOffice",
+  "studentHome",
+  "online"
+] satisfies [
+  BookingRequestLessonLocation,
+  BookingRequestLessonLocation,
+  BookingRequestLessonLocation
+]);
+
 const bookingRequestProposalBaseSchema = z.object({
   preferredStartDate: z.string().trim().min(1, "Select a start date."),
   preferredEndDate: optionalDateField(),
@@ -34,7 +47,8 @@ const bookingRequestProposalBaseSchema = z.object({
     .int("Enter a whole number.")
     .min(1, "Repeat interval must be at least 1.")
     .max(52, "Repeat interval cannot exceed 52."),
-  repeatUnit: repeatUnitField
+  repeatUnit: repeatUnitField,
+  lessonLocation: lessonLocationField
 });
 
 export const publicBookingRequestSchema = z
@@ -51,6 +65,7 @@ export const publicBookingRequestSchema = z
     repeatEndDate: optionalDateField(),
     preferredStartTimeLocal: z.string().trim(),
     preferredEndTimeLocal: z.string().trim(),
+    lessonLocation: lessonLocationField,
     message: z
       .string()
       .trim()

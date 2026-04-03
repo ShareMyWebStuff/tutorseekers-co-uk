@@ -85,7 +85,7 @@ export default async function KnowledgeCentrePage({
             Knowledge Centre
           </h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Find learning content by subject, level, and tag keywords. Knowledge Centre content can be public or subscriber-only, and courses go live only after admin review.
+            Find learning content by subject, level, and tag keywords. Knowledge Centre content can be public, subscriber-only, or shared privately, and courses go live only after admin review.
           </p>
         </div>
 
@@ -125,6 +125,7 @@ export default async function KnowledgeCentrePage({
                   <KnowledgeCentreBlogCard
                     key={blog.blogId}
                     blog={blog}
+                    shareTargets={pageData.blogShareTargets}
                     returnToHref={returnToHref}
                   />
                 ))}

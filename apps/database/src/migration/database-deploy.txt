@@ -118,3 +118,8 @@
 170 | tables | mail | message-blocked-users | 00001-create-table |  | Y | 
 186 | tables | user | user-block-booking-request-message | 00001-create-table |  | Y | 
 190 | tables | user | user-profile-visits | 00001-create-table |  | Y | 
+191 | tables | user | user-block-booking-request | 00002-add-booking-fields |  | Y | 
+192 | tables | user | user-lesson-booking | 00002-add-booking-series-fields |  | Y | 
+193 | tables | user | knowledge-centre-blog | 00002-add-private-sharing |  | Y | 
+194 | tables | user | user-lesson-booking-homework-message | 00001-create-table |  | Y | 
+195 | tables | user | user-block-booking-request | 00003-add-lesson-location |  | Y | 

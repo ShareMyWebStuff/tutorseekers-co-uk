@@ -48,6 +48,10 @@ function getValidationMessage(error: ZodError, fallbackMessage: string): string 
     return "Choose a valid lesson time.";
   }
 
+  if (firstPathSegment === "lessonLocation") {
+    return "Choose where the lesson should be held.";
+  }
+
   if (firstPathSegment === "message") {
     return "Add a short message for the tutor.";
   }
@@ -195,6 +199,7 @@ export async function updateBookingRequestProposalForSession(
       preferredEndTimeLocal: parsed.data.preferredEndTimeLocal,
       repeatEveryWeeks: parsed.data.repeatEnabled ? parsed.data.repeatEveryWeeks : 1,
       repeatUnit,
+      lessonLocation: parsed.data.lessonLocation,
       message: parsed.data.message
     });
 

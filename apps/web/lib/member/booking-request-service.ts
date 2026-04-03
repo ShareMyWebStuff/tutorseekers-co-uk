@@ -16,19 +16,34 @@ import {
   BOOKING_REQUEST_OPEN_ENDED_HORIZON_DAYS,
   buildBookingRequestOccurrencesForRange,
   formatBookingRequestDateRange,
+  formatBookingRequestLessonLocationLabel,
   formatBookingRequestRepeatLabel,
   formatBookingRequestScheduleSummary,
   formatBookingRequestTimeRange,
+  fromBookingRequestLessonLocationCode,
   fromBookingRequestRepeatUnitCode,
   fromBookingRequestStatusCode,
+  toBookingRequestLessonLocationCode,
   toBookingRequestRepeatUnitCode,
   toBookingRequestStatusCode,
+  type BookingRequestLessonLocation,
   type BookingRequestParticipantRole,
   type BookingRequestProposal,
   type BookingRequestRepeatUnit,
   type BookingRequestStatus
 } from "@/lib/member/booking-request-shared";
-import { membersTutorProfileRoute } from "@/lib/member/profile-routes";
+import {
+  type AcceptedBookingPersistenceSource,
+  getAcceptedBookingDefaultName,
+  getAcceptedBookingGenerationEndDate,
+  mapAcceptedBookingPersistenceRow,
+  syncAcceptedBookingLessons
+} from "@/lib/member/bookings-sync";
+import {
+  memberBookingRoute,
+  memberScheduleRoute,
+  membersTutorProfileRoute
+} from "@/lib/member/profile-routes";
 
 type BookingRequestRow = DbRow & {
   blockBookingRequestId?: unknown;
@@ -48,7 +63,10 @@ type BookingRequestRow = DbRow & {
   weekdayMask?: unknown;
   repeatEveryWeeks?: unknown;
   repeatUnit?: unknown;
+  lessonLocation?: unknown;
   note?: unknown;
+  bookingName?: unknown;
+  lessonsGeneratedUntilDate?: unknown;
   actionRequiredUserId?: unknown;
   requesterUnreadCount?: unknown;
   tutorUnreadCount?: unknown;
@@ -94,6 +112,8 @@ type TutorIdentityRow = DbRow & {
 
 type DiaryLessonRow = DbRow & {
   lessonBookingId?: unknown;
+  blockBookingRequestId?: unknown;
+  bookingName?: unknown;
   tutorUserId?: unknown;
   requesterUserId?: unknown;
   bookedStartUtc?: unknown;
@@ -158,6 +178,7 @@ export type BookingRequestDetail = {
   dateRangeLabel: string;
   repeatLabel: string;
   timeRangeLabel: string;
+  locationLabel: string;
   scheduleSummary: string;
   messages: BookingRequestMessageItem[];
 };
@@ -192,7 +213,8 @@ export type MemberDiaryEntry = {
   counterpartName: string;
   sourceLabel: string;
   note: string | null;
-  requestHref: string | null;
+  detailsHref: string | null;
+  detailsLabel: string | null;
 };
 
 export type MemberDiaryDay = {
@@ -233,6 +255,7 @@ export type CreateBookingRequestInput = {
   preferredEndTimeLocal: string;
   repeatEveryWeeks?: number | null;
   repeatUnit?: BookingRequestRepeatUnit | null;
+  lessonLocation: BookingRequestLessonLocation;
   message: string;
 };
 
@@ -247,6 +270,7 @@ export type UpdateBookingRequestProposalInput = {
   preferredEndTimeLocal: string;
   repeatEveryWeeks?: number | null;
   repeatUnit?: BookingRequestRepeatUnit | null;
+  lessonLocation: BookingRequestLessonLocation;
   message?: string | null;
 };
 
@@ -456,7 +480,8 @@ function mapProposal(row: BookingRequestRow): BookingRequestProposal {
     preferredEndTimeLocal: toText(row.preferredEndTimeLocal).slice(0, 5),
     weekdayMask,
     repeatEveryWeeks: normalizeRepeatEveryWeeks(toPositiveInteger(row.repeatEveryWeeks)),
-    repeatUnit
+    repeatUnit,
+    lessonLocation: fromBookingRequestLessonLocationCode(row.lessonLocation)
   };
 }
 
@@ -576,6 +601,7 @@ function mapDetail(
     dateRangeLabel: formatBookingRequestDateRange(proposal),
     repeatLabel: formatBookingRequestRepeatLabel(proposal),
     timeRangeLabel: formatBookingRequestTimeRange(proposal),
+    locationLabel: formatBookingRequestLessonLocationLabel(proposal.lessonLocation),
     scheduleSummary: formatBookingRequestScheduleSummary(proposal),
     messages
   };
@@ -614,6 +640,7 @@ async function loadBookingRequestRowsForUser(userId: number): Promise<BookingReq
         request.weekdayMask,
         request.repeatEveryWeeks,
         request.repeatUnit,
+        request.lessonLocation,
         request.note,
         request.actionRequiredUserId,
         request.requesterUnreadCount,
@@ -782,8 +809,13 @@ export async function createBookingRequest(input: CreateBookingRequestInput): Pr
   const trimmedMessage = toText(input.message);
   const repeatEveryWeeks = normalizeRepeatEveryWeeks(input.repeatEveryWeeks ?? null);
   const repeatUnitCode = toBookingRequestRepeatUnitCode(input.repeatUnit ?? null);
+  const lessonLocationCode = toBookingRequestLessonLocationCode(input.lessonLocation);
   const weekdayMask = weekdayMaskFromWeekdays(input.weekdays);
   const connection = await getPool().getConnection();
+
+  if (!lessonLocationCode) {
+    throw new Error("Choose where the lesson should be held.");
+  }
 
   try {
     await connection.beginTransaction();
@@ -807,13 +839,14 @@ export async function createBookingRequest(input: CreateBookingRequestInput): Pr
           preferredEndTimeLocal,
           repeatEveryWeeks,
           repeatUnit,
+          lessonLocation,
           note,
           actionRequiredUserId,
           requesterUnreadCount,
           tutorUnreadCount,
           lastMessagePreview,
           lastMessageAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'P', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, CURRENT_TIMESTAMP)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'P', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, CURRENT_TIMESTAMP)
       `,
       [
         input.tutorUserId,
@@ -831,6 +864,7 @@ export async function createBookingRequest(input: CreateBookingRequestInput): Pr
         input.preferredEndTimeLocal,
         repeatEveryWeeks,
         repeatUnitCode,
+        lessonLocationCode,
         trimmedMessage,
         input.tutorUserId,
         buildLastMessagePreview(trimmedMessage)
@@ -939,6 +973,7 @@ export async function updateBookingRequestProposal(input: UpdateBookingRequestPr
     const weekdayMask = weekdayMaskFromWeekdays(input.weekdays);
     const repeatEveryWeeks = normalizeRepeatEveryWeeks(input.repeatEveryWeeks ?? null);
     const repeatUnitCode = toBookingRequestRepeatUnitCode(input.repeatUnit ?? null);
+    const lessonLocationCode = toBookingRequestLessonLocationCode(input.lessonLocation);
     const trimmedMessage =
       toNullableText(input.message) ?? getProposalMessageFallback(getCurrentUserRole(requestRow, input.actorUserId));
     const durationMinutes = minutesBetweenTimes(
@@ -949,6 +984,10 @@ export async function updateBookingRequestProposal(input: UpdateBookingRequestPr
     const otherUserId = getOtherParticipantUserId(requestRow, input.actorUserId);
     const currentUserUnreadColumn = getCurrentUserUnreadColumn(currentRole);
     const receiverUnreadColumn = getReceiverUnreadColumn(currentRole);
+
+    if (!lessonLocationCode) {
+      throw new Error("Choose where the lesson should be held.");
+    }
 
     await connection.execute(
       `
@@ -962,6 +1001,7 @@ export async function updateBookingRequestProposal(input: UpdateBookingRequestPr
             weekdayMask = ?,
             repeatEveryWeeks = ?,
             repeatUnit = ?,
+            lessonLocation = ?,
             note = ?,
             ${currentUserUnreadColumn} = 0,
             ${receiverUnreadColumn} = ${receiverUnreadColumn} + 1,
@@ -980,6 +1020,7 @@ export async function updateBookingRequestProposal(input: UpdateBookingRequestPr
         weekdayMask,
         repeatEveryWeeks,
         repeatUnitCode,
+        lessonLocationCode,
         trimmedMessage,
         otherUserId,
         buildLastMessagePreview(trimmedMessage),
@@ -1028,16 +1069,28 @@ export async function acceptBookingRequest(input: {
       throw new Error("Only the other person can confirm the latest booking request or proposal.");
     }
 
+    const acceptedBooking = mapAcceptedBookingPersistenceRow(
+      requestRow as AcceptedBookingPersistenceSource
+    );
+    if (!acceptedBooking) {
+      throw new Error("Booking request details are incomplete.");
+    }
+
     const currentRole = getCurrentUserRole(requestRow, input.actorUserId);
     const currentUserUnreadColumn = getCurrentUserUnreadColumn(currentRole);
     const receiverUnreadColumn = getReceiverUnreadColumn(currentRole);
     const acceptanceMessage = "Booking request accepted. Lessons have been scheduled.";
+    const bookingName = await getAcceptedBookingDefaultName(connection, acceptedBooking);
+    const generateUntilDate =
+      acceptedBooking.lessonsGeneratedUntilDate ?? getAcceptedBookingGenerationEndDate(acceptedBooking);
 
     await connection.execute(
       `
         UPDATE user_block_booking_request
         SET bookingStatus = 'A',
             acceptedAt = CURRENT_TIMESTAMP,
+            bookingName = ?,
+            lessonsGeneratedUntilDate = ?,
             actionRequiredUserId = NULL,
             ${currentUserUnreadColumn} = 0,
             ${receiverUnreadColumn} = ${receiverUnreadColumn} + 1,
@@ -1045,8 +1098,18 @@ export async function acceptBookingRequest(input: {
             lastMessageAt = CURRENT_TIMESTAMP
         WHERE blockBookingRequestId = ?
       `,
-      [acceptanceMessage, input.blockBookingRequestId]
+      [bookingName, generateUntilDate, acceptanceMessage, input.blockBookingRequestId]
     );
+
+    await syncAcceptedBookingLessons(connection, {
+      booking: {
+        ...acceptedBooking,
+        bookingName,
+        lessonsGeneratedUntilDate: generateUntilDate
+      },
+      actorUserId: input.actorUserId,
+      generateUntilDate
+    });
 
     await appendRequestMessage(connection, input.blockBookingRequestId, input.actorUserId, acceptanceMessage);
     await appendRequestHistory(
@@ -1316,6 +1379,7 @@ async function loadAcceptedBookingRequestRowsForTutors(
         request.weekdayMask,
         request.repeatEveryWeeks,
         request.repeatUnit,
+        request.lessonLocation,
         settings.timeZone AS tutorTimeZone,
         tutorDetails.preferredName AS tutorPreferredName,
         tutorDetails.firstname AS tutorFirstname,
@@ -1333,6 +1397,11 @@ async function loadAcceptedBookingRequestRowsForTutors(
       LEFT JOIN user_tutor_availability_setting settings ON settings.userId = request.tutorUserId
       WHERE request.bookingStatus = 'A'
         AND request.tutorUserId IN (${tutorUserIds.map(() => "?").join(", ")})
+        AND NOT EXISTS (
+          SELECT 1
+          FROM user_lesson_booking lesson
+          WHERE lesson.blockBookingRequestId = request.blockBookingRequestId
+        )
         AND request.preferredStartDate <= ?
         AND (
           request.noEndDate = 1
@@ -1420,6 +1489,8 @@ export async function getMemberDiaryPageData(
     `
       SELECT
         booking.lessonBookingId,
+        booking.blockBookingRequestId,
+        request.bookingName,
         booking.tutorUserId,
         booking.requesterUserId,
         booking.bookedStartUtc,
@@ -1440,6 +1511,7 @@ export async function getMemberDiaryPageData(
       INNER JOIN user requester ON requester.userId = booking.requesterUserId
       LEFT JOIN user_details requesterDetails ON requesterDetails.userId = requester.userId
       LEFT JOIN user_tutor_availability_setting settings ON settings.userId = booking.tutorUserId
+      LEFT JOIN user_block_booking_request request ON request.blockBookingRequestId = booking.blockBookingRequestId
       WHERE booking.cancelledAt IS NULL
         AND (booking.tutorUserId = ? OR booking.requesterUserId = ?)
         AND booking.bookedEndUtc > ?
@@ -1464,7 +1536,9 @@ export async function getMemberDiaryPageData(
         request.weekdayMask,
         request.repeatEveryWeeks,
         request.repeatUnit,
+        request.lessonLocation,
         request.note,
+        request.bookingName,
         settings.timeZone AS tutorTimeZone,
         tutorDetails.preferredName AS tutorPreferredName,
         tutorDetails.firstname AS tutorFirstname,
@@ -1482,6 +1556,11 @@ export async function getMemberDiaryPageData(
       LEFT JOIN user_tutor_availability_setting settings ON settings.userId = request.tutorUserId
       WHERE request.bookingStatus = 'A'
         AND (request.tutorUserId = ? OR request.requesterUserId = ?)
+        AND NOT EXISTS (
+          SELECT 1
+          FROM user_lesson_booking lesson
+          WHERE lesson.blockBookingRequestId = request.blockBookingRequestId
+        )
         AND request.preferredStartDate <= ?
         AND (
           request.noEndDate = 1
@@ -1497,6 +1576,7 @@ export async function getMemberDiaryPageData(
 
   for (const row of directBookingRows) {
     const lessonBookingId = toPositiveInteger(row.lessonBookingId);
+    const blockBookingRequestId = toPositiveInteger(row.blockBookingRequestId);
     const tutorUserId = toPositiveInteger(row.tutorUserId);
     const requesterUserId = toPositiveInteger(row.requesterUserId);
     const bookedStartUtc = toDate(row.bookedStartUtc);
@@ -1532,11 +1612,14 @@ export async function getMemberDiaryPageData(
       weekdayLabel: formatWeekdayLabel(localStart.date),
       startTimeLocal: localStart.time,
       endTimeLocal: localEnd.time,
-      title: "Lesson booking",
+      title: toNullableText(row.bookingName) ?? "Lesson booking",
       counterpartName,
-      sourceLabel: "Direct booking",
+      sourceLabel: blockBookingRequestId ? "Accepted booking" : "Direct booking",
       note: toNullableText(row.note),
-      requestHref: null
+      detailsHref: blockBookingRequestId
+        ? memberBookingRoute(blockBookingRequestId, { returnTo: memberScheduleRoute() })
+        : null,
+      detailsLabel: blockBookingRequestId ? "Open booking" : null
     });
   }
 
@@ -1576,11 +1659,12 @@ export async function getMemberDiaryPageData(
         weekdayLabel: formatWeekdayLabel(localStart.date),
         startTimeLocal: localStart.time,
         endTimeLocal: localEnd.time,
-        title: "Booking request lesson",
+        title: toNullableText(row.bookingName) ?? "Accepted booking",
         counterpartName,
-        sourceLabel: "Accepted request",
+        sourceLabel: "Accepted booking",
         note: toNullableText(row.note),
-        requestHref: `/member/requests?request=${blockBookingRequestId}`
+        detailsHref: memberBookingRoute(blockBookingRequestId, { returnTo: memberScheduleRoute() }),
+        detailsLabel: "Open booking"
       });
     }
   }
@@ -1625,6 +1709,7 @@ export function buildBookingRequestFromPublicWizard(input: {
   repeatUnit: BookingRequestRepeatUnit | null;
   repeatEndMode: "open-ended" | "last-day";
   repeatEndDate: string | null;
+  lessonLocation: BookingRequestLessonLocation;
   message: string;
 }): CreateBookingRequestInput {
   const repeatUnit = input.repeatMode === "repeat" ? input.repeatUnit : null;
@@ -1646,6 +1731,7 @@ export function buildBookingRequestFromPublicWizard(input: {
     preferredEndTimeLocal: input.preferredEndTimeLocal,
     repeatEveryWeeks: repeatUnit !== null ? input.repeatEvery : 1,
     repeatUnit,
+    lessonLocation: input.lessonLocation,
     message: input.message
   };
 }

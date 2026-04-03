@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { SLOT_DURATION_OPTIONS } from "@/lib/member/availability-models";
 import { minutesBetweenTimes, parseDateOnly, parseTimeLocal } from "@/lib/member/availability-time";
+import type { BookingRequestLessonLocation } from "@/lib/member/booking-request-shared";
 
 const slotDurationValues = new Set<number>(SLOT_DURATION_OPTIONS.map((option) => option.value));
 
@@ -33,6 +34,18 @@ export const tutorMessageSchema = z.object({
     .trim()
     .min(10, "Message must be at least 10 characters.")
     .max(2000, "Message must be 2000 characters or fewer.")
+});
+
+const lessonLocationField = z.enum([
+  "tutorOffice",
+  "studentHome",
+  "online"
+] satisfies [
+  BookingRequestLessonLocation,
+  BookingRequestLessonLocation,
+  BookingRequestLessonLocation
+], {
+  message: "Choose where the lessons should be held."
 });
 
 export const blockBookingRequestSchema = z
@@ -87,6 +100,7 @@ export const blockBookingRequestSchema = z
       .max(12, "Repeat interval cannot exceed 12 weeks.")
       .optional()
       .default(1),
+    lessonLocation: lessonLocationField,
     note: z
       .string()
       .trim()

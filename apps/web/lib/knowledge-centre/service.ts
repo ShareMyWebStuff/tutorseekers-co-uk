@@ -3,7 +3,7 @@ import "server-only";
 import { execute, getPool, query, type DbRow } from "@acme/db";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 
-import { getMemberRoleFlags } from "@/lib/member/account-type";
+import { getMemberAccountTypeLabel, getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   createMediaDownloadSignedUrl,
   resolveMediaBucketName
@@ -58,6 +58,7 @@ import type {
   KnowledgeCentreBlogEditorData,
   KnowledgeCentreBlogListItem,
   KnowledgeCentreBlogReview,
+  KnowledgeCentreBlogShareMember,
   KnowledgeCentreCourseDetailData,
   KnowledgeCentreCourseEditorData,
   KnowledgeCentreCourseListItem,
@@ -70,6 +71,8 @@ import type {
   KnowledgeCentreSearchCriteria,
   KnowledgeCentreSubjectSelection
 } from "@/lib/knowledge-centre/types";
+import { knowledgeCentreBlogRoute } from "@/lib/knowledge-centre/routes";
+import { sendMailMessageForUser } from "@/lib/mail/service";
 import { deleteObject, getPresignedGetUrl, getPresignedPutUrl } from "@/src/lib/uploads/presign";
 
 type SubjectRow = DbRow & {
@@ -97,6 +100,7 @@ type BlogRow = DbRow & {
   numberOfRatings?: unknown;
   numberOfViews?: unknown;
   courseTitle?: unknown;
+  sharedWithViewer?: unknown;
   imageUserId?: unknown;
   imageFileSuffix?: unknown;
   imageStatus?: unknown;
@@ -172,10 +176,23 @@ type ReviewRow = DbRow & {
   reviewerPreferredName?: unknown;
 };
 
+type BlogShareRow = DbRow & {
+  blogId?: unknown;
+  sharedUserId?: unknown;
+  accountType?: unknown;
+  preferredName?: unknown;
+  firstname?: unknown;
+  lastname?: unknown;
+  name?: unknown;
+  email?: unknown;
+  town?: unknown;
+};
+
 type ViewerContext = {
   sessionMember: SessionMemberContext | null;
   viewerUserId: number | null;
   isAdmin: boolean;
+  isTutor: boolean;
   hasSubscriberAccess: boolean;
 };
 
@@ -194,6 +211,7 @@ export type KnowledgeCentreSearchPageData = {
   blogResults: KnowledgeCentreBlogListItem[];
   courseResults: KnowledgeCentreCourseListItem[];
   canCreate: boolean;
+  blogShareTargets: KnowledgeCentreBlogShareMember[];
 };
 
 function toPositiveInteger(value: unknown): number | null {
@@ -229,6 +247,45 @@ function toText(value: unknown): string {
 function toNullableText(value: unknown): string | null {
   const text = toText(value).trim();
   return text.length > 0 ? text : null;
+}
+
+function getDisplayNameFromRow(row: {
+  preferredName?: unknown;
+  firstname?: unknown;
+  lastname?: unknown;
+  name?: unknown;
+  userId?: unknown;
+}): string {
+  const preferredName = toNullableText(row.preferredName);
+  if (preferredName) {
+    return preferredName;
+  }
+
+  const fullName = [toNullableText(row.firstname), toNullableText(row.lastname)]
+    .filter((value): value is string => Boolean(value))
+    .join(" ")
+    .trim();
+  if (fullName.length > 0) {
+    return fullName;
+  }
+
+  const name = toNullableText(row.name);
+  if (name) {
+    return name;
+  }
+
+  const userId = toPositiveInteger(row.userId);
+  return userId ? `User ${userId}` : "User";
+}
+
+function getUserSubtitle(row: { email?: unknown; town?: unknown }): string | null {
+  const town = toNullableText(row.town);
+  const email = toNullableText(row.email);
+  if (town && email) {
+    return `${town} - ${email}`;
+  }
+
+  return town ?? email ?? null;
 }
 
 function toDateTimeString(value: unknown): string | null {
@@ -278,6 +335,7 @@ async function resolveViewerContext(
     sessionMember,
     viewerUserId: sessionMember?.userId ?? null,
     isAdmin: roleFlags.isAdmin,
+    isTutor: roleFlags.isTutor,
     hasSubscriberAccess: await hasKnowledgeCentreSubscriberAccess(sessionMember?.userId ?? null)
   };
 }
@@ -318,12 +376,138 @@ async function getLevelOptionsForSubject(subjectId: number | null): Promise<Know
   );
 }
 
+function mapKnowledgeCentreShareMember(row: BlogShareRow): KnowledgeCentreBlogShareMember | null {
+  const userId = toPositiveInteger(row.sharedUserId);
+  if (!userId) {
+    return null;
+  }
+
+  return {
+    userId,
+    label: getDisplayNameFromRow({ ...row, userId }),
+    subtitle: getUserSubtitle(row),
+    accountTypeLabel: getMemberAccountTypeLabel(row.accountType)
+  };
+}
+
+async function getKnowledgeCentreBlogShareTargets(
+  tutorUserId: number
+): Promise<KnowledgeCentreBlogShareMember[]> {
+  const rows = await query<BlogShareRow>(
+    `
+      SELECT
+        participants.sharedUserId,
+        u.accountType,
+        u.name,
+        details.preferredName,
+        details.firstname,
+        details.lastname,
+        u.email,
+        details.town
+      FROM (
+        SELECT requesterUserId AS sharedUserId
+        FROM user_block_booking_request
+        WHERE tutorUserId = ?
+          AND bookingStatus = 'A'
+
+        UNION
+
+        SELECT studentUserId AS sharedUserId
+        FROM user_block_booking_request
+        WHERE tutorUserId = ?
+          AND bookingStatus = 'A'
+          AND studentUserId IS NOT NULL
+      ) AS participants
+      INNER JOIN user u ON u.userId = participants.sharedUserId
+      LEFT JOIN user_details details ON details.userId = u.userId
+      WHERE participants.sharedUserId IS NOT NULL
+        AND participants.sharedUserId <> ?
+      ORDER BY details.preferredName ASC, details.firstname ASC, details.lastname ASC, u.name ASC
+    `,
+    [tutorUserId, tutorUserId, tutorUserId]
+  );
+
+  return rows
+    .map((row) => mapKnowledgeCentreShareMember(row))
+    .filter((value): value is KnowledgeCentreBlogShareMember => value !== null);
+}
+
+async function getKnowledgeCentrePrivateShareMap(
+  blogIds: number[]
+): Promise<Map<number, KnowledgeCentreBlogShareMember[]>> {
+  if (blogIds.length === 0) {
+    return new Map();
+  }
+
+  const placeholders = blogIds.map(() => "?").join(", ");
+  const rows = await query<BlogShareRow>(
+    `
+      SELECT
+        share.blogId,
+        share.sharedUserId,
+        u.accountType,
+        u.name,
+        details.preferredName,
+        details.firstname,
+        details.lastname,
+        u.email,
+        details.town
+      FROM knowledge_centre_blog_share share
+      INNER JOIN user u ON u.userId = share.sharedUserId
+      LEFT JOIN user_details details ON details.userId = u.userId
+      WHERE share.blogId IN (${placeholders})
+      ORDER BY share.blogId ASC, details.preferredName ASC, details.firstname ASC, details.lastname ASC, u.name ASC
+    `,
+    [...blogIds]
+  );
+
+  const mapped = new Map<number, KnowledgeCentreBlogShareMember[]>();
+
+  for (const row of rows) {
+    const blogId = toPositiveInteger(row.blogId);
+    const member = mapKnowledgeCentreShareMember(row);
+    if (!blogId || !member) {
+      continue;
+    }
+
+    const current = mapped.get(blogId) ?? [];
+    current.push(member);
+    mapped.set(blogId, current);
+  }
+
+  return mapped;
+}
+
+async function hasKnowledgeCentrePrivateShare(
+  blogId: number,
+  viewerUserId: number | null
+): Promise<boolean> {
+  if (!viewerUserId) {
+    return false;
+  }
+
+  const rows = await query<DbRow & { total?: unknown }>(
+    `
+      SELECT COUNT(*) AS total
+      FROM knowledge_centre_blog_share
+      WHERE blogId = ?
+        AND sharedUserId = ?
+    `,
+    [blogId, viewerUserId]
+  );
+
+  return toNumber(rows[0]?.total) > 0;
+}
+
 function canReadKnowledgeContent(
   viewer: ViewerContext,
   values: {
     createdByUserId: number;
     visibilityScope: KnowledgeCentreVisibilityScope;
     publicationStatus: KnowledgeCentrePublicationStatus;
+  },
+  options?: {
+    isSharedWithViewer?: boolean;
   }
 ): boolean {
   if (viewer.isAdmin) {
@@ -340,6 +524,10 @@ function canReadKnowledgeContent(
 
   if (values.visibilityScope === knowledgeCentreVisibility.PUBLIC) {
     return true;
+  }
+
+  if (values.visibilityScope === knowledgeCentreVisibility.PRIVATE) {
+    return options?.isSharedWithViewer ?? false;
   }
 
   return viewer.hasSubscriberAccess;
@@ -771,8 +959,15 @@ async function getKnowledgeCentreSearchRows(
     const visibilityWhere: string[] = [
       "(b.publicationStatus = 'A' AND (b.visibilityScope = 'P'" +
         (viewer.hasSubscriberAccess ? " OR b.visibilityScope = 'S'" : "") +
+        (viewer.viewerUserId
+          ? " OR (b.visibilityScope = 'R' AND EXISTS (SELECT 1 FROM knowledge_centre_blog_share share WHERE share.blogId = b.blogId AND share.sharedUserId = ?))"
+          : "") +
         "))"
     ];
+
+    if (viewer.viewerUserId) {
+      params.push(viewer.viewerUserId);
+    }
 
     if (viewer.viewerUserId) {
       visibilityWhere.push("b.createdByUserId = ?");
@@ -832,6 +1027,19 @@ async function getKnowledgeCentreSearchRows(
     getBlogLevelLabelsByIds(blogIds)
   ]);
   const variantsByMediaId = await getKnowledgeCentreImageVariantMap(effectiveHeaderMediaIds);
+  const privateShareMap =
+    viewer.isTutor && viewer.viewerUserId
+      ? await getKnowledgeCentrePrivateShareMap(
+          rows
+            .filter(
+              (row) =>
+                toPositiveInteger(row.createdByUserId) === viewer.viewerUserId &&
+                toNullableText(row.visibilityScope) === knowledgeCentreVisibility.PRIVATE
+            )
+            .map((row) => toPositiveInteger(row.blogId))
+            .filter((value): value is number => Boolean(value))
+        )
+      : new Map<number, KnowledgeCentreBlogShareMember[]>();
 
   return Promise.all(
     rows.map(async (row) => {
@@ -843,6 +1051,11 @@ async function getKnowledgeCentreSearchRows(
       const publicationStatus =
         (toNullableText(row.publicationStatus) as KnowledgeCentrePublicationStatus | null) ??
         knowledgeCentrePublicationStatus.DRAFT;
+      const isSharedWithViewer =
+        visibilityScope === knowledgeCentreVisibility.PRIVATE &&
+        viewer.viewerUserId !== null &&
+        viewer.viewerUserId !== createdByUserId &&
+        !viewer.isAdmin;
 
       return {
         blogId,
@@ -888,11 +1101,14 @@ async function getKnowledgeCentreSearchRows(
           createdByUserId,
           visibilityScope,
           publicationStatus
-        }),
+        }, { isSharedWithViewer }),
         canEdit:
           viewer.isAdmin || (viewer.viewerUserId !== null && viewer.viewerUserId === createdByUserId),
+        canManageSharing:
+          viewer.isTutor && viewer.viewerUserId !== null && viewer.viewerUserId === createdByUserId,
         createdByCurrentUser:
-          viewer.viewerUserId !== null && viewer.viewerUserId === createdByUserId
+          viewer.viewerUserId !== null && viewer.viewerUserId === createdByUserId,
+        activePrivateShares: privateShareMap.get(blogId) ?? []
       };
     })
   );
@@ -1052,21 +1268,27 @@ export async function getKnowledgeCentreSearchPageData(
         ? parsed.criteria.levelId
         : null
   };
+  const blogResults =
+    criteria.contentType === knowledgeCentreSearchContentType.BLOGS
+      ? await getKnowledgeCentreSearchRows(criteria, viewer)
+      : [];
+  const courseResults =
+    criteria.contentType === knowledgeCentreSearchContentType.COURSES
+      ? await getKnowledgeCentreCourseSearchRows(criteria, viewer)
+      : [];
 
   return {
     criteria,
     selectedSubject,
     levelOptions,
     keywordInput: parsed.keywordInput,
-    blogResults:
-      criteria.contentType === knowledgeCentreSearchContentType.BLOGS
-        ? await getKnowledgeCentreSearchRows(criteria, viewer)
-        : [],
-    courseResults:
-      criteria.contentType === knowledgeCentreSearchContentType.COURSES
-        ? await getKnowledgeCentreCourseSearchRows(criteria, viewer)
-        : [],
-    canCreate: Boolean(sessionMember?.userId)
+    blogResults,
+    courseResults,
+    canCreate: Boolean(sessionMember?.userId),
+    blogShareTargets:
+      viewer.isTutor && viewer.viewerUserId
+        ? await getKnowledgeCentreBlogShareTargets(viewer.viewerUserId)
+        : []
   };
 }
 
@@ -1962,8 +2184,12 @@ export async function getKnowledgeCentreBlogDetailData(
   const publicationStatus =
     (toNullableText(row.publicationStatus) as KnowledgeCentrePublicationStatus | null) ??
     knowledgeCentrePublicationStatus.DRAFT;
+  const isSharedWithViewer =
+    visibilityScope === knowledgeCentreVisibility.PRIVATE
+      ? await hasKnowledgeCentrePrivateShare(blogId, viewer.viewerUserId)
+      : false;
 
-  if (!canReadKnowledgeContent(viewer, { createdByUserId, visibilityScope, publicationStatus })) {
+  if (!canReadKnowledgeContent(viewer, { createdByUserId, visibilityScope, publicationStatus }, { isSharedWithViewer })) {
     return null;
   }
 
@@ -1984,6 +2210,14 @@ export async function getKnowledgeCentreBlogDetailData(
 
   const canEdit =
     viewer.isAdmin || (viewer.viewerUserId !== null && viewer.viewerUserId === createdByUserId);
+  const canManageSharing =
+    viewer.isTutor && viewer.viewerUserId !== null && viewer.viewerUserId === createdByUserId;
+  const [shareTargets, privateShareMap] = canManageSharing
+    ? await Promise.all([
+        getKnowledgeCentreBlogShareTargets(createdByUserId),
+        getKnowledgeCentrePrivateShareMap([blogId])
+      ])
+    : [[], new Map<number, KnowledgeCentreBlogShareMember[]>()];
 
   return {
     blogId,
@@ -2024,10 +2258,13 @@ export async function getKnowledgeCentreBlogDetailData(
     averageRating: toNumber(row.averageRating),
     numberOfViews: (toPositiveInteger(row.numberOfViews) ?? 0) + 1,
     canEdit,
+    canManageSharing,
     canReplyToReviews: canEdit,
     canReview: Boolean(
       sessionMember && isKnowledgeCentreReviewer(sessionMember) && sessionMember.userId !== createdByUserId
-    )
+    ),
+    shareTargets,
+    activePrivateShares: privateShareMap.get(blogId) ?? []
   };
 }
 
@@ -2876,6 +3113,163 @@ export async function saveKnowledgeCentreCourse(
       courseId,
       sectionIdByKey: Object.fromEntries(sectionKeyToId.entries())
     };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function loadBlogForShareUpdate(
+  connection: PoolConnection,
+  blogId: number
+): Promise<{
+  createdByUserId: number;
+  title: string;
+  visibilityScope: KnowledgeCentreVisibilityScope;
+  publicationStatus: KnowledgeCentrePublicationStatus;
+}> {
+  const [rows] = await connection.query<BlogRow[]>(
+    `
+      SELECT blogId, createdByUserId, title, visibilityScope, publicationStatus
+      FROM knowledge_centre_blog
+      WHERE blogId = ?
+      LIMIT 1
+      FOR UPDATE
+    `,
+    [blogId]
+  );
+
+  const row = rows[0];
+  const createdByUserId = toPositiveInteger(row?.createdByUserId);
+  if (!createdByUserId) {
+    throw new Error("Blog could not be found.");
+  }
+
+  return {
+    createdByUserId,
+    title: toText(row.title),
+    visibilityScope:
+      (toNullableText(row.visibilityScope) as KnowledgeCentreVisibilityScope | null) ??
+      knowledgeCentreVisibility.PUBLIC,
+    publicationStatus:
+      (toNullableText(row.publicationStatus) as KnowledgeCentrePublicationStatus | null) ??
+      knowledgeCentrePublicationStatus.DRAFT
+  };
+}
+
+export async function shareKnowledgeCentreBlog(
+  blogId: number,
+  recipientUserId: number,
+  sessionMember: SessionMemberContext
+): Promise<void> {
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  if (!roleFlags.isTutor) {
+    throw new Error("Only tutors can share blogs.");
+  }
+
+  const shareTargets = await getKnowledgeCentreBlogShareTargets(sessionMember.userId);
+  if (!shareTargets.some((target) => target.userId === recipientUserId)) {
+    throw new Error("Choose one of your current students or parents.");
+  }
+
+  const connection = await getPool().getConnection();
+  let blogTitle = "Blog";
+  let visibilityScope: KnowledgeCentreVisibilityScope = knowledgeCentreVisibility.PUBLIC;
+
+  try {
+    await connection.beginTransaction();
+
+    const blog = await loadBlogForShareUpdate(connection, blogId);
+    blogTitle = blog.title;
+    visibilityScope = blog.visibilityScope;
+
+    if (blog.createdByUserId !== sessionMember.userId) {
+      throw new Error("You can only share your own blogs.");
+    }
+
+    if (blog.publicationStatus !== knowledgeCentrePublicationStatus.APPROVED) {
+      throw new Error("Only approved blogs can be shared.");
+    }
+
+    if (
+      blog.visibilityScope !== knowledgeCentreVisibility.PUBLIC &&
+      blog.visibilityScope !== knowledgeCentreVisibility.PRIVATE
+    ) {
+      throw new Error("Only public or private blogs can be shared this way.");
+    }
+
+    if (blog.visibilityScope === knowledgeCentreVisibility.PRIVATE) {
+      await connection.execute(
+        `
+          INSERT INTO knowledge_centre_blog_share (
+            blogId,
+            sharedUserId,
+            sharedByUserId
+          ) VALUES (?, ?, ?)
+          ON DUPLICATE KEY UPDATE
+            sharedByUserId = VALUES(sharedByUserId),
+            updatedAt = CURRENT_TIMESTAMP
+        `,
+        [blogId, recipientUserId, sessionMember.userId]
+      );
+    }
+
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  const visibilityLabel =
+    visibilityScope === knowledgeCentreVisibility.PRIVATE ? "private blog" : "blog";
+  await sendMailMessageForUser({
+    senderUserId: sessionMember.userId,
+    recipientId: recipientUserId,
+    recipientKind: "user",
+    message:
+      `A tutor has shared the ${visibilityLabel} "${blogTitle}" with you.` +
+      `\n\nOpen blog: ${knowledgeCentreBlogRoute(blogId)}`
+  });
+}
+
+export async function revokeKnowledgeCentrePrivateBlogShare(
+  blogId: number,
+  sharedUserId: number,
+  sessionMember: SessionMemberContext
+): Promise<void> {
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  if (!roleFlags.isTutor) {
+    throw new Error("Only tutors can revoke blog access.");
+  }
+
+  const connection = await getPool().getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const blog = await loadBlogForShareUpdate(connection, blogId);
+    if (blog.createdByUserId !== sessionMember.userId) {
+      throw new Error("You can only manage sharing for your own blogs.");
+    }
+
+    if (blog.visibilityScope !== knowledgeCentreVisibility.PRIVATE) {
+      throw new Error("Only private blogs can revoke shared access.");
+    }
+
+    await connection.execute(
+      `
+        DELETE FROM knowledge_centre_blog_share
+        WHERE blogId = ?
+          AND sharedUserId = ?
+      `,
+      [blogId, sharedUserId]
+    );
+
+    await connection.commit();
   } catch (error) {
     await connection.rollback();
     throw error;

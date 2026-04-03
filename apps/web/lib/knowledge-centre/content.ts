@@ -343,6 +343,40 @@ export function collectKnowledgeContentImageIds(value: KnowledgeCentreRichConten
   return [...mediaIds];
 }
 
+export function extractKnowledgeContentText(value: KnowledgeCentreRichContent): string {
+  const parts: string[] = [];
+
+  walkContent(value, (node) => {
+    if (node.type === "text" && typeof node.text === "string") {
+      parts.push(node.text);
+      return;
+    }
+
+    if (
+      node.type === "paragraph" ||
+      node.type === "heading" ||
+      node.type === "bulletList" ||
+      node.type === "orderedList" ||
+      node.type === "listItem" ||
+      node.type === "blockquote" ||
+      node.type === "codeBlock"
+    ) {
+      parts.push("\n");
+      return;
+    }
+
+    if (node.type === "hardBreak" || node.type === "horizontalRule") {
+      parts.push("\n");
+    }
+  });
+
+  return parts.join("").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function countKnowledgeContentText(value: KnowledgeCentreRichContent): number {
+  return extractKnowledgeContentText(value).length;
+}
+
 export function removeInvalidKnowledgeContentImages(value: KnowledgeCentreRichContent): {
   content: KnowledgeCentreRichContent;
   removedCount: number;

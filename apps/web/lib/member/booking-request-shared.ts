@@ -19,6 +19,7 @@ export const BOOKING_REQUEST_OPEN_ENDED_HORIZON_DAYS = 365;
 export type BookingRequestStatus = "pending" | "accepted" | "cancelled";
 export type BookingRequestParticipantRole = "tutor" | "requester";
 export type BookingRequestRepeatUnit = "days" | "weeks";
+export type BookingRequestLessonLocation = "tutorOffice" | "studentHome" | "online";
 
 export type BookingRequestProposal = {
   preferredStartDate: string;
@@ -29,6 +30,7 @@ export type BookingRequestProposal = {
   weekdayMask: number;
   repeatEveryWeeks: number;
   repeatUnit: BookingRequestRepeatUnit | null;
+  lessonLocation: BookingRequestLessonLocation | null;
 };
 
 export type BookingRequestOccurrence = {
@@ -110,6 +112,59 @@ export function toBookingRequestRepeatUnitCode(value: BookingRequestRepeatUnit |
   }
 
   return null;
+}
+
+export function fromBookingRequestLessonLocationCode(
+  value: unknown
+): BookingRequestLessonLocation | null {
+  const normalized = typeof value === "string" ? value.trim().toUpperCase() : "";
+
+  if (normalized === "T" || normalized === "TUTOR" || normalized === "OFFICE") {
+    return "tutorOffice";
+  }
+
+  if (normalized === "S" || normalized === "STUDENT" || normalized === "HOME") {
+    return "studentHome";
+  }
+
+  if (normalized === "O" || normalized === "ONLINE") {
+    return "online";
+  }
+
+  return null;
+}
+
+export function toBookingRequestLessonLocationCode(
+  value: BookingRequestLessonLocation | null
+): string | null {
+  if (value === "tutorOffice") {
+    return "T";
+  }
+
+  if (value === "studentHome") {
+    return "S";
+  }
+
+  if (value === "online") {
+    return "O";
+  }
+
+  return null;
+}
+
+export function formatBookingRequestLessonLocationLabel(
+  value: BookingRequestLessonLocation | null
+): string {
+  switch (value) {
+    case "tutorOffice":
+      return "Tutors Office";
+    case "studentHome":
+      return "Students Home";
+    case "online":
+      return "Online";
+    default:
+      return "Not set";
+  }
 }
 
 export function doesBookingRequestOccurOnDate(
@@ -241,8 +296,9 @@ export function formatBookingRequestScheduleSummary(proposal: BookingRequestProp
   const dateRange = formatBookingRequestDateRange(proposal);
   const timeRange = formatBookingRequestTimeRange(proposal);
   const repeatLabel = formatBookingRequestRepeatLabel(proposal);
+  const locationLabel = formatBookingRequestLessonLocationLabel(proposal.lessonLocation);
 
-  return `${dateRange} | ${repeatLabel} | ${timeRange}`;
+  return `${dateRange} | ${repeatLabel} | ${timeRange} | ${locationLabel}`;
 }
 
 export function formatBookingRequestOccurrenceLabel(

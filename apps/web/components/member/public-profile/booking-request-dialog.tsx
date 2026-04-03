@@ -13,6 +13,8 @@ import {
   formatDateOnlyForWeekdayDisplay,
   formatTimeLocalForDisplay
 } from "@/lib/member/availability-rules";
+import type { BookingRequestLessonLocation } from "@/lib/member/booking-request-shared";
+import { formatBookingRequestLessonLocationLabel } from "@/lib/member/booking-request-shared";
 import type { PublicTutorAvailabilityPanel } from "@/lib/member/public-tutor-profile-data";
 import { parseTimeLocal } from "@/lib/member/availability-time";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -42,8 +44,29 @@ type RepeatMode = "one-off" | "repeat";
 type RepeatUnit = "days" | "weeks";
 type RepeatEndMode = "open-ended" | "last-day";
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 5;
 const TIME_INCREMENT_MINUTES = 15;
+const LESSON_LOCATION_OPTIONS: Array<{
+  value: BookingRequestLessonLocation;
+  title: string;
+  description: string;
+}> = [
+  {
+    value: "tutorOffice",
+    title: "Tutors Office",
+    description: "The lessons will take place at the tutor's office."
+  },
+  {
+    value: "studentHome",
+    title: "Students Home",
+    description: "The tutor will travel to the student's home for the lessons."
+  },
+  {
+    value: "online",
+    title: "Online",
+    description: "The lessons will be held online."
+  }
+];
 
 function padTime(value: number): string {
   return String(value).padStart(2, "0");
@@ -129,6 +152,7 @@ function buildInitialDialogState(availability: PublicTutorAvailabilityPanel) {
     repeatUnit: "weeks" as RepeatUnit,
     repeatEndMode: "open-ended" as RepeatEndMode,
     repeatEndDate: initialDay?.localDate ?? "",
+    lessonLocation: null as BookingRequestLessonLocation | null,
     message: ""
   };
 }
@@ -216,6 +240,9 @@ export function BookingRequestDialog({
     () => buildInitialDialogState(availability).repeatEndMode
   );
   const [repeatEndDate, setRepeatEndDate] = useState(() => buildInitialDialogState(availability).repeatEndDate);
+  const [lessonLocation, setLessonLocation] = useState<BookingRequestLessonLocation | null>(
+    () => buildInitialDialogState(availability).lessonLocation
+  );
   const [message, setMessage] = useState(() => buildInitialDialogState(availability).message);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -251,6 +278,7 @@ export function BookingRequestDialog({
     setRepeatUnit(initialState.repeatUnit);
     setRepeatEndMode(initialState.repeatEndMode);
     setRepeatEndDate(initialState.repeatEndDate);
+    setLessonLocation(initialState.lessonLocation);
     setMessage(initialState.message);
     setErrorMessage(null);
   }
@@ -316,6 +344,11 @@ export function BookingRequestDialog({
       return;
     }
 
+    if (!lessonLocation) {
+      setErrorMessage("Choose where the lesson should be held before sending the request.");
+      return;
+    }
+
     setErrorMessage(null);
 
     startTransition(() => {
@@ -329,6 +362,7 @@ export function BookingRequestDialog({
           repeatEndDate: repeatMode === "repeat" && repeatEndMode === "last-day" ? repeatEndDate : null,
           preferredStartTimeLocal,
           preferredEndTimeLocal,
+          lessonLocation,
           message
         });
 
@@ -667,6 +701,42 @@ export function BookingRequestDialog({
       );
     }
 
+    if (step === 3) {
+      return (
+        <div className="space-y-5">
+          <div>
+            <p className="text-sm font-semibold text-[#1c4966]">Where should the lessons be held?</p>
+            <p className="text-sm text-muted-foreground">
+              Choose where the lessons should take place before you add the final message.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {LESSON_LOCATION_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={cn(
+                  "rounded-2xl border px-4 py-4 text-left transition",
+                  lessonLocation === option.value
+                    ? "border-[#1c4966] bg-[#eef5fb] shadow-sm"
+                    : "border-[#c8d6e2] bg-white hover:border-[#1c4966] hover:bg-[#f8fafc]"
+                )}
+                onClick={() => {
+                  setLessonLocation(option.value);
+                  setErrorMessage(null);
+                }}
+                disabled={isPending}
+              >
+                <p className="text-sm font-semibold text-[#1c4966]">{option.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{option.description}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-5">
         <div>
@@ -696,6 +766,10 @@ export function BookingRequestDialog({
               {preferredStartTimeLocal && preferredEndTimeLocal
                 ? `${formatTimeLocalForDisplay(preferredStartTimeLocal)} - ${formatTimeLocalForDisplay(preferredEndTimeLocal)}`
                 : "Not selected"}
+            </p>
+            <p>
+              <span className="font-medium text-[#1c4966]">Location:</span>{" "}
+              {formatBookingRequestLessonLocationLabel(lessonLocation)}
             </p>
           </div>
         </div>
@@ -779,6 +853,26 @@ export function BookingRequestDialog({
       );
     }
 
+    if (step === 3) {
+      return (
+        <Button
+          type="button"
+          onClick={() => {
+            if (!lessonLocation) {
+              setErrorMessage("Choose where the lesson should be held.");
+              return;
+            }
+
+            setErrorMessage(null);
+            setStep(4);
+          }}
+          disabled={isPending}
+        >
+          Continue
+        </Button>
+      );
+    }
+
     return (
       <Button type="button" onClick={handleSubmit} disabled={isPending}>
         {isPending ? "Sending..." : "Send Request"}
@@ -809,7 +903,7 @@ export function BookingRequestDialog({
         </DialogHeader>
 
         <div className="space-y-5">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-5 gap-2">
             {Array.from({ length: TOTAL_STEPS }, (_, index) => (
               <span
                 key={`step-${index + 1}`}

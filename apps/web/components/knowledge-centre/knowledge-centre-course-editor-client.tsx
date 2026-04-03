@@ -302,7 +302,10 @@ export function KnowledgeCentreCourseEditorClient({
       shortDescription,
       levelIds: selectedLevelIds,
       tagsInput,
-      visibilityScope,
+      visibilityScope:
+        visibilityScope === knowledgeCentreVisibility.SUBSCRIBER
+          ? knowledgeCentreVisibility.SUBSCRIBER
+          : knowledgeCentreVisibility.PUBLIC,
       headerImageMediaId,
       sections,
       blogAssignments

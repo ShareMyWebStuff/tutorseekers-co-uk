@@ -75,8 +75,30 @@ export function memberProfileHolidaysIllnessRoute(userId: number | string): stri
   return `${memberProfileRoute(userId)}/holidays-illness`;
 }
 
-export function memberScheduleRoute(): string {
-  return "/member/schedule";
+export function memberScheduleRoute(options?: {
+  view?: "day" | "week" | "month" | null;
+  date?: string | null;
+}): string {
+  const baseRoute = "/member/schedule";
+  const view = options?.view?.trim();
+  const date = options?.date?.trim();
+
+  if (!view && !date) {
+    return baseRoute;
+  }
+
+  const searchParams = new URLSearchParams();
+
+  if (view) {
+    searchParams.set("view", view);
+  }
+
+  if (date) {
+    searchParams.set("date", date);
+  }
+
+  const query = searchParams.toString();
+  return query.length > 0 ? `${baseRoute}?${query}` : baseRoute;
 }
 
 export function memberMessagesRoute(threadId?: number | string): string {
@@ -94,6 +116,25 @@ export function memberMessagesRoute(threadId?: number | string): string {
 
 export function memberRequestsRoute(): string {
   return "/member/requests";
+}
+
+export function memberBookingRoute(
+  bookingId: number | string,
+  options?: {
+    returnTo?: string | null;
+  }
+): string {
+  const baseRoute = `/member/bookings/${encodeURIComponent(stringifyUserId(bookingId))}`;
+  const returnTo = options?.returnTo?.trim();
+  if (!returnTo) {
+    return baseRoute;
+  }
+
+  const searchParams = new URLSearchParams({
+    returnTo
+  });
+
+  return `${baseRoute}?${searchParams.toString()}`;
 }
 
 export function membersTutorBookingRoute(memberId: number | string): string {

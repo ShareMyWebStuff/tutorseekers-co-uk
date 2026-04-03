@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BookOpenText, Lock, PencilLine } from "lucide-react";
 
+import { KnowledgeCentreBlogShareControls } from "@/components/knowledge-centre/knowledge-centre-blog-share-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,21 +11,26 @@ import {
   knowledgeCentreVisibility
 } from "@/lib/knowledge-centre/constants";
 import { knowledgeCentreBlogEditRoute, knowledgeCentreBlogRoute, knowledgeCentreCourseRoute } from "@/lib/knowledge-centre/routes";
-import type { KnowledgeCentreBlogListItem } from "@/lib/knowledge-centre/types";
+import type { KnowledgeCentreBlogListItem, KnowledgeCentreBlogShareMember } from "@/lib/knowledge-centre/types";
 
 type KnowledgeCentreBlogCardProps = {
   blog: KnowledgeCentreBlogListItem;
+  shareTargets: KnowledgeCentreBlogShareMember[];
   returnToHref?: string | null;
 };
 
 export function KnowledgeCentreBlogCard({
   blog,
+  shareTargets,
   returnToHref = null
 }: KnowledgeCentreBlogCardProps) {
   const visibilityLabel = getKnowledgeCentreVisibilityLabel(blog.visibilityScope);
   const statusLabel = getKnowledgeCentrePublicationStatusLabel(blog.publicationStatus);
   const showStatusBadge = blog.publicationStatus !== knowledgeCentrePublicationStatus.APPROVED;
   const cardImageUrl = blog.cardImageUrl ?? blog.headerImageUrl;
+  const isRestrictedVisibility =
+    blog.visibilityScope === knowledgeCentreVisibility.SUBSCRIBER ||
+    blog.visibilityScope === knowledgeCentreVisibility.PRIVATE;
 
   return (
     <article className="overflow-hidden rounded-3xl border border-[#d4dce4] bg-white shadow-sm">
@@ -51,8 +57,8 @@ export function KnowledgeCentreBlogCard({
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
-                <Badge variant={blog.visibilityScope === knowledgeCentreVisibility.SUBSCRIBER ? "warning" : "success"}>
-                  {blog.visibilityScope === knowledgeCentreVisibility.SUBSCRIBER ? (
+                <Badge variant={isRestrictedVisibility ? "warning" : "success"}>
+                  {isRestrictedVisibility ? (
                     <span className="inline-flex items-center gap-1">
                       <Lock className="h-3 w-3" />
                       {visibilityLabel}
@@ -80,6 +86,16 @@ export function KnowledgeCentreBlogCard({
                   </Link>
                 </Button>
               ) : null}
+
+              <KnowledgeCentreBlogShareControls
+                blogId={blog.blogId}
+                blogTitle={blog.title}
+                visibilityScope={blog.visibilityScope}
+                canManageSharing={blog.canManageSharing}
+                shareTargets={shareTargets}
+                activePrivateShares={blog.activePrivateShares}
+                iconOnly
+              />
 
               <Button asChild type="button" size="sm">
                 <Link href={knowledgeCentreBlogRoute(blog.blogId, { returnTo: returnToHref })}>

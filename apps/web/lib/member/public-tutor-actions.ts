@@ -146,6 +146,7 @@ export async function createBlockBookingRequestForSession(
       preferredEndTimeLocal: parsed.data.preferredEndTimeLocal,
       repeatEveryWeeks: parsed.data.repeatEveryWeeks,
       repeatUnit: parsed.data.weekdays.length > 0 ? "weeks" : null,
+      lessonLocation: parsed.data.lessonLocation,
       message: parsed.data.note
     });
 
