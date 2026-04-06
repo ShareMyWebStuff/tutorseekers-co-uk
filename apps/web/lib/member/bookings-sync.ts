@@ -19,6 +19,7 @@ import {
 type BookingLessonRow = RowDataPacket & {
   lessonBookingId?: unknown;
   bookedStartUtc?: unknown;
+  seriesOccurrenceStartUtc?: unknown;
 };
 
 type UserNameRow = RowDataPacket & {
@@ -138,6 +139,29 @@ function toDateOnly(value: unknown): string | null {
   }
 
   return null;
+}
+
+function toDate(value: unknown): Date | null {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value;
+  }
+
+  if (typeof value === "string" || typeof value === "number") {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+
+  return null;
+}
+
+function getLessonOccurrenceStartKey(row: {
+  seriesOccurrenceStartUtc?: unknown;
+  bookedStartUtc?: unknown;
+}): string | null {
+  const occurrenceStart = toDate(row.seriesOccurrenceStartUtc) ?? toDate(row.bookedStartUtc);
+  return occurrenceStart ? occurrenceStart.toISOString() : null;
 }
 
 function getUserDisplayName(row: UserNameRow | null | undefined, fallbackLabel: string): string {
@@ -313,7 +337,7 @@ export async function syncAcceptedBookingLessons(
 
   const [existingRows] = await connection.query<BookingLessonRow[]>(
     `
-      SELECT lessonBookingId, bookedStartUtc
+      SELECT lessonBookingId, bookedStartUtc, seriesOccurrenceStartUtc
       FROM user_lesson_booking
       WHERE blockBookingRequestId = ?
       ORDER BY bookedStartUtc ASC, lessonBookingId ASC
@@ -323,10 +347,7 @@ export async function syncAcceptedBookingLessons(
 
   const existingStarts = new Set(
     existingRows
-      .map((row) => {
-        const value = row.bookedStartUtc instanceof Date ? row.bookedStartUtc : new Date(String(row.bookedStartUtc));
-        return Number.isNaN(value.getTime()) ? null : value.toISOString();
-      })
+      .map((row) => getLessonOccurrenceStartKey(row))
       .filter((value): value is string => value !== null)
   );
 
@@ -347,10 +368,11 @@ export async function syncAcceptedBookingLessons(
           requesterUserId,
           studentUserId,
           bookingStatus,
+          seriesOccurrenceStartUtc,
           bookedStartUtc,
           bookedEndUtc,
           note
-        ) VALUES (?, ?, ?, ?, ?, 'A', ?, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, 'A', ?, ?, ?, NULL)
       `,
       [
         null,
@@ -358,6 +380,7 @@ export async function syncAcceptedBookingLessons(
         params.booking.tutorUserId,
         params.booking.requesterUserId,
         params.booking.studentUserId,
+        occurrence.startAtUtc,
         occurrence.startAtUtc,
         occurrence.endAtUtc
       ]

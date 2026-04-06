@@ -53,6 +53,7 @@ export async function sendTutorMessageForSession(
     });
 
     revalidatePath("/member/messages");
+    revalidatePath("/", "layout");
 
     return {
       ok: true,

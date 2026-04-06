@@ -25,5 +25,9 @@ export function formatPoundRate(rate: number | null): string {
     return "-";
   }
 
+  if (rate === 0) {
+    return "\u00A3 -";
+  }
+
   return `\u00A3 ${rate.toFixed(2)}`;
 }

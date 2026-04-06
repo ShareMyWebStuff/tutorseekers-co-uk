@@ -31,6 +31,7 @@ type WeeklyAvailabilityGridProps = {
 };
 
 const HOUR_ROW_HEIGHT = 36;
+const MAX_VISIBLE_HOURS_BEFORE_SCROLL = 8;
 
 function formatDateOnlyForRange(value: string, includeYear: boolean): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -117,6 +118,10 @@ function getHourMarkers(startMinutes: number, endMinutes: number): number[] {
 }
 
 function getWindowClassName(window: TutorWeeklyAvailabilityWindow): string {
+  if (window.displayState === "blocked") {
+    return "bg-[#d94b5c]";
+  }
+
   return window.bookingMode === "direct" ? "bg-[#32c744]" : "bg-[#e2812b]";
 }
 
@@ -147,6 +152,12 @@ export function WeeklyAvailabilityGrid({
   navigation
 }: WeeklyAvailabilityGridProps) {
   const gridRange = getGridRange(availability);
+  const gridHeight = gridRange
+    ? ((gridRange.endMinutes - gridRange.startMinutes) / 60) * HOUR_ROW_HEIGHT
+    : 0;
+  const maxScrollableHeight = MAX_VISIBLE_HOURS_BEFORE_SCROLL * HOUR_ROW_HEIGHT;
+  const shouldScrollAvailability = gridHeight > maxScrollableHeight;
+  const availabilityBodyHeight = shouldScrollAvailability ? maxScrollableHeight : gridHeight;
 
   return (
     <div className="space-y-4">
@@ -222,10 +233,16 @@ export function WeeklyAvailabilityGrid({
         ) : null}
       </div>
 
+      {availability.blockedWindowCount > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Red time blocks are unavailable because of holidays or illness.
+        </p>
+      ) : null}
+
       {availability.totalWindowCount === 0 || !gridRange ? (
         <EmptyState message={emptyMessage} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto overflow-y-hidden">
           <div className="min-w-[960px] space-y-3">
             <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] gap-3">
               <div />
@@ -239,57 +256,76 @@ export function WeeklyAvailabilityGrid({
               ))}
             </div>
 
-            <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] gap-3">
-              <div
-                className="relative text-sm text-[#1c4966]"
-                style={{
-                  height: `${((gridRange.endMinutes - gridRange.startMinutes) / 60) * HOUR_ROW_HEIGHT}px`
-                }}
-              >
-                {getHourMarkers(gridRange.startMinutes, gridRange.endMinutes).map((minutes) => (
-                  <span
-                    key={minutes}
-                    className="absolute left-0 -translate-y-1/2"
-                    style={{
-                      top: `${((minutes - gridRange.startMinutes) / 60) * HOUR_ROW_HEIGHT}px`
-                    }}
-                  >
-                    {formatHourLabel(minutes)}
-                  </span>
-                ))}
-              </div>
+            <div
+              className={cn(shouldScrollAvailability ? "overflow-x-hidden overflow-y-auto pr-1" : "")}
+              style={
+                shouldScrollAvailability
+                  ? {
+                      maxHeight: `${availabilityBodyHeight}px`,
+                      scrollbarGutter: "stable"
+                    }
+                  : undefined
+              }
+            >
+              <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] gap-3">
+                <div
+                  className="relative text-sm text-[#1c4966]"
+                  style={{
+                    height: `${gridHeight}px`
+                  }}
+                >
+                  {getHourMarkers(gridRange.startMinutes, gridRange.endMinutes).map((minutes) => {
+                    const isLastMarker = minutes === gridRange.endMinutes;
 
-              {availability.days.map((day) => {
-                const positionedWindows = getPositionedWindows(day.windows, gridRange.startMinutes);
-
-                return (
-                  <div
-                    key={day.localDate}
-                    className="relative rounded-xl bg-white"
-                    style={{
-                      height: `${((gridRange.endMinutes - gridRange.startMinutes) / 60) * HOUR_ROW_HEIGHT}px`,
-                      backgroundImage:
-                        "linear-gradient(to bottom, transparent calc(100% - 1px), #edf2f7 0)",
-                      backgroundSize: `100% ${HOUR_ROW_HEIGHT}px`
-                    }}
-                  >
-                    {positionedWindows.map((window, index) => (
-                      <div
-                        key={`${day.localDate}-${window.startTimeLocal}-${window.endTimeLocal}-${window.bookingMode}-${index}`}
+                    return (
+                      <span
+                        key={minutes}
                         className={cn(
-                          "absolute inset-x-1.5 rounded-lg shadow-sm",
-                          getWindowClassName(window)
+                          "absolute left-0",
+                          isLastMarker ? "-translate-y-full" : "-translate-y-1/2"
                         )}
                         style={{
-                          top: `${window.top}px`,
-                          height: `${Math.max(window.height, 12)}px`
+                          top: `${((minutes - gridRange.startMinutes) / 60) * HOUR_ROW_HEIGHT}px`
                         }}
-                        aria-label={`${day.weekdayLabel} ${window.startTimeLocal} to ${window.endTimeLocal}`}
-                      />
-                    ))}
-                  </div>
-                );
-              })}
+                      >
+                        {formatHourLabel(minutes)}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                {availability.days.map((day) => {
+                  const positionedWindows = getPositionedWindows(day.windows, gridRange.startMinutes);
+
+                  return (
+                    <div
+                      key={day.localDate}
+                      className="relative rounded-xl bg-white"
+                      style={{
+                        height: `${gridHeight}px`,
+                        backgroundImage:
+                          "linear-gradient(to bottom, transparent calc(100% - 1px), #edf2f7 0)",
+                        backgroundSize: `100% ${HOUR_ROW_HEIGHT}px`
+                      }}
+                    >
+                      {positionedWindows.map((window, index) => (
+                        <div
+                          key={`${day.localDate}-${window.startTimeLocal}-${window.endTimeLocal}-${window.bookingMode}-${index}`}
+                          className={cn(
+                            "absolute inset-x-1.5 rounded-lg shadow-sm",
+                            getWindowClassName(window)
+                          )}
+                          style={{
+                            top: `${window.top}px`,
+                            height: `${Math.max(window.height, 12)}px`
+                          }}
+                          aria-label={`${day.weekdayLabel} ${window.startTimeLocal} to ${window.endTimeLocal}${window.displayState === "blocked" ? " unavailable due to holidays or illness" : ""}`}
+                        />
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

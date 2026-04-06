@@ -168,7 +168,9 @@ async function upsertCourse(
   const hasHeaderImage = course.headerImageSlug !== null;
 
   if (hasHeaderImage) {
-    logWarn(`seedKnowledgeCentreContent: header image placeholder "${course.headerImageSlug}" ignored for ${course.slug}.`);
+    logInfo(
+      `seedKnowledgeCentreContent: course header image slug "${course.headerImageSlug}" is retained for app-side static fallback on ${course.slug}.`
+    );
   }
 
   if (existingCourseId) {

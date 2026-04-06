@@ -552,10 +552,10 @@ function buildSearchQuery(criteria: TutorSearchCriteria, input: {
     FROM (
       SELECT
         us.userId,
-        MIN(us.inPerson) AS minInPersonRate,
-        MAX(us.inPerson) AS maxInPersonRate,
-        MIN(us.online) AS minOnlineRate,
-        MAX(us.online) AS maxOnlineRate
+        MIN(NULLIF(us.inPerson, 0)) AS minInPersonRate,
+        MAX(NULLIF(us.inPerson, 0)) AS maxInPersonRate,
+        MIN(NULLIF(us.online, 0)) AS minOnlineRate,
+        MAX(NULLIF(us.online, 0)) AS maxOnlineRate
       FROM user_subject us
       ${subjectWhere.length > 0 ? `WHERE ${subjectWhere.join(" AND ")}` : ""}
       GROUP BY us.userId

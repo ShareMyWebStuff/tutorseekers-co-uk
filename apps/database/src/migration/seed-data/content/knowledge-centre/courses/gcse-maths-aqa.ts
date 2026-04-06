@@ -11,7 +11,7 @@ export const gcseMathsAqaCourse: KnowledgeCentreSeedCourse = {
   tags: ["GCSE Maths", "AQA", "Revision", "Worked Examples", "Exam Practice"],
   visibilityScope: "P",
   publicationStatus: "A",
-  headerImageSlug: null,
+  headerImageSlug: "gcse-maths-aqa-study-desk",
   sections: [
     { slug: "number", title: "Number", sortOrder: 1 },
     { slug: "algebra", title: "Algebra", sortOrder: 2 },

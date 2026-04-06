@@ -129,6 +129,7 @@ type BookingActionRow = DbRow & {
 type ExistingLessonRow = DbRow & {
   lessonBookingId?: unknown;
   availabilitySlotId?: unknown;
+  seriesOccurrenceStartUtc?: unknown;
   bookedStartUtc?: unknown;
   bookedEndUtc?: unknown;
 };
@@ -255,6 +256,14 @@ function toDate(value: unknown): Date | null {
   }
 
   return null;
+}
+
+function getLessonOccurrenceStartKey(row: {
+  seriesOccurrenceStartUtc?: unknown;
+  bookedStartUtc?: unknown;
+}): string | null {
+  const occurrenceStart = toDate(row.seriesOccurrenceStartUtc) ?? toDate(row.bookedStartUtc);
+  return occurrenceStart ? occurrenceStart.toISOString() : null;
 }
 
 function toDateOnly(value: unknown): string | null {
@@ -831,11 +840,11 @@ async function insertAcceptedBookingLessonsInRange(
 
   const [existingRows] = await connection.query<ExistingLessonRow[]>(
     `
-      SELECT lessonBookingId, bookedStartUtc
+      SELECT lessonBookingId, bookedStartUtc, seriesOccurrenceStartUtc
       FROM user_lesson_booking
       WHERE blockBookingRequestId = ?
-        AND bookedStartUtc >= ?
-        AND bookedStartUtc < ?
+        AND COALESCE(seriesOccurrenceStartUtc, bookedStartUtc) >= ?
+        AND COALESCE(seriesOccurrenceStartUtc, bookedStartUtc) < ?
       ORDER BY bookedStartUtc ASC, lessonBookingId ASC
     `,
     [params.booking.blockBookingRequestId, rangeStartUtc, rangeEndUtc]
@@ -843,9 +852,8 @@ async function insertAcceptedBookingLessonsInRange(
 
   const existingStarts = new Set(
     existingRows
-      .map((row) => toDate(row.bookedStartUtc))
-      .filter((value): value is Date => value !== null)
-      .map((value) => value.toISOString())
+      .map((row) => getLessonOccurrenceStartKey(row))
+      .filter((value): value is string => value !== null)
   );
 
   let generatedCount = 0;
@@ -865,10 +873,11 @@ async function insertAcceptedBookingLessonsInRange(
           requesterUserId,
           studentUserId,
           bookingStatus,
+          seriesOccurrenceStartUtc,
           bookedStartUtc,
           bookedEndUtc,
           note
-        ) VALUES (?, ?, ?, ?, ?, 'A', ?, ?, NULL)
+        ) VALUES (?, ?, ?, ?, ?, 'A', ?, ?, ?, NULL)
       `,
       [
         null,
@@ -876,6 +885,7 @@ async function insertAcceptedBookingLessonsInRange(
         params.booking.tutorUserId,
         params.booking.requesterUserId,
         params.booking.studentUserId,
+        occurrence.startAtUtc,
         occurrence.startAtUtc,
         occurrence.endAtUtc
       ]
@@ -1224,11 +1234,15 @@ export async function moveMemberDiaryLesson(input: {
       `
         UPDATE user_lesson_booking
         SET availabilitySlotId = NULL,
+            seriesOccurrenceStartUtc = CASE
+              WHEN blockBookingRequestId IS NULL THEN NULL
+              ELSE COALESCE(seriesOccurrenceStartUtc, ?)
+            END,
             bookedStartUtc = ?,
             bookedEndUtc = ?
         WHERE lessonBookingId = ?
       `,
-      [nextStartUtc, nextEndUtc, lessonBookingId]
+      [bookedStartUtc, nextStartUtc, nextEndUtc, lessonBookingId]
     );
 
     const previousLocalStart = formatUtcInTimeZone(bookedStartUtc, timeZone);

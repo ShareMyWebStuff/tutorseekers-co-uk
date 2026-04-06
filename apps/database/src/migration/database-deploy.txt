@@ -123,3 +123,12 @@
 193 | tables | user | knowledge-centre-blog | 00002-add-private-sharing |  | Y | 
 194 | tables | user | user-lesson-booking-homework-message | 00001-create-table |  | Y | 
 195 | tables | user | user-block-booking-request | 00003-add-lesson-location |  | Y | 
+196 | tables | user | user-lesson-booking | 00003-add-series-occurrence-start |  | Y | 
+197 | tables | company | company-stripe-fee-setting | 00001-create-table |  | Y | 
+198 | tables | user | user-tutor-payment-provider | 00001-create-table |  | Y | 
+199 | tables | user | user-tutor-payment-product | 00001-create-table |  | Y | 
+200 | tables | user | user-tutor-payment-order | 00001-create-table |  | Y | 
+201 | tables | user | user-tutor-payment-order-lesson | 00001-create-table |  | Y | 
+202 | tables | user | user-tutor-finance-expense | 00001-create-table |  | Y | 
+203 | tables | user | user-tutor-payment-product | 00002-add-subject-selection |  | Y | 
+204 | tables | user | user-tutor-payment-order | 00002-add-miscellaneous-received |  | Y | 

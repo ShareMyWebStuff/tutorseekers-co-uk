@@ -2,6 +2,7 @@ import "server-only";
 
 import { execute, query, type DbRow } from "@acme/db";
 
+import { getMemberAccountTypeLabel } from "@/lib/member/account-type";
 import { mediaCategory, mediaType } from "@/lib/member/media-constants";
 import { createMediaDownloadSignedUrl } from "@/lib/member/media-storage";
 import { membersTutorProfileRoute } from "@/lib/member/profile-routes";
@@ -19,6 +20,7 @@ type FavouriteCountRow = DbRow & {
 
 type FavouriteTutorRow = DbRow & {
   userId?: unknown;
+  accountType?: unknown;
   preferredName?: unknown;
   profileTitle?: unknown;
   photoMediaId?: unknown;
@@ -30,14 +32,18 @@ type FavouriteExistsRow = DbRow & {
 };
 
 export type MemberFavouriteListItem = {
-  tutorUserId: number;
+  userId: number;
   preferredName: string;
+  accountTypeLabel: string | null;
   profileTitle: string | null;
   profilePhotoUrl: string | null;
   profileHref: string;
 };
 
+export type MemberFavouritesPageMode = "savedTutors" | "favouritedByMembers";
+
 export type MemberFavouritesPageData = {
+  mode: MemberFavouritesPageMode;
   totalCount: number;
   totalPages: number;
   currentPage: number;
@@ -167,17 +173,30 @@ export async function removeTutorFavouriteForUser(
 
 export async function getMemberFavouritesPageData(
   userId: number,
-  requestedPage: number
+  requestedPage: number,
+  options?: {
+    isTutorView?: boolean;
+  }
 ): Promise<MemberFavouritesPageData> {
+  const isTutorView = options?.isTutorView === true;
   const countRows = await query<FavouriteCountRow>(
-    `
-      SELECT COUNT(*) AS totalCount
-      FROM user_favourites uf
-      INNER JOIN user u
-        ON u.userId = uf.favouriteUserId
-      WHERE uf.userId = ?
-        AND u.accountType = 'T'
-    `,
+    isTutorView
+      ? `
+          SELECT COUNT(*) AS totalCount
+          FROM user_favourites uf
+          INNER JOIN user u
+            ON u.userId = uf.userId
+          WHERE uf.favouriteUserId = ?
+            AND u.accountType IN ('P', 'S')
+        `
+      : `
+          SELECT COUNT(*) AS totalCount
+          FROM user_favourites uf
+          INNER JOIN user u
+            ON u.userId = uf.favouriteUserId
+          WHERE uf.userId = ?
+            AND u.accountType = 'T'
+        `,
     [userId]
   );
 
@@ -190,13 +209,14 @@ export async function getMemberFavouritesPageData(
     `
       SELECT
         u.userId,
+        u.accountType,
         ud.preferredName,
         ud.profileTitle,
         photo.mediaId AS photoMediaId,
         photo.fileSuffix AS photoFileSuffix
       FROM user_favourites uf
       INNER JOIN user u
-        ON u.userId = uf.favouriteUserId
+        ON u.userId = ${isTutorView ? "uf.userId" : "uf.favouriteUserId"}
       LEFT JOIN user_details ud
         ON ud.userId = u.userId
       LEFT JOIN user_media_profile photo
@@ -214,9 +234,9 @@ export async function getMemberFavouritesPageData(
             profile_photo.mediaId DESC
           LIMIT 1
         )
-      WHERE uf.userId = ?
-        AND u.accountType = 'T'
-      ORDER BY uf.createDate DESC, uf.favouriteUserId DESC
+      WHERE ${isTutorView ? "uf.favouriteUserId" : "uf.userId"} = ?
+        AND u.accountType ${isTutorView ? "IN ('P', 'S')" : "= 'T'"}
+      ORDER BY uf.createDate DESC, u.userId DESC
       LIMIT ${offset}, ${MEMBER_FAVOURITES_PAGE_SIZE}
     `,
     [userId]
@@ -224,28 +244,32 @@ export async function getMemberFavouritesPageData(
 
   const items = await Promise.all(
     rows.map(async (row) => {
-      const tutorUserId = toPositiveInteger(row.userId);
-      if (!tutorUserId) {
+      const favouriteUserId = toPositiveInteger(row.userId);
+      if (!favouriteUserId) {
         return null;
       }
 
-      const preferredName = toText(row.preferredName) || `Tutor ${tutorUserId}`;
+      const preferredName =
+        toText(row.preferredName) ||
+        `${isTutorView ? "Member" : "Tutor"} ${favouriteUserId}`;
 
       return {
-        tutorUserId,
+        userId: favouriteUserId,
         preferredName,
+        accountTypeLabel: isTutorView ? getMemberAccountTypeLabel(row.accountType) : null,
         profileTitle: toNullableText(row.profileTitle),
         profilePhotoUrl: await buildProfilePhotoUrl(
-          tutorUserId,
+          favouriteUserId,
           toPositiveInteger(row.photoMediaId),
           toNullableText(row.photoFileSuffix)
         ),
-        profileHref: membersTutorProfileRoute(tutorUserId)
+        profileHref: membersTutorProfileRoute(favouriteUserId)
       } satisfies MemberFavouriteListItem;
     })
   );
 
   return {
+    mode: isTutorView ? "favouritedByMembers" : "savedTutors",
     totalCount,
     totalPages,
     currentPage,

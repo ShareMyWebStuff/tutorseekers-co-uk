@@ -53,6 +53,7 @@ import {
   parseKeywordSearchInput,
   uniqueKnowledgeTags
 } from "@/lib/knowledge-centre/shared";
+import { getSeededCourseHeaderImageUrl } from "@/lib/knowledge-centre/seeded-course-header-images";
 import type {
   KnowledgeCentreBlogDetailData,
   KnowledgeCentreBlogEditorData,
@@ -725,6 +726,20 @@ async function buildKnowledgeImageVariantPreviewUrl(params: {
   });
 }
 
+async function resolveKnowledgeHeaderImageUrl(params: {
+  mediaId: number | null;
+  mediaUserId: number | null;
+  status: string | null;
+  viewer: ViewerContext;
+  contentOwnerUserId: number;
+  variant: KnowledgeCentreImageVariantInfo | null;
+  fallbackFileSuffix: string | null;
+  seededCourseTitle?: string | null;
+}): Promise<string | null> {
+  const uploadedImageUrl = await buildKnowledgeImageVariantPreviewUrl(params);
+  return uploadedImageUrl ?? getSeededCourseHeaderImageUrl(params.seededCourseTitle ?? null);
+}
+
 async function getBlogTagsByIds(blogIds: number[]): Promise<Map<number, string[]>> {
   if (blogIds.length === 0) {
     return new Map();
@@ -1057,6 +1072,8 @@ async function getKnowledgeCentreSearchRows(
         viewer.viewerUserId !== createdByUserId &&
         !viewer.isAdmin;
 
+      const seededCourseTitle = toNullableText(row.courseTitle);
+
       return {
         blogId,
         title: toText(row.title),
@@ -1066,7 +1083,7 @@ async function getKnowledgeCentreSearchRows(
         tags: tagsByBlogId.get(blogId) ?? [],
         levels: levelsByBlogId.get(blogId) ?? [],
         subjectLabel: toText(row.subject),
-        headerImageUrl: await buildKnowledgeImageVariantPreviewUrl({
+        headerImageUrl: await resolveKnowledgeHeaderImageUrl({
           mediaId: toPositiveInteger(row.effectiveHeaderImageMediaId),
           mediaUserId: toPositiveInteger(row.imageUserId),
           status: toNullableText(row.imageStatus),
@@ -1076,9 +1093,10 @@ async function getKnowledgeCentreSearchRows(
             variantsByMediaId.get(toPositiveInteger(row.effectiveHeaderImageMediaId) ?? 0)?.[
               knowledgeCentreImageVariantType.HEADER
             ] ?? null,
-          fallbackFileSuffix: toNullableText(row.imageFileSuffix)
+          fallbackFileSuffix: toNullableText(row.imageFileSuffix),
+          seededCourseTitle
         }),
-        cardImageUrl: await buildKnowledgeImageVariantPreviewUrl({
+        cardImageUrl: await resolveKnowledgeHeaderImageUrl({
           mediaId: toPositiveInteger(row.effectiveHeaderImageMediaId),
           mediaUserId: toPositiveInteger(row.imageUserId),
           status: toNullableText(row.imageStatus),
@@ -1088,7 +1106,8 @@ async function getKnowledgeCentreSearchRows(
             variantsByMediaId.get(toPositiveInteger(row.effectiveHeaderImageMediaId) ?? 0)?.[
               knowledgeCentreImageVariantType.CARD
             ] ?? null,
-          fallbackFileSuffix: toNullableText(row.imageFileSuffix)
+          fallbackFileSuffix: toNullableText(row.imageFileSuffix),
+          seededCourseTitle
         }),
         course:
           toPositiveInteger(row.courseId) && toNullableText(row.courseTitle)
@@ -1216,6 +1235,8 @@ async function getKnowledgeCentreCourseSearchRows(
         knowledgeCentrePublicationStatus.DRAFT;
       const headerImageMediaId = toPositiveInteger(row.headerImageMediaId);
 
+      const seededCourseTitle = toText(row.title);
+
       return {
         courseId,
         title: toText(row.title),
@@ -1225,7 +1246,7 @@ async function getKnowledgeCentreCourseSearchRows(
         tags: tagsByCourseId.get(courseId) ?? [],
         levels: levelsByCourseId.get(courseId) ?? [],
         subjectLabel: toText(row.subject),
-        headerImageUrl: await buildKnowledgeImageVariantPreviewUrl({
+        headerImageUrl: await resolveKnowledgeHeaderImageUrl({
           mediaId: headerImageMediaId,
           mediaUserId: toPositiveInteger(row.imageUserId),
           status: toNullableText(row.imageStatus),
@@ -1235,7 +1256,8 @@ async function getKnowledgeCentreCourseSearchRows(
             variantsByMediaId.get(headerImageMediaId ?? 0)?.[
               knowledgeCentreImageVariantType.HEADER
             ] ?? null,
-          fallbackFileSuffix: toNullableText(row.imageFileSuffix)
+          fallbackFileSuffix: toNullableText(row.imageFileSuffix),
+          seededCourseTitle
         }),
         numberOfBlogsContained: toPositiveInteger(row.numberOfBlogsContained) ?? 0,
         canView: canReadKnowledgeContent(viewer, {
@@ -2219,6 +2241,8 @@ export async function getKnowledgeCentreBlogDetailData(
       ])
     : [[], new Map<number, KnowledgeCentreBlogShareMember[]>()];
 
+  const seededCourseTitle = toNullableText(row.courseTitle);
+
   return {
     blogId,
     createdByUserId,
@@ -2230,7 +2254,7 @@ export async function getKnowledgeCentreBlogDetailData(
     visibilityScope,
     publicationStatus,
     publicationStatusLabel: getKnowledgeCentrePublicationStatusLabel(publicationStatus),
-    headerImageUrl: await buildKnowledgeImageVariantPreviewUrl({
+    headerImageUrl: await resolveKnowledgeHeaderImageUrl({
       mediaId: effectiveHeaderMediaId,
       mediaUserId: toPositiveInteger(row.imageUserId),
       status: toNullableText(row.imageStatus),
@@ -2239,7 +2263,8 @@ export async function getKnowledgeCentreBlogDetailData(
       variant:
         variantsByMediaId.get(effectiveHeaderMediaId ?? 0)?.[knowledgeCentreImageVariantType.HEADER] ??
         null,
-      fallbackFileSuffix: toNullableText(row.imageFileSuffix)
+      fallbackFileSuffix: toNullableText(row.imageFileSuffix),
+      seededCourseTitle
     }),
     content: await hydrateKnowledgeContent({
       content: parseKnowledgeContentJson(toNullableText(row.contentJson)),
@@ -2363,6 +2388,8 @@ export async function getKnowledgeCentreCourseDetailData(
   const canEdit =
     viewer.isAdmin || (viewer.viewerUserId !== null && viewer.viewerUserId === createdByUserId);
 
+  const seededCourseTitle = toText(row.title);
+
   return {
     courseId,
     createdByUserId,
@@ -2374,7 +2401,7 @@ export async function getKnowledgeCentreCourseDetailData(
     visibilityScope,
     publicationStatus,
     publicationStatusLabel: getKnowledgeCentrePublicationStatusLabel(publicationStatus),
-    headerImageUrl: await buildKnowledgeImageVariantPreviewUrl({
+    headerImageUrl: await resolveKnowledgeHeaderImageUrl({
       mediaId: headerMediaId,
       mediaUserId: toPositiveInteger(row.imageUserId),
       status: toNullableText(row.imageStatus),
@@ -2382,7 +2409,8 @@ export async function getKnowledgeCentreCourseDetailData(
       contentOwnerUserId: createdByUserId,
       variant:
         variantsByMediaId.get(headerMediaId ?? 0)?.[knowledgeCentreImageVariantType.HEADER] ?? null,
-      fallbackFileSuffix: toNullableText(row.imageFileSuffix)
+      fallbackFileSuffix: toNullableText(row.imageFileSuffix),
+      seededCourseTitle
     }),
     blogs: blogRows
       .map((blogRow) => {

@@ -21,6 +21,7 @@ import {
 } from "@/lib/member/availability-schema";
 import {
   getAvailabilityConflictState,
+  getMemberAvailabilityOverridesEditorData,
   getLessonBookingBySlotId,
   getTutorAvailabilityEditorData,
   getTutorWeekAvailabilityView
@@ -81,6 +82,20 @@ function hasUtcRangeConflict(
 
     return rangesOverlap(startAtUtc, endAtUtc, new Date(row.startAtUtc), new Date(row.endAtUtc));
   });
+}
+
+async function requireAvailabilityOwnerSessionUserId(): Promise<number> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    throw new Error("You must be signed in.");
+  }
+
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  if (roleFlags.isAdmin) {
+    throw new Error("Member access is required.");
+  }
+
+  return sessionMember.userId;
 }
 
 async function requireTutorSessionUserId(): Promise<number> {
@@ -334,7 +349,7 @@ export async function saveTutorAvailabilityOverrideForSession(
   input: unknown
 ): Promise<AvailabilityMutationResult> {
   try {
-    const userId = await requireTutorSessionUserId();
+    const userId = await requireAvailabilityOwnerSessionUserId();
     const parsed = availabilityOverrideSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid blocked period." };
@@ -351,10 +366,10 @@ export async function saveTutorAvailabilityOverrideForSession(
       parsed.data.timeZone
     );
 
-    const conflictState = await getAvailabilityConflictState(userId);
+    const editorData = await getMemberAvailabilityOverridesEditorData(userId);
     if (
       hasUtcRangeConflict(
-        conflictState.overrides,
+        editorData.overrides,
         parsed.data.availabilityOverrideId,
         startAtUtc,
         endAtUtc
@@ -382,7 +397,7 @@ export async function saveTutorAvailabilityOverrideForSession(
 
     return {
       ok: true,
-      data: await getTutorAvailabilityEditorData(userId)
+      data: await getMemberAvailabilityOverridesEditorData(userId)
     };
   } catch (error) {
     return {
@@ -396,7 +411,7 @@ export async function deleteTutorAvailabilityOverrideForSession(
   input: unknown
 ): Promise<AvailabilityMutationResult> {
   try {
-    const userId = await requireTutorSessionUserId();
+    const userId = await requireAvailabilityOwnerSessionUserId();
     const parsed = deleteAvailabilityItemSchema.safeParse(input);
     if (!parsed.success) {
       return { ok: false, message: "Invalid blocked period selection." };
@@ -405,7 +420,7 @@ export async function deleteTutorAvailabilityOverrideForSession(
     await query("CALL spDeleteTutorAvailabilityOverride(?, ?)", [userId, parsed.data.id]);
     return {
       ok: true,
-      data: await getTutorAvailabilityEditorData(userId)
+      data: await getMemberAvailabilityOverridesEditorData(userId)
     };
   } catch (error) {
     return {

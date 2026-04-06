@@ -125,6 +125,7 @@ export type TutorWeeklyAvailabilityWindow = {
   startTimeLocal: string;
   endTimeLocal: string;
   bookingMode: TutorAvailabilityBookingMode;
+  displayState: "available" | "blocked";
 };
 
 export type TutorWeeklyAvailabilityDay = {
@@ -136,6 +137,7 @@ export type TutorWeeklyAvailabilityDay = {
   windows: TutorWeeklyAvailabilityWindow[];
   directWindowCount: number;
   messageWindowCount: number;
+  blockedWindowCount: number;
 };
 
 export type TutorWeeklyAvailabilityView = {
@@ -146,6 +148,7 @@ export type TutorWeeklyAvailabilityView = {
   totalWindowCount: number;
   directWindowCount: number;
   messageWindowCount: number;
+  blockedWindowCount: number;
   bookingState: "direct" | "message-only" | "mixed" | "unavailable";
   days: TutorWeeklyAvailabilityDay[];
 };

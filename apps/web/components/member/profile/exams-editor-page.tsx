@@ -244,9 +244,31 @@ export function ExamsEditorPage({ userId, initialData }: ExamsEditorPageProps) {
     }
   }
 
+  function onBackClick(): void {
+    if (step === 1) {
+      router.push(profileRoute);
+      return;
+    }
+
+    setErrorMessage(null);
+    setStep((current) => (current === 3 ? 2 : 1));
+  }
+
   return (
     <main className="flex-1 py-8 md:py-10">
-      <section className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
+      <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
+        <div className="mx-auto w-full max-w-[980px]">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-[#c8d6e2] bg-white text-[#1c4966]"
+            onClick={onBackClick}
+          >
+            <FaArrowLeft className="h-4 w-4" />
+            Back to Profile
+          </Button>
+        </div>
+
         <Card className="mx-auto w-full max-w-[980px] border-[#d4dce4] bg-card shadow-sm">
           <CardHeader className="space-y-3 border-b border-[#dfe7ef]">
             <CardTitle className="text-2xl text-[#1c4966] md:text-3xl">Qualifications</CardTitle>
@@ -413,25 +435,7 @@ export function ExamsEditorPage({ userId, initialData }: ExamsEditorPageProps) {
               </Alert>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7ef] pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                className="border-[#c8d6e2] bg-white text-[#1c4966]"
-                onClick={() => {
-                  if (step === 1) {
-                    router.push(profileRoute);
-                    return;
-                  }
-
-                  setErrorMessage(null);
-                  setStep((current) => (current === 3 ? 2 : 1));
-                }}
-              >
-                <FaArrowLeft className="h-4 w-4" />
-                Back
-              </Button>
-
+            <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#dfe7ef] pt-4">
               {step === 1 ? (
                 <Button type="button" onClick={goToStepTwo} disabled={!uploadedMediaId}>
                   Next

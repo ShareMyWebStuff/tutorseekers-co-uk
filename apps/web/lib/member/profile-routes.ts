@@ -71,6 +71,25 @@ export function memberProfileSectionRoute(
   return `${memberProfileRoute(userId)}/${section}`;
 }
 
+export function memberProfileAvailabilityRoute(
+  userId: number | string,
+  options?: {
+    returnTo?: string | null;
+  }
+): string {
+  const baseRoute = memberProfileSectionRoute(userId, "availability");
+  const returnTo = options?.returnTo?.trim();
+  if (!returnTo) {
+    return baseRoute;
+  }
+
+  const searchParams = new URLSearchParams({
+    returnTo
+  });
+
+  return `${baseRoute}?${searchParams.toString()}`;
+}
+
 export function memberProfileHolidaysIllnessRoute(userId: number | string): string {
   return `${memberProfileRoute(userId)}/holidays-illness`;
 }
@@ -116,6 +135,50 @@ export function memberMessagesRoute(threadId?: number | string): string {
 
 export function memberRequestsRoute(): string {
   return "/member/requests";
+}
+
+export function memberPaymentsRoute(): string {
+  return "/member/payments";
+}
+
+export function memberPaymentProviderRoute(): string {
+  return "/member/payment-provider";
+}
+
+export function memberFinancesRoute(): string {
+  return "/member/finances";
+}
+
+export function memberBankRoute(options?: {
+  month?: string | null;
+  fromDate?: string | null;
+  toDate?: string | null;
+}): string {
+  const baseRoute = "/member/bank";
+  const month = options?.month?.trim();
+  const fromDate = options?.fromDate?.trim();
+  const toDate = options?.toDate?.trim();
+
+  const searchParams = new URLSearchParams();
+
+  if (month) {
+    searchParams.set("month", month);
+  }
+
+  if (fromDate) {
+    searchParams.set("fromDate", fromDate);
+  }
+
+  if (toDate) {
+    searchParams.set("toDate", toDate);
+  }
+
+  const query = searchParams.toString();
+  return query.length > 0 ? `${baseRoute}?${query}` : baseRoute;
+}
+
+export function adminBusinessFeesRoute(): string {
+  return "/admin/business/fees";
 }
 
 export function memberBookingRoute(

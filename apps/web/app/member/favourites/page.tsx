@@ -8,6 +8,7 @@ import { FaArrowLeft, FaUserCircle } from "react-icons/fa";
 
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { Button } from "@/components/ui/button";
+import { getMemberRoleFlags } from "@/lib/member/account-type";
 import { getMemberFavouritesPageData } from "@/lib/member/favourites-service";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
@@ -58,7 +59,7 @@ function getInitials(name: string): string {
   return initials.length > 0 ? initials : "TS";
 }
 
-function renderPagination(currentPage: number, totalPages: number) {
+function renderPagination(currentPage: number, totalPages: number, mode: "savedTutors" | "favouritedByMembers") {
   if (totalPages <= 1) {
     return null;
   }
@@ -68,7 +69,10 @@ function renderPagination(currentPage: number, totalPages: number) {
   const nextPage = currentPage < totalPages ? currentPage + 1 : null;
 
   return (
-    <nav aria-label="Favourite tutors pages" className="flex flex-wrap items-center gap-2">
+    <nav
+      aria-label={mode === "favouritedByMembers" ? "Members who favourited you pages" : "Favourite tutors pages"}
+      className="flex flex-wrap items-center gap-2"
+    >
       <Link
         href={previousPage ? buildMemberFavouritesPageHref(previousPage) : "#"}
         aria-disabled={!previousPage}
@@ -117,6 +121,32 @@ function renderPagination(currentPage: number, totalPages: number) {
   );
 }
 
+function getIntroCopy(mode: "savedTutors" | "favouritedByMembers"): string {
+  return mode === "favouritedByMembers"
+    ? "See which parents and students have favourited your tutor profile."
+    : "Review the tutors you have saved, then jump back into their profiles when you are ready to message or book.";
+}
+
+function getCountCopy(mode: "savedTutors" | "favouritedByMembers", totalCount: number): string {
+  if (mode === "favouritedByMembers") {
+    return `${totalCount} member${totalCount === 1 ? "" : "s"} ${
+      totalCount === 1 ? "has" : "have"
+    } favourited your tutor profile`;
+  }
+
+  return `${totalCount} favourite tutor${totalCount === 1 ? "" : "s"}`;
+}
+
+function getEmptyMessage(mode: "savedTutors" | "favouritedByMembers"): string {
+  return mode === "favouritedByMembers"
+    ? "No parents or students have favourited your tutor profile yet."
+    : "You have not favourited any tutors yet.";
+}
+
+function getFallbackProfileTitle(mode: "savedTutors" | "favouritedByMembers"): string {
+  return mode === "favouritedByMembers" ? "Member profile" : "Tutor profile";
+}
+
 export default async function MemberFavouritesPage({
   searchParams
 }: MemberFavouritesPageProps) {
@@ -126,7 +156,10 @@ export default async function MemberFavouritesPage({
   }
 
   const requestedPage = readPageSearchParam((await searchParams).page);
-  const pageData = await getMemberFavouritesPageData(sessionMember.userId, requestedPage);
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  const pageData = await getMemberFavouritesPageData(sessionMember.userId, requestedPage, {
+    isTutorView: roleFlags.isTutor
+  });
   const returnToHref = buildMemberFavouritesPageHref(pageData.currentPage);
 
   return (
@@ -142,32 +175,32 @@ export default async function MemberFavouritesPage({
         <div className="space-y-2">
           <h1 className="text-3xl font-semibold text-[#1c4966] md:text-4xl">Favourites</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Review the tutors you have saved, then jump back into their profiles when you are ready to message or book.
+            {getIntroCopy(pageData.mode)}
           </p>
         </div>
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-lg font-semibold text-[#1c4966]">
-              {pageData.totalCount} favourite tutor{pageData.totalCount === 1 ? "" : "s"}
+              {getCountCopy(pageData.mode, pageData.totalCount)}
             </p>
             <p className="text-sm text-muted-foreground">
               Page {pageData.currentPage} of {pageData.totalPages}
             </p>
           </div>
 
-          {renderPagination(pageData.currentPage, pageData.totalPages)}
+          {renderPagination(pageData.currentPage, pageData.totalPages, pageData.mode)}
         </div>
 
         {pageData.items.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#d4dce4] bg-white p-8">
-            <EmptyState message="You have not favourited any tutors yet." />
+            <EmptyState message={getEmptyMessage(pageData.mode)} />
           </div>
         ) : (
           <div className="space-y-4">
             {pageData.items.map((favourite) => (
               <article
-                key={favourite.tutorUserId}
+                key={favourite.userId}
                 className="flex flex-col gap-4 rounded-2xl border border-[#d4dce4] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-4">
@@ -194,8 +227,13 @@ export default async function MemberFavouritesPage({
                     <h2 className="text-lg font-semibold text-[#1c4966]">
                       {favourite.preferredName}
                     </h2>
+                    {pageData.mode === "favouritedByMembers" && favourite.accountTypeLabel ? (
+                      <p className="mt-1 text-sm font-medium text-[#1c4966]">
+                        {favourite.accountTypeLabel}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {favourite.profileTitle ?? "Tutor profile"}
+                      {favourite.profileTitle ?? getFallbackProfileTitle(pageData.mode)}
                     </p>
                   </div>
                 </div>
@@ -210,7 +248,7 @@ export default async function MemberFavouritesPage({
           </div>
         )}
 
-        {renderPagination(pageData.currentPage, pageData.totalPages)}
+        {renderPagination(pageData.currentPage, pageData.totalPages, pageData.mode)}
       </section>
     </main>
   );

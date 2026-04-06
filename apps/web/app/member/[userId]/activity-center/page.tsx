@@ -17,11 +17,18 @@ import {
   getMemberAccountTypeLabel,
   getMemberRoleFlags
 } from "@/lib/member/account-type";
+import { isTutorPaymentsEnabledForCurrentEnvironment } from "@/lib/business/service";
 import {
+  adminBusinessFeesRoute,
+  memberBankRoute,
+  memberActivityCenterRoute,
+  memberProfileAvailabilityRoute,
   memberProfileHolidaysIllnessRoute,
+  memberFinancesRoute,
+  memberPaymentProviderRoute,
+  memberPaymentsRoute,
   memberRequestsRoute,
   memberScheduleRoute,
-  memberProfileSectionRoute,
   memberProfileRoute,
   memberVerificationRoute
 } from "@/lib/member/profile-routes";
@@ -41,7 +48,9 @@ type ActivityCard = {
 
 function getActivityCards(
   userId: number,
+  isAdmin: boolean,
   isTutor: boolean,
+  tutorPaymentsEnabled: boolean,
   hasCredentialAccount: boolean
 ): ActivityCard[] {
   const accountSettingsLinks: ActivityCenterLink[] = [];
@@ -80,12 +89,22 @@ function getActivityCards(
       icon: FaCalendarAlt,
       links: [
         {
+          label: "Tutoring Availability",
+          href: memberProfileAvailabilityRoute(userId, {
+            returnTo: memberActivityCenterRoute(userId)
+          })
+        },
+        {
           label: "Diary",
           href: memberScheduleRoute()
         },
         {
-          label: "Requests",
+          label: "Booking Requests",
           href: memberRequestsRoute()
+        },
+        {
+          label: "Holidays / Illness",
+          href: memberProfileHolidaysIllnessRoute(userId)
         }
       ]
     });
@@ -95,18 +114,41 @@ function getActivityCards(
       icon: FaBusinessTime,
       links: [
         {
-          label: "Tutoring Availability",
-          href: memberProfileSectionRoute(userId, "availability")
+          label: "Payment Provider",
+          href: memberPaymentProviderRoute()
+        },
+        ...(tutorPaymentsEnabled
+          ? [
+              {
+                label: "Payments",
+                href: memberPaymentsRoute()
+              }
+            ]
+          : []),
+        {
+          label: "Finances",
+          href: memberFinancesRoute()
         },
         {
-          label: "Holidays / Illness",
-          href: memberProfileHolidaysIllnessRoute(userId)
+          label: "Bank",
+          href: memberBankRoute()
+        }
+      ]
+    });
+  } else if (isAdmin) {
+    cards.push({
+      title: "My Business",
+      icon: FaBusinessTime,
+      links: [
+        {
+          label: "Fees",
+          href: adminBusinessFeesRoute()
         }
       ]
     });
   } else {
     cards.push({
-      title: "Lessons",
+      title: "My Lessons",
       icon: FaBusinessTime,
       links: [
         {
@@ -116,6 +158,21 @@ function getActivityCards(
         {
           label: "Requests",
           href: memberRequestsRoute()
+        },
+        {
+          label: "Holidays / Illness",
+          href: memberProfileHolidaysIllnessRoute(userId)
+        }
+      ]
+    });
+
+    cards.push({
+      title: "My Business",
+      icon: FaBusinessTime,
+      links: [
+        {
+          label: "Payments",
+          href: memberPaymentsRoute()
         }
       ]
     });
@@ -155,9 +212,14 @@ export default async function ActivityCenterPage({ params }: ActivityCenterPageP
   const roleFlags = getMemberRoleFlags(sessionMember.accountType);
   const accountTypeLabel = getMemberAccountTypeLabel(sessionMember.accountType);
   const accountSettings = await getMemberAccountSettings(sessionMember);
+  const tutorPaymentsEnabled = roleFlags.isTutor
+    ? await isTutorPaymentsEnabledForCurrentEnvironment(sessionMember.userId)
+    : false;
   const activityCards = getActivityCards(
     sessionMember.userId,
+    roleFlags.isAdmin,
     roleFlags.isTutor,
+    tutorPaymentsEnabled,
     accountSettings?.hasCredentialAccount ?? false
   );
 

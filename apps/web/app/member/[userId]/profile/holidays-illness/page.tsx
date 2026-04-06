@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { AvailabilityOverridesEditorPage } from "@/components/member/profile/availability-overrides-editor-page";
 import { EditPageShell } from "@/components/member/profile/edit-page-shell";
 import { getMemberRoleFlags } from "@/lib/member/account-type";
-import { getTutorAvailabilityEditorData } from "@/lib/member/availability-service";
+import { getMemberAvailabilityOverridesEditorData } from "@/lib/member/availability-service";
 import {
   memberActivityCenterRoute,
   memberProfileRoute,
@@ -31,11 +31,11 @@ export default async function ProfileHolidaysIllnessPage({
   const routeUserId = parseMemberUserIdParam(rawUserId);
   const roleFlags = getMemberRoleFlags(sessionMember.accountType);
 
-  if (!routeUserId || routeUserId !== sessionMember.userId || !roleFlags.isTutor) {
+  if (!routeUserId || routeUserId !== sessionMember.userId || roleFlags.isAdmin) {
     redirect(memberProfileRoute(sessionMember.userId));
   }
 
-  const editorData = await getTutorAvailabilityEditorData(sessionMember.userId);
+  const editorData = await getMemberAvailabilityOverridesEditorData(sessionMember.userId);
 
   return (
     <EditPageShell

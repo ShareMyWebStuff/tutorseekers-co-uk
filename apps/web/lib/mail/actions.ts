@@ -28,6 +28,11 @@ async function requireSessionUserId(): Promise<number> {
   return sessionMember.userId;
 }
 
+function refreshMailSurfaces(): void {
+  revalidatePath("/member/messages");
+  revalidatePath("/", "layout");
+}
+
 export async function searchMailUsersForSession(input: unknown): Promise<MailUserOption[]> {
   const userId = await requireSessionUserId();
   const parsed = searchMailUsersSchema.safeParse(input);
@@ -54,7 +59,7 @@ export async function sendMailMessageForSession(input: unknown): Promise<MailAct
       threadId: parsed.data.threadId ?? null
     });
 
-    revalidatePath("/member/messages");
+    refreshMailSurfaces();
     return { ok: true, message: result.message, threadId: result.threadId };
   } catch (error) {
     return {
@@ -73,7 +78,7 @@ export async function deleteMailMessageForSession(input: unknown): Promise<MailA
     }
 
     await deleteMailMessageForUser(userId, parsed.data.msgId);
-    revalidatePath("/member/messages");
+    refreshMailSurfaces();
     return { ok: true, message: "Message deleted." };
   } catch (error) {
     return {
@@ -92,7 +97,7 @@ export async function deleteMailThreadForSession(input: unknown): Promise<MailAc
     }
 
     await deleteMailThreadForUser(userId, parsed.data.threadId);
-    revalidatePath("/member/messages");
+    refreshMailSurfaces();
     return { ok: true, message: "Conversation deleted." };
   } catch (error) {
     return {
@@ -116,7 +121,7 @@ export async function createMailGroupForSession(input: unknown): Promise<MailAct
       memberUserIds: parsed.data.memberUserIds
     });
 
-    revalidatePath("/member/messages");
+    refreshMailSurfaces();
     return { ok: true, message: result.message, groupId: result.groupId };
   } catch (error) {
     return {

@@ -5,6 +5,12 @@
 		},
 		{
 			"path": "C:/Users/dave/Documents/Projects/CurrentProject/TutorSeekers/tutorseekers"
+		},
+		{
+			"path": "../goshenpay-nextjs"
+		},
+		{
+			"path": "../../azure-projects/template-geo-next-stripe"
 		}
 	]
 }

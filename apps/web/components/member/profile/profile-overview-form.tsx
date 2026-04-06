@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { FieldErrorText } from "@/components/member/profile/field-error-text";
@@ -39,6 +39,7 @@ type ProfileOverviewFormProps = {
   profileTitleError: string | null;
   countryOptions: ProfileOverviewCountryOption[];
   showParentStudentFieldsOnly?: boolean;
+  onBackButtonStateChange?: (state: { onClick: () => void; disabled: boolean }) => void;
 };
 
 function toValidationErrorsFromResult(errors: ProfileOverviewFormErrors | undefined): ProfileOverviewFormErrors {
@@ -156,7 +157,8 @@ export function ProfileOverviewForm({
   initialValues,
   profileTitleError,
   countryOptions,
-  showParentStudentFieldsOnly = false
+  showParentStudentFieldsOnly = false,
+  onBackButtonStateChange
 }: ProfileOverviewFormProps) {
   const router = useRouter();
   const [isSaving, startTransition] = useTransition();
@@ -241,14 +243,14 @@ export function ProfileOverviewForm({
     });
   }
 
-  function onBackClick() {
+  const onBackClick = useCallback(() => {
     if (!isDirty) {
       router.push(profileRoute);
       return;
     }
 
     setShowUnsavedDialog(true);
-  }
+  }, [isDirty, profileRoute, router]);
 
   function onDiscardChanges() {
     setShowUnsavedDialog(false);
@@ -260,6 +262,13 @@ export function ProfileOverviewForm({
       void persistChanges(true);
     });
   }
+
+  useEffect(() => {
+    onBackButtonStateChange?.({
+      onClick: onBackClick,
+      disabled: isSaving
+    });
+  }, [isSaving, onBackButtonStateChange, onBackClick]);
 
   return (
     <>
@@ -586,17 +595,7 @@ export function ProfileOverviewForm({
           </Alert>
         ) : null}
 
-        <div className="flex items-center justify-between gap-3 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="border-[#c8d6e2] bg-white text-[#1c4966]"
-            onClick={onBackClick}
-            disabled={isSaving}
-          >
-            Back
-          </Button>
-
+        <div className="flex items-center justify-end gap-3 pt-2">
           <Button type="button" onClick={onSaveClick} disabled={isSaving}>
             {isSaving ? "Saving..." : "Save"}
           </Button>

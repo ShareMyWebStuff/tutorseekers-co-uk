@@ -324,7 +324,8 @@ export function createWeekDaySkeletons(selectedDate: string): TutorWeeklyAvailab
     isSelectedDate: dateOnly === selectedDate,
     windows: [],
     directWindowCount: 0,
-    messageWindowCount: 0
+    messageWindowCount: 0,
+    blockedWindowCount: 0
   }));
 }
 

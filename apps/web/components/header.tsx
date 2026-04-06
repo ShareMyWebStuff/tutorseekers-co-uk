@@ -6,11 +6,12 @@ import {
 } from "lucide-react";
 
 import { HeaderDesktopNavDropdown } from "@/components/header-desktop-nav-dropdown";
+import { HeaderNotificationsClient } from "@/components/header-notifications-client";
 import { SignOutButton } from "@/components/auth/sign-out-button";
-import { HeaderBookingRequestNotifications } from "@/components/header-booking-request-notifications";
-import { HeaderMailNotifications } from "@/components/header-mail-notifications";
 import { HeaderMobileMenu } from "@/components/header-mobile-menu";
 import { Button } from "@/components/ui/button";
+import { getHeaderNotificationsData } from "@/lib/header-notifications/service";
+import type { HeaderNotificationsData } from "@/lib/header-notifications/types";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { servicesMenuLinks } from "@/lib/service-routes";
@@ -19,11 +20,23 @@ import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
 const outlineButtonClass =
   "border-[#e7e9ec] text-[#e7e9ec] bg-transparent hover:bg-[#e7e9ec]/10 hover:text-[#e7e9ec]";
 
+const emptyHeaderNotifications: HeaderNotificationsData = {
+  mail: {
+    unreadCount: 0,
+    items: []
+  },
+  bookingRequests: {
+    unreadCount: 0,
+    items: []
+  }
+};
+
 export async function Header() {
   let isSignedIn = false;
   let signedInUserId: number | null = null;
   let logoHref = "/";
   let homeHref = "/";
+  let initialNotifications: HeaderNotificationsData | null = null;
   try {
     const sessionMember = await getSessionMemberContext();
     isSignedIn = Boolean(sessionMember?.userId);
@@ -38,6 +51,14 @@ export async function Header() {
     signedInUserId = null;
     logoHref = "/";
     homeHref = "/";
+  }
+
+  if (signedInUserId) {
+    try {
+      initialNotifications = await getHeaderNotificationsData(signedInUserId);
+    } catch {
+      initialNotifications = emptyHeaderNotifications;
+    }
   }
 
   return (
@@ -107,11 +128,8 @@ export async function Header() {
           />
         </nav>
 
-        {signedInUserId ? (
-          <div className="flex items-center gap-3 py-3">
-            <HeaderMailNotifications userId={signedInUserId} />
-            <HeaderBookingRequestNotifications userId={signedInUserId} />
-          </div>
+        {signedInUserId && initialNotifications ? (
+          <HeaderNotificationsClient initialData={initialNotifications} className="py-3" />
         ) : null}
       </div>
     </header>

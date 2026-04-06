@@ -142,6 +142,10 @@ type InternalAvailabilityWindow = {
   endAtUtc: Date;
 };
 
+type InternalDisplayAvailabilityWindow = InternalAvailabilityWindow & {
+  displayState: "available" | "blocked";
+};
+
 type DesiredSlot = {
   userId: number;
   slotStartUtc: Date;
@@ -567,6 +571,13 @@ async function getAvailabilityOverridesRaw(userId: number): Promise<InternalOver
   return overridesByUserId.get(userId) ?? [];
 }
 
+function filterActiveOverrides(
+  overrides: InternalOverride[],
+  referenceTime: Date
+): InternalOverride[] {
+  return overrides.filter((override) => override.endAtUtc > referenceTime);
+}
+
 async function getLessonBookingsByUserIdsInUtcRange(
   userIds: number[],
   rangeStartUtc: Date,
@@ -867,6 +878,82 @@ function buildAvailabilityWindowsForRange(input: {
   );
 }
 
+function buildDisplayAvailabilitySegmentsForWindow(
+  window: InternalAvailabilityWindow,
+  ranges: WindowRange[]
+): InternalDisplayAvailabilityWindow[] {
+  const boundaries = new Set<number>([window.startAtUtc.getTime(), window.endAtUtc.getTime()]);
+
+  for (const range of ranges) {
+    if (!rangesOverlap(window.startAtUtc, window.endAtUtc, range.startAtUtc, range.endAtUtc)) {
+      continue;
+    }
+
+    const overlapStart =
+      range.startAtUtc > window.startAtUtc ? range.startAtUtc : window.startAtUtc;
+    const overlapEnd = range.endAtUtc < window.endAtUtc ? range.endAtUtc : window.endAtUtc;
+
+    if (overlapStart < overlapEnd) {
+      boundaries.add(overlapStart.getTime());
+      boundaries.add(overlapEnd.getTime());
+    }
+  }
+
+  const sortedBoundaries = [...boundaries].sort((left, right) => left - right);
+  const segments: InternalDisplayAvailabilityWindow[] = [];
+
+  for (let index = 0; index < sortedBoundaries.length - 1; index += 1) {
+    const startAtUtc = new Date(sortedBoundaries[index]!);
+    const endAtUtc = new Date(sortedBoundaries[index + 1]!);
+
+    if (startAtUtc >= endAtUtc) {
+      continue;
+    }
+
+    const isBlocked = ranges.some((range) =>
+      rangesOverlap(startAtUtc, endAtUtc, range.startAtUtc, range.endAtUtc)
+    );
+
+    segments.push({
+      ...window,
+      startAtUtc,
+      endAtUtc,
+      displayState: isBlocked ? "blocked" : "available"
+    });
+  }
+
+  return segments;
+}
+
+function buildDisplayAvailabilityWindowsForRange(input: {
+  userId: number;
+  settings: TutorAvailabilitySetting;
+  rules: TutorAvailabilityRule[];
+  blocks: InternalBlock[];
+  overrides: InternalOverride[];
+  bookings: InternalBooking[];
+  rangeStartLocal: string;
+  rangeEndLocal: string;
+}): InternalDisplayAvailabilityWindow[] {
+  const rawWindows = [
+    ...buildRuleWindows(input.userId, input.settings, input.rules, input.rangeStartLocal, input.rangeEndLocal),
+    ...buildBlockWindows(input.userId, input.settings, input.blocks, input.rangeStartLocal, input.rangeEndLocal)
+  ].sort((left, right) => left.startAtUtc.getTime() - right.startAtUtc.getTime());
+
+  const bookingRanges = input.bookings.map((booking) => ({
+    startAtUtc: booking.bookedStartUtc,
+    endAtUtc: booking.bookedEndUtc
+  }));
+  const overrideRanges = input.overrides.map((override) => ({
+    startAtUtc: override.startAtUtc,
+    endAtUtc: override.endAtUtc
+  }));
+
+  return applyBlockedRanges(rawWindows, bookingRanges)
+    .flatMap((window) => buildDisplayAvailabilitySegmentsForWindow(window, overrideRanges))
+    .filter((window) => window.startAtUtc < window.endAtUtc);
+}
+
 function buildDesiredSlotsFromWindows(
   settings: TutorAvailabilitySetting,
   windows: InternalAvailabilityWindow[]
@@ -1045,6 +1132,7 @@ function mergeLocalDayWindows(day: TutorWeeklyAvailabilityDay): TutorWeeklyAvail
     if (
       previous &&
       previous.bookingMode === window.bookingMode &&
+      previous.displayState === window.displayState &&
       previous.endTimeLocal >= window.startTimeLocal
     ) {
       previous.endTimeLocal =
@@ -1056,14 +1144,20 @@ function mergeLocalDayWindows(day: TutorWeeklyAvailabilityDay): TutorWeeklyAvail
     return merged;
   }, []);
 
-  const directWindowCount = mergedWindows.filter((window) => window.bookingMode === "direct").length;
-  const messageWindowCount = mergedWindows.filter((window) => window.bookingMode === "message").length;
+  const directWindowCount = mergedWindows.filter(
+    (window) => window.displayState === "available" && window.bookingMode === "direct"
+  ).length;
+  const messageWindowCount = mergedWindows.filter(
+    (window) => window.displayState === "available" && window.bookingMode === "message"
+  ).length;
+  const blockedWindowCount = mergedWindows.filter((window) => window.displayState === "blocked").length;
 
   return {
     ...day,
     windows: mergedWindows,
     directWindowCount,
-    messageWindowCount
+    messageWindowCount,
+    blockedWindowCount
   };
 }
 
@@ -1083,7 +1177,7 @@ function buildWeeklyAvailabilityViewForUser(input: {
     createWeekDaySkeletons(input.selectedDate).map((day) => [day.localDate, day])
   );
 
-  const windows = buildAvailabilityWindowsForRange({
+  const windows = buildDisplayAvailabilityWindowsForRange({
     userId: input.userId,
     settings: input.settings,
     rules: input.rules,
@@ -1109,14 +1203,16 @@ function buildWeeklyAvailabilityViewForUser(input: {
     day.windows.push({
       startTimeLocal: localStart.time,
       endTimeLocal: localEnd.time,
-      bookingMode: window.bookingMode
+      bookingMode: window.bookingMode,
+      displayState: window.displayState
     });
   }
 
   const days = weekDates.map((dateOnly) => mergeLocalDayWindows(dayMap.get(dateOnly)!));
   const directWindowCount = days.reduce((sum, day) => sum + day.directWindowCount, 0);
   const messageWindowCount = days.reduce((sum, day) => sum + day.messageWindowCount, 0);
-  const totalWindowCount = directWindowCount + messageWindowCount;
+  const blockedWindowCount = days.reduce((sum, day) => sum + day.blockedWindowCount, 0);
+  const totalWindowCount = days.reduce((sum, day) => sum + day.windows.length, 0);
 
   let bookingState: TutorWeeklyAvailabilityView["bookingState"] = "unavailable";
   if (directWindowCount > 0 && messageWindowCount > 0) {
@@ -1135,6 +1231,7 @@ function buildWeeklyAvailabilityViewForUser(input: {
     totalWindowCount,
     directWindowCount,
     messageWindowCount,
+    blockedWindowCount,
     bookingState,
     days
   };
@@ -1186,6 +1283,21 @@ export async function getTutorAvailabilityEditorData(
     blocks: blocks.map((row) => mapBlockRow(row, settings.timeZone)),
     overrides: overrides.map((row) => mapOverrideRow(row, settings.timeZone)),
     previewSlots
+  };
+}
+
+export async function getMemberAvailabilityOverridesEditorData(
+  userId: number
+): Promise<TutorAvailabilityEditorData> {
+  const settings = await getAvailabilitySetting(userId);
+  const overrides = filterActiveOverrides(await getAvailabilityOverridesRaw(userId), new Date());
+
+  return {
+    settings,
+    rules: [],
+    blocks: [],
+    overrides: overrides.map((row) => mapOverrideRow(row, settings.timeZone)),
+    previewSlots: []
   };
 }
 
@@ -1397,6 +1509,7 @@ export async function getTutorWeekAvailabilityView(
       totalWindowCount: 0,
       directWindowCount: 0,
       messageWindowCount: 0,
+      blockedWindowCount: 0,
       bookingState: "unavailable",
       days: createWeekDaySkeletons(selectedDate)
     }

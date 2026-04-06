@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { FieldErrorText } from "@/components/member/profile/field-error-text";
@@ -27,6 +27,7 @@ type AboutEditFormProps = {
   showAdminErrors: boolean;
   showTeachingSections?: boolean;
   aboutYouPlaceholder?: string;
+  onBackButtonStateChange?: (state: { onClick: () => void; disabled: boolean }) => void;
 };
 
 function toValidationErrorsFromResult(errors: AboutFormErrors | undefined): AboutFormErrors {
@@ -70,7 +71,8 @@ export function AboutEditForm({
   adminErrors,
   showAdminErrors,
   showTeachingSections = true,
-  aboutYouPlaceholder
+  aboutYouPlaceholder,
+  onBackButtonStateChange
 }: AboutEditFormProps) {
   const router = useRouter();
   const [isSaving, startTransition] = useTransition();
@@ -136,14 +138,14 @@ export function AboutEditForm({
     });
   }
 
-  function onBackClick() {
+  const onBackClick = useCallback(() => {
     if (!isDirty) {
       router.push(profileRoute);
       return;
     }
 
     setShowUnsavedDialog(true);
-  }
+  }, [isDirty, profileRoute, router]);
 
   function onDiscardChanges() {
     setShowUnsavedDialog(false);
@@ -155,6 +157,13 @@ export function AboutEditForm({
       void persistChanges(true);
     });
   }
+
+  useEffect(() => {
+    onBackButtonStateChange?.({
+      onClick: onBackClick,
+      disabled: isSaving
+    });
+  }, [isSaving, onBackButtonStateChange, onBackClick]);
 
   return (
     <>
@@ -221,17 +230,7 @@ export function AboutEditForm({
           </Alert>
         ) : null}
 
-        <div className="flex items-center justify-between gap-3 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="border-[#c8d6e2] bg-white text-[#1c4966]"
-            onClick={onBackClick}
-            disabled={isSaving}
-          >
-            Back
-          </Button>
-
+        <div className="flex items-center justify-end gap-3 pt-2">
           <Button type="button" onClick={onSaveClick} disabled={isSaving}>
             {isSaving ? "Saving..." : "Save"}
           </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 
@@ -39,6 +39,7 @@ type LanguagesEditorPageProps = {
   languageOptions: LanguageOption[];
   proficiencyOptions: ProficiencyOption[];
   initialLanguages: UserLanguage[];
+  onBackButtonStateChange?: (state: { onClick: () => void; disabled: boolean }) => void;
 };
 
 function isDefaultDraftValues(values: LanguageDraftValues): boolean {
@@ -58,7 +59,8 @@ export function LanguagesEditorPage({
   userId,
   languageOptions,
   proficiencyOptions,
-  initialLanguages
+  initialLanguages,
+  onBackButtonStateChange
 }: LanguagesEditorPageProps) {
   const router = useRouter();
 
@@ -141,14 +143,14 @@ export function LanguagesEditorPage({
     }
   }
 
-  function onBackClick() {
+  const onBackClick = useCallback(() => {
     if (!isDirty) {
       router.push(profileRoute);
       return;
     }
 
     setShowUnsavedDialog(true);
-  }
+  }, [isDirty, profileRoute, router]);
 
   async function onSaveFromDialog() {
     setShowUnsavedDialog(false);
@@ -160,6 +162,13 @@ export function LanguagesEditorPage({
     setShowUnsavedDialog(false);
     router.push(profileRoute);
   }
+
+  useEffect(() => {
+    onBackButtonStateChange?.({
+      onClick: onBackClick,
+      disabled: isAdding
+    });
+  }, [isAdding, onBackButtonStateChange, onBackClick]);
 
   return (
     <>
@@ -329,17 +338,6 @@ export function LanguagesEditorPage({
           </div>
         </div>
 
-        <div className="pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="border-[#c8d6e2] bg-white text-[#1c4966]"
-            onClick={onBackClick}
-            disabled={isAdding}
-          >
-            Back
-          </Button>
-        </div>
       </div>
 
       <UnsavedChangesDialog

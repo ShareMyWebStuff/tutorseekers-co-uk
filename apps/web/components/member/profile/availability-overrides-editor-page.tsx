@@ -103,8 +103,8 @@ export function AvailabilityOverridesEditorPage({
           </p>
           <h2 className="text-2xl font-semibold text-[#1c4966]">Blocked times</h2>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Block periods when you are away, ill, or otherwise unavailable. Matching times will
-            be removed from learner-facing availability.
+            Block periods when you are away, ill, or otherwise unavailable. Matching times remain
+            visible on availability grids, but show in red so people can see you are unavailable.
           </p>
         </div>
 
