@@ -16,14 +16,22 @@ export default async function TutorSearchPage({
 }: TutorSearchPageProps) {
   const pageData = await getTutorSearchPageData(await searchParams);
   const returnHref = buildTutorSearchHref(pageData.criteria);
+  const searchTitle = pageData.selectedSubject
+    ? `${pageData.selectedSubject.subject}${pageData.selectedLevelLabel ? ` ${pageData.selectedLevelLabel}` : ""} Tutors`
+    : pageData.selectedLevelLabel
+      ? `${pageData.selectedLevelLabel} Tutors`
+      : "Tutor Search";
+  const searchDescription = pageData.selectedLevelLabel
+    ? `Currently showing tutors for ${pageData.selectedLevelLabel}. Refine the results by subject, level, location, and weekly availability.`
+    : "Search by subject, level, location, and lesson start date, then refine the results with filters and weekly availability.";
 
   return (
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1680px] space-y-6 px-4 md:px-6">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-[#1c4966]">Tutor Search</h1>
+          <h1 className="text-3xl font-semibold text-[#1c4966]">{searchTitle}</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
-            Search by subject, level, location, and lesson start date, then refine the results with filters and weekly availability.
+            {searchDescription}
           </p>
         </div>
 

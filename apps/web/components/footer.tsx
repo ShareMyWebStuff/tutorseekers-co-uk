@@ -5,10 +5,13 @@ import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
 import {
-  serviceCoursesRoute,
+  blogsRoute,
+  becomeTutorRoute,
+  knowledgeCentreRoute,
   serviceQuestionsRoute,
-  studentAdsRoute,
-  studyBuddiesRoute
+  tutorCoursesRoute,
+  tutorSearchRoute,
+  videoCoursesRoute
 } from "@/lib/service-routes";
 
 type FooterLinkGroup = {
@@ -29,14 +32,21 @@ const footerLinkGroups: FooterLinkGroup[] = [
     ]
   },
   {
-    title: "Services",
+    title: "For Families",
     links: [
-      { label: "Tutor Search", href: "/tutor-search" },
-      { label: "Search Student Ads", href: studentAdsRoute },
-      { label: "Question & Answers", href: serviceQuestionsRoute },
-      { label: "Knowledge Centre", href: "/knowledge-centre" },
-      { label: "Courses", href: serviceCoursesRoute },
-      { label: "Study Buddies", href: studyBuddiesRoute }
+      { label: "Find a Tutor", href: tutorSearchRoute },
+      { label: "Knowledge Centre", href: knowledgeCentreRoute },
+      { label: "Blogs", href: blogsRoute },
+      { label: "Questions & Answers", href: serviceQuestionsRoute }
+    ]
+  },
+  {
+    title: "For Tutors",
+    links: [
+      { label: "Become a Tutor", href: becomeTutorRoute },
+      { label: "Tutor Courses", href: tutorCoursesRoute },
+      { label: "Video Courses", href: videoCoursesRoute },
+      { label: "Knowledge Centre", href: knowledgeCentreRoute }
     ]
   },
   {
@@ -64,9 +74,9 @@ export async function Footer() {
   }
 
   return (
-    <footer className="w-full bg-[#1c4966] text-[#e7e9ec]">
+    <footer className="w-full bg-primary text-primary-foreground">
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6">
-        <div className="grid gap-8 py-12 md:grid-cols-2 lg:grid-cols-[minmax(0,2.0fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6">
+        <div className="grid gap-8 py-12 md:grid-cols-2 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-6">
           <div className="min-w-0">
             <Link href={logoHref} className="inline-block max-w-full">
               <Image
@@ -78,20 +88,21 @@ export async function Footer() {
                 priority={false}
               />
             </Link>
-            <p className="mt-4 max-w-sm text-sm text-[#e7e9ec]/85 sm:text-base">
-              Empowering students to achieve more
+            <p className="mt-4 max-w-md text-sm leading-7 text-primary-foreground/80 sm:text-base">
+              Search by real availability, keep tutoring organised from any device, and give
+              parents and students clearer visibility between lessons.
             </p>
           </div>
 
           {footerLinkGroups.map((group) => (
             <section key={group.title} className="min-w-0">
-              <h3 className="text-base font-semibold text-[#e7e9ec]">{group.title}</h3>
-              <ul className="mt-4">
+              <h3 className="text-base font-semibold text-primary-foreground">{group.title}</h3>
+              <ul className="mt-4 space-y-2">
                 {group.links.map((link) => (
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-sm text-[#e7e9ec]/80 transition-colors hover:text-[#e7e9ec] hover:underline"
+                      className="text-sm text-primary-foreground/80 transition-colors hover:text-primary-foreground hover:underline"
                     >
                       {link.label}
                     </Link>
@@ -102,10 +113,10 @@ export async function Footer() {
           ))}
         </div>
 
-        <div className="border-t border-[#e7e9ec]" />
+        <div className="border-t border-primary-foreground/15" />
 
         <div className="py-5 text-center">
-          <p className="text-sm text-[#e7e9ec]/85">
+          <p className="text-sm text-primary-foreground/85">
             Copyright &copy; 2015 - 2026 Cameron and Guy Limited
           </p>
         </div>

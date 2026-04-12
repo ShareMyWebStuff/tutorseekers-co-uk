@@ -51,7 +51,8 @@ function getActivityCards(
   isAdmin: boolean,
   isTutor: boolean,
   tutorPaymentsEnabled: boolean,
-  hasCredentialAccount: boolean
+  hasCredentialAccount: boolean,
+  createdWithGoogle: boolean
 ): ActivityCard[] {
   const accountSettingsLinks: ActivityCenterLink[] = [];
 
@@ -59,10 +60,11 @@ function getActivityCards(
     accountSettingsLinks.push({ label: "Reset Password", href: "/member/reset-password" });
   }
 
-  accountSettingsLinks.push(
-    { label: "Change Email", href: "/member/change-email" },
-    { label: "Settings", href: "/member/settings" }
-  );
+  if (!createdWithGoogle) {
+    accountSettingsLinks.push({ label: "Change Email", href: "/member/change-email" });
+  }
+
+  accountSettingsLinks.push({ label: "Settings", href: "/member/settings" });
 
   const cards: ActivityCard[] = [
     {
@@ -220,7 +222,8 @@ export default async function ActivityCenterPage({ params }: ActivityCenterPageP
     roleFlags.isAdmin,
     roleFlags.isTutor,
     tutorPaymentsEnabled,
-    accountSettings?.hasCredentialAccount ?? false
+    accountSettings?.hasCredentialAccount ?? false,
+    accountSettings?.createdWithGoogle ?? false
   );
 
   return (

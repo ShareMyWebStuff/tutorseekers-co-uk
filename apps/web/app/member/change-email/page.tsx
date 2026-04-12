@@ -74,6 +74,10 @@ export default async function MemberChangeEmailPage({
     redirect(memberActivityCenterRoute(sessionMember.userId));
   }
 
+  if (accountSettings.createdWithGoogle) {
+    redirect(memberActivityCenterRoute(sessionMember.userId));
+  }
+
   const resolvedSearchParams = await searchParams;
   const callbackError = readSearchParam(resolvedSearchParams.error);
   const callbackEmail = readSearchParam(resolvedSearchParams.email);

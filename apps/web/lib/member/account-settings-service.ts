@@ -13,10 +13,16 @@ type CountRow = DbRow & {
   totalCount?: unknown;
 };
 
+type AccountRow = DbRow & {
+  providerId?: unknown;
+  password?: unknown;
+};
+
 export type MemberAccountSettings = {
   email: string;
   emailVerified: boolean;
   hasCredentialAccount: boolean;
+  createdWithGoogle: boolean;
 };
 
 function toText(value: unknown): string {
@@ -79,25 +85,31 @@ export async function getMemberAccountSettings(
   }
 
   let hasCredentialAccount = false;
+  let createdWithGoogle = false;
 
   if (sessionMember.authUserId) {
-    const accountRows = await query<CountRow>(
+    const accountRows = await query<AccountRow>(
       `
-        SELECT COUNT(*) AS totalCount
+        SELECT providerId, password
         FROM account
         WHERE userId = ?
-          AND providerId = 'credential'
-          AND password IS NOT NULL
+        ORDER BY createdAt ASC, id ASC
       `,
       [sessionMember.authUserId]
     );
 
-    hasCredentialAccount = toPositiveInteger(accountRows[0]?.totalCount) > 0;
+    hasCredentialAccount = accountRows.some((row) => {
+      const providerId = toText(row.providerId).toLowerCase();
+      return providerId === "credential" && toText(row.password).length > 0;
+    });
+
+    createdWithGoogle = toText(accountRows[0]?.providerId).toLowerCase() === "google";
   }
 
   return {
     email,
     emailVerified: toBoolean(userRows[0]?.emailVerified),
-    hasCredentialAccount
+    hasCredentialAccount,
+    createdWithGoogle
   };
 }

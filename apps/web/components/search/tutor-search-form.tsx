@@ -161,17 +161,14 @@ const EXPERIENCE_OPTIONS: Array<{
 
 function getInitialLevelValue(
   initialSubject: TutorSearchSubjectSelection | null,
-  initialCriteria: TutorSearchCriteria
+  initialCriteria: TutorSearchCriteria,
+  initialLevels: TutorSearchLevelGroup[]
 ): string {
-  if (!initialSubject) {
-    return "";
-  }
-
   if (initialCriteria.levelId) {
     return String(initialCriteria.levelId);
   }
 
-  return "all";
+  return initialSubject || initialLevels.length > 0 ? "all" : "";
 }
 
 function getPriceLabel(value: number): string {
@@ -300,7 +297,7 @@ export function TutorSearchForm({
 
   const [levelGroups, setLevelGroups] = useState(initialLevels);
   const [levelValue, setLevelValue] = useState(
-    getInitialLevelValue(initialSubject, initialCriteria)
+    getInitialLevelValue(initialSubject, initialCriteria, initialLevels)
   );
   const [isLevelsLoading, setIsLevelsLoading] = useState(false);
 
@@ -327,11 +324,15 @@ export function TutorSearchForm({
 
   const showSuggestionList = isSuggestionsOpen && subjectSuggestions.length > 0;
   const isOnlineMode = locationMode === "online";
+  const defaultLevelGroups = useMemo(
+    () => (initialSubject ? [] : initialLevels),
+    [initialLevels, initialSubject]
+  );
   const totalLevelItems = useMemo(
     () => levelGroups.reduce((count, group) => count + group.items.length, 0),
     [levelGroups]
   );
-  const showAllLevelOption = Boolean(selectedSubject) && totalLevelItems > 1;
+  const showAllLevelOption = totalLevelItems > 1;
   const activeFilterChips = useMemo(() => {
     const chips: ActiveFilterChip[] = [];
 
@@ -394,8 +395,8 @@ export function TutorSearchForm({
   function clearSubjectSelection(nextInput: string) {
     setSelectedSubject(null);
     setSubjectInput(nextInput);
-    setLevelGroups([]);
-    setLevelValue("");
+    setLevelGroups(defaultLevelGroups);
+    setLevelValue(defaultLevelGroups.length > 0 ? "all" : "");
   }
 
   async function fetchLevels(subjectId: number) {
@@ -578,12 +579,8 @@ export function TutorSearchForm({
     }
 
     let nextLevelId: number | null = null;
-    if (selectedSubject) {
-      if (levelValue === "all") {
-        nextLevelId = null;
-      } else {
-        nextLevelId = parseTutorSearchInteger(levelValue);
-      }
+    if (levelValue !== "all") {
+      nextLevelId = parseTutorSearchInteger(levelValue);
     }
 
     if (levelValue && levelValue !== "all" && nextLevelId === null) {
@@ -793,12 +790,12 @@ export function TutorSearchForm({
                     setLevelValue(value);
                     setErrors((current) => ({ ...current, level: undefined }));
                   }}
-                  disabled={!selectedSubject || isLevelsLoading}
+                  disabled={levelGroups.length === 0 || isLevelsLoading}
                 >
                   <SelectTrigger className="border-[#c8d6e2] bg-white">
                     <SelectValue
                       placeholder={
-                        selectedSubject
+                        levelGroups.length > 0
                           ? isLevelsLoading
                             ? "Loading levels..."
                             : "All levels"

@@ -109,6 +109,14 @@ function toNullableText(value: string): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function getDisplayName(values: CompleteOAuthSignupInput): string {
+  if (values.accountType === "T") {
+    return `${values.firstName} ${values.lastName}`.trim();
+  }
+
+  return values.preferredName.trim();
+}
+
 function parseCompleteOAuthSignupInput(input: unknown): CompleteOAuthSignupInput {
   let candidate: unknown = input;
 
@@ -223,8 +231,8 @@ export async function completeOAuthSignup(input: unknown): Promise<void> {
   }
 
   await execute(
-    "UPDATE `user` SET accountType = ?, agreedAccountChecks = ?, updatedAt = CURRENT_TIMESTAMP(3) WHERE id = ?",
-    [payload.accountType, payload.agreedAccountChecks ? 1 : 0, sessionUser.id]
+    "UPDATE `user` SET name = ?, accountType = ?, agreedAccountChecks = ?, updatedAt = CURRENT_TIMESTAMP(3) WHERE id = ?",
+    [getDisplayName(payload), payload.accountType, payload.agreedAccountChecks ? 1 : 0, sessionUser.id]
   );
 
   const userId = await resolveNumericUserId(sessionUser);

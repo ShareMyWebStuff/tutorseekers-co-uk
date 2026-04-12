@@ -4,7 +4,7 @@ import { cache } from "react";
 
 import { query, type DbRow } from "@acme/db";
 
-import { getSubjectLevelsBySubjectId } from "@/lib/db/subjects";
+import { getAllSubjectLevelGroups, getSubjectLevelsBySubjectId } from "@/lib/db/subjects";
 import { getWeekdayForDateOnly, parseTimeLocal } from "@/lib/member/availability-time";
 import type { TutorAvailabilityModeSummary, TutorWeeklyAvailabilityView } from "@/lib/member/availability-models";
 import {
@@ -783,7 +783,7 @@ export async function getTutorSearchPageData(
     : null;
   const levelOptions = selectedSubject
     ? await getTutorSearchLevelGroupsBySubjectId(selectedSubject.subjectId)
-    : [];
+    : await getAllSubjectLevelGroups();
 
   const validLevelIds = new Set<number>();
   for (const group of levelOptions) {

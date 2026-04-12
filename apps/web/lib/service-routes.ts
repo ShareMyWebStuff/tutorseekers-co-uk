@@ -1,3 +1,5 @@
+export const tutorSearchRoute = "/tutor-search";
+export const becomeTutorRoute = "/become-a-tutor";
 export const knowledgeCentreRoute = "/knowledge-centre";
 export const videoCoursesRoute = "/video-courses";
 export const tutorCoursesRoute = "/tutor-courses";

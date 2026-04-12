@@ -31,6 +31,7 @@ export function PasswordInput({
         type="button"
         onClick={() => setIsVisible((value) => !value)}
         onMouseDown={(event) => event.preventDefault()}
+        tabIndex={-1}
         aria-label={isVisible ? hideLabel : showLabel}
         aria-pressed={isVisible}
         className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"

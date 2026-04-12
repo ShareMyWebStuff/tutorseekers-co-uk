@@ -1,11 +1,16 @@
+import Link from "next/link";
+
 import { KnowledgeCenterBlogCard } from "@/components/landing/knowledge-center-blog-card";
+import { Button } from "@/components/ui/button";
+import { latestBlogsCopy } from "@/lib/marketing/landing-copy";
 import { blogsRoute } from "@/lib/service-routes";
 
+// TODO: Replace this curated placeholder list with a live homepage blog feed when editorial data is available.
 const blogData = [
   {
     key: "study-routines",
     img: "/knowledge-center/math-1.jpg",
-    alt: "Math study blog image",
+    alt: "Maths study guide cover image",
     avatarName: "Amy Robinson",
     author: "Amy Robinson",
     publishedDate: "March 12, 2026",
@@ -18,7 +23,7 @@ const blogData = [
   {
     key: "gcse-maths",
     img: "/knowledge-center/languages-1.jpg",
-    alt: "Languages study blog image",
+    alt: "Language learning revision guide cover image",
     avatarName: "David Clarke",
     author: "David Clarke",
     publishedDate: "March 6, 2026",
@@ -31,7 +36,7 @@ const blogData = [
   {
     key: "online-lesson-setup",
     img: "/knowledge-center/physics-1.jpg",
-    alt: "Physics study blog image",
+    alt: "Physics revision guide cover image",
     avatarName: "TutorSeekers Team",
     author: "TutorSeekers Team",
     publishedDate: "February 28, 2026",
@@ -45,17 +50,31 @@ const blogData = [
 
 export function LatestBlogsSection() {
   return (
-    <section className="bg-[#e7e9ec] py-14 sm:py-16">
-      <div className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
-        <h2 className="text-center text-3xl font-semibold text-[#1c4966] sm:text-4xl">
-          Latest Knowledge Center Blogs
-        </h2>
-        <p className="mx-auto mt-4 max-w-3xl text-center text-base leading-7 text-[#1c4966]/90">
-          Here at Tutorseekers we want to help students expand their knowledge of the subjects by creating a set of
-          study guides. These study guides are totally free and are there to help you. ...
-        </p>
+    <section className="bg-background py-16 sm:py-20">
+      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary/70">
+              {latestBlogsCopy.eyebrow}
+            </p>
+            <h2 className="mt-3 text-balance text-3xl font-semibold text-foreground sm:text-4xl">
+              {latestBlogsCopy.title}
+            </h2>
+            <p className="mt-4 text-base leading-7 text-muted-foreground sm:text-lg">
+              {latestBlogsCopy.description}
+            </p>
+          </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <Button
+            asChild
+            variant="outline"
+            className="w-full border-primary/15 bg-white text-primary hover:bg-muted lg:w-auto"
+          >
+            <Link href={blogsRoute}>View all articles</Link>
+          </Button>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           {blogData.map((blog) => (
             <KnowledgeCenterBlogCard
               className="h-full"

@@ -1,24 +1,24 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  LogIn,
-  UserPlus,
-} from "lucide-react";
+import { LogIn, User, UserPlus } from "lucide-react";
 
-import { HeaderDesktopNavDropdown } from "@/components/header-desktop-nav-dropdown";
-import { HeaderNotificationsClient } from "@/components/header-notifications-client";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { HeaderDesktopNavDropdown } from "@/components/header-desktop-nav-dropdown";
 import { HeaderMobileMenu } from "@/components/header-mobile-menu";
+import { HeaderNotificationsClient } from "@/components/header-notifications-client";
 import { Button } from "@/components/ui/button";
 import { getHeaderNotificationsData } from "@/lib/header-notifications/service";
 import type { HeaderNotificationsData } from "@/lib/header-notifications/types";
+import { buildSignInRoute, buildSignUpRoute } from "@/lib/auth-routes";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
-import { servicesMenuLinks } from "@/lib/service-routes";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
+import { becomeTutorRoute, servicesMenuLinks, tutorSearchRoute } from "@/lib/service-routes";
 
 const outlineButtonClass =
-  "border-[#e7e9ec] text-[#e7e9ec] bg-transparent hover:bg-[#e7e9ec]/10 hover:text-[#e7e9ec]";
+  "border-primary-foreground/20 bg-transparent text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground";
+const invertedHeaderButtonClass =
+  "border-primary-foreground bg-primary-foreground text-primary hover:bg-primary-foreground/90 hover:text-primary";
 
 const emptyHeaderNotifications: HeaderNotificationsData = {
   mail: {
@@ -32,6 +32,8 @@ const emptyHeaderNotifications: HeaderNotificationsData = {
 };
 
 export async function Header() {
+  const signInHref = buildSignInRoute();
+  const registerHref = buildSignUpRoute();
   let isSignedIn = false;
   let signedInUserId: number | null = null;
   let logoHref = "/";
@@ -46,7 +48,6 @@ export async function Header() {
       homeHref = logoHref;
     }
   } catch {
-    // Auth is optional for initial render; fall back to signed-out UI.
     isSignedIn = false;
     signedInUserId = null;
     logoHref = "/";
@@ -81,51 +82,80 @@ export async function Header() {
               <SignOutButton className={outlineButtonClass} />
             ) : (
               <>
-                <Button asChild variant="outline" className={outlineButtonClass}>
-                  <Link href="/auth/sign-in">
-                    <LogIn className="mr-2 h-4 w-4" />
+                <Button
+                  asChild
+                  variant="outline"
+                  className={invertedHeaderButtonClass}
+                >
+                  <Link href={becomeTutorRoute}>
+                    <UserPlus className="h-4 w-4" />
+                    Become a Tutor
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="ghost"
+                  className="text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
+                >
+                  <Link href={signInHref}>
+                    <LogIn className="h-4 w-4" />
                     Sign In
                   </Link>
                 </Button>
-                <Button asChild variant="outline" className={outlineButtonClass}>
-                  <Link href="/auth/sign-up">
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    Register
+                <Button
+                  asChild
+                  variant="ghost"
+                  className="text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
+                >
+                  <Link href={registerHref}>
+                    <User className="h-4 w-4" />
+                    Sign Up
                   </Link>
                 </Button>
               </>
             )}
           </div>
 
-          <HeaderMobileMenu
-            isSignedIn={isSignedIn}
-            outlineButtonClass={outlineButtonClass}
-            homeHref={homeHref}
-          />
+          <HeaderMobileMenu isSignedIn={isSignedIn} homeHref={homeHref} />
         </div>
       </div>
 
-      <div className="w-full border-t border-[#e7e9ec]" />
+      <div className="w-full border-t border-primary-foreground/15" />
 
       <div className="mx-auto hidden w-full max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 md:flex lg:px-8">
         <nav className="flex items-center gap-2 py-3" aria-label="Primary navigation">
-          <Button asChild variant="ghost" className="justify-start px-3 text-primary-foreground hover:bg-primary-hover">
+          <Button
+            asChild
+            variant="ghost"
+            className="justify-start px-3 text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
+          >
             <Link href={homeHref}>Home</Link>
           </Button>
 
-          <HeaderDesktopNavDropdown
-            label="Search"
-            items={[
-              { href: "/search/courses", label: "Courses" },
-              { href: "/tutor-search", label: "Tutor Search" },
-              { href: buildTutorSubjectRoute("maths"), label: "Maths Tutors" }
-            ]}
-          />
-
-          <HeaderDesktopNavDropdown
-            label="Services"
-            items={servicesMenuLinks}
-          />
+          {isSignedIn ? (
+            <>
+              <HeaderDesktopNavDropdown
+                label="Search"
+                items={[
+                  { href: "/search/courses", label: "Courses" },
+                  { href: tutorSearchRoute, label: "Tutor Search" },
+                  { href: buildTutorSubjectRoute("maths"), label: "Maths Tutors" }
+                ]}
+              />
+              <HeaderDesktopNavDropdown label="Services" items={servicesMenuLinks} />
+            </>
+          ) : (
+            <>
+              <Button
+                asChild
+                variant="ghost"
+                className="justify-start px-3 text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
+              >
+                <Link href={tutorSearchRoute}>Find a Tutor</Link>
+              </Button>
+              <HeaderDesktopNavDropdown label="Resources" items={servicesMenuLinks} />
+            </>
+          )}
         </nav>
 
         {signedInUserId && initialNotifications ? (

@@ -20,12 +20,24 @@ function readSearchParam(
 }
 
 export default async function SignInPage({ searchParams }: SignInPageProps) {
-  const redirectTo = readSearchParam((await searchParams).redirectTo);
+  const params = await searchParams;
+  const redirectTo = readSearchParam(params.redirectTo);
+  const googleError = readSearchParam(params.googleError);
+  const verificationState =
+    readSearchParam(params.alreadyVerified) === "1"
+      ? "already-verified"
+      : readSearchParam(params.verified) === "1"
+        ? "verified"
+        : null;
 
   return (
     <main className="flex-1 px-6 py-8 sm:px-8 sm:py-10">
       <div className="mx-auto w-full max-w-[1280px]">
-        <SignInForm redirectTo={redirectTo} />
+        <SignInForm
+          redirectTo={redirectTo}
+          verificationState={verificationState}
+          googleError={googleError === "linking" || googleError === "failed" ? googleError : null}
+        />
       </div>
     </main>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertTriangle } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { FormProvider, type FieldPath, type UseFormReturn, useForm } from "react-hook-form";
@@ -9,6 +11,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
+import type { PendingGoogleSignup } from "@/lib/auth/google-auth-flow";
+import {
+  buildGoogleAuthStartRoute,
+  buildSignInRoute,
+  buildVerifyEmailRoute,
+  resolvePostLoginRedirectPath
+} from "@/lib/auth-routes";
 import {
   computeAgreedAccountChecks,
   signupBaseSchema,
@@ -51,6 +60,19 @@ const defaultValues: SignupWizardValues = {
   email: "",
   password: "",
   repeatPassword: ""
+};
+
+type SignUpWizardProps = {
+  initialAccountType?: SignupWizardValues["accountType"];
+  redirectTo?: string | null;
+  pendingGoogleSignup?: PendingGoogleSignup | null;
+  googleRegistrationRequired?: boolean;
+  googleExpired?: boolean;
+};
+
+type SignupErrorState = {
+  message: string;
+  linkLabel?: string;
 };
 
 type OAuthSignupPayload = Pick<
@@ -135,6 +157,32 @@ function getDisplayName(values: SignupWizardValues): string {
   return values.preferredName.trim();
 }
 
+function applyPendingGooglePrefill(
+  values: SignupWizardValues,
+  pendingGoogleSignup?: PendingGoogleSignup | null
+): SignupWizardValues {
+  if (!pendingGoogleSignup) {
+    return values;
+  }
+
+  return {
+    ...values,
+    preferredName:
+      values.preferredName.trim().length > 0
+        ? values.preferredName
+        : pendingGoogleSignup.givenName || pendingGoogleSignup.name || "",
+    firstName:
+      values.firstName.trim().length > 0
+        ? values.firstName
+        : pendingGoogleSignup.givenName || "",
+    lastName:
+      values.lastName.trim().length > 0
+        ? values.lastName
+        : pendingGoogleSignup.familyName || "",
+    email: pendingGoogleSignup.email
+  };
+}
+
 function withComputedChecks(values: SignupWizardValues): SignupWizardValues {
   return {
     ...values,
@@ -142,16 +190,52 @@ function withComputedChecks(values: SignupWizardValues): SignupWizardValues {
   };
 }
 
-export function SignUpWizard() {
+function getSignupErrorState(message: string | undefined): SignupErrorState {
+  const normalized = (message ?? "").trim();
+  const lowered = normalized.toLowerCase();
+
+  if (lowered.includes("user already exists")) {
+    return {
+      message: "An account already exists for this email address. Use a different email or",
+      linkLabel: "Sign In."
+    };
+  }
+
+  return {
+    message: normalized || "Unable to create account."
+  };
+}
+
+export function SignUpWizard({
+  initialAccountType,
+  redirectTo = null,
+  pendingGoogleSignup = null,
+  googleRegistrationRequired = false,
+  googleExpired = false
+}: SignUpWizardProps) {
   const router = useRouter();
+  const postLoginRedirectPath = resolvePostLoginRedirectPath(redirectTo);
+  const signInHref = buildSignInRoute(redirectTo);
+  const initialValues = useMemo(
+    () =>
+      applyPendingGooglePrefill(
+        {
+          ...defaultValues,
+          accountType: initialAccountType,
+          email: pendingGoogleSignup?.email ?? defaultValues.email
+        },
+        pendingGoogleSignup
+      ),
+    [initialAccountType, pendingGoogleSignup]
+  );
   const methods = useForm<SignupWizardValues>({
     resolver: zodResolver(signupBaseSchema),
-    defaultValues,
+    defaultValues: initialValues,
     mode: "onBlur"
   });
 
   const [step, setStep] = useState(1);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SignupErrorState | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [isGooglePending, startGoogleTransition] = useTransition();
   const [isCreatePending, startCreateTransition] = useTransition();
@@ -178,14 +262,36 @@ export function SignUpWizard() {
         return;
       }
 
-      methods.reset({ ...defaultValues, ...result.data.values });
+      if (
+        initialAccountType &&
+        result.data.values.accountType &&
+        result.data.values.accountType !== initialAccountType
+      ) {
+        window.localStorage.removeItem(SIGNUP_DRAFT_KEY);
+        methods.reset(initialValues);
+        setStep(1);
+        setHydrated(true);
+        return;
+      }
+
+      methods.reset(
+        applyPendingGooglePrefill(
+          {
+            ...defaultValues,
+            ...result.data.values,
+            accountType: initialAccountType ?? result.data.values.accountType,
+            email: pendingGoogleSignup?.email ?? result.data.values.email ?? defaultValues.email
+          },
+          pendingGoogleSignup
+        )
+      );
       setStep(result.data.step);
     } catch {
       window.localStorage.removeItem(SIGNUP_DRAFT_KEY);
     } finally {
       setHydrated(true);
     }
-  }, [methods]);
+  }, [initialAccountType, initialValues, methods, pendingGoogleSignup]);
 
   function persistDraft(nextStep: number) {
     if (typeof window === "undefined") return;
@@ -245,18 +351,45 @@ export function SignUpWizard() {
     }
 
     persistDraft(5);
-
-    const callbackURL = `/auth/oauth-complete?signup=${buildOAuthSignupPayload(currentValues)}`;
+    const signupPayload = buildOAuthSignupPayload(currentValues);
 
     startGoogleTransition(async () => {
-      const { error: signInError } = await authClient.signIn.social({
-        provider: "google",
-        callbackURL
-      });
+      if (pendingGoogleSignup) {
+        const response = await fetch("/api/auth/google/finalize-signup", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            signup: signupPayload
+          })
+        });
 
-      if (signInError) {
-        setError(signInError.message || "Unable to continue with Google.");
+        const payload = (await response.json().catch(() => null)) as
+          | {
+              message?: string;
+              redirectTo?: string;
+            }
+          | null;
+
+        if (!response.ok) {
+          setError({ message: payload?.message || "Unable to finish creating your account with Google." });
+          return;
+        }
+
+        clearDraft();
+        router.push(payload?.redirectTo || postLoginRedirectPath);
+        router.refresh();
+        return;
       }
+
+      window.location.assign(
+        buildGoogleAuthStartRoute({
+          mode: "signup",
+          signup: signupPayload,
+          redirectTo: postLoginRedirectPath
+        })
+      );
     });
   }
 
@@ -290,16 +423,22 @@ export function SignUpWizard() {
         name: getDisplayName(currentValues),
         accountType: currentValues.accountType,
         agreedAccountChecks: currentValues.agreedAccountChecks,
-        callbackURL: "/auth/verify-email"
+        callbackURL: buildSignInRoute(redirectTo, { verified: true })
       });
 
       if (signUpError) {
-        setError(signUpError.message || "Unable to create account.");
+        setError(getSignupErrorState(signUpError.message));
         return;
       }
 
       clearDraft();
-      router.push("/auth/verify-email");
+      router.push(
+        buildVerifyEmailRoute({
+          email: currentValues.email,
+          source: "signup",
+          sent: true
+        })
+      );
       router.refresh();
     });
   }
@@ -321,6 +460,28 @@ export function SignUpWizard() {
           onSubmit={(event) => event.preventDefault()}
         >
           <CardContent className="p-6">
+            {googleExpired ? (
+              <Alert variant="destructive" className="mb-6">
+                <AlertTitle>Google verification expired</AlertTitle>
+                <AlertDescription>
+                  Your Google verification session has expired. Complete the form, then continue with
+                  Google again on the final step.
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {(googleRegistrationRequired || Boolean(pendingGoogleSignup)) && pendingGoogleSignup ? (
+              <Alert className="mb-6 border-[#d39a2f] bg-[#f3cd72] text-[#1c4966] [&>svg]:text-[#9a6200]">
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                <AlertTitle>Complete registration to continue with Google</AlertTitle>
+                <AlertDescription>
+                  No TutorSeekers account was found for{" "}
+                  <span className="font-medium text-foreground">{pendingGoogleSignup.email}</span>. Fill
+                  in the required steps below, then finish registration with Google on the final step.
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
             {step === 1 ? <StepAccountType /> : null}
             {step === 2 ? <StepAccountName /> : null}
             {step === 3 ? <StepAccountAddress /> : null}
@@ -330,13 +491,28 @@ export function SignUpWizard() {
                 onGoogleSignup={handleGoogleSignup}
                 isGooglePending={isGooglePending}
                 isCreatePending={isCreatePending}
+                googleSignupEmail={pendingGoogleSignup?.email ?? null}
+                requiresGoogleCompletion={Boolean(pendingGoogleSignup)}
               />
             ) : null}
 
             {error ? (
               <Alert variant="destructive" className="mt-6">
                 <AlertTitle>Signup error</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>
+                  {error.message}
+                  {error.linkLabel ? (
+                    <>
+                      {" "}
+                      <Link
+                        href={signInHref}
+                        className="font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        {error.linkLabel}
+                      </Link>
+                    </>
+                  ) : null}
+                </AlertDescription>
               </Alert>
             ) : null}
           </CardContent>
@@ -354,7 +530,7 @@ export function SignUpWizard() {
               >
                 Continue
               </Button>
-            ) : (
+            ) : pendingGoogleSignup ? null : (
               <Button type="button" onClick={handleCreateAccount} disabled={isGooglePending || isCreatePending}>
                 {isCreatePending ? "Creating Account..." : "Create Account"}
               </Button>

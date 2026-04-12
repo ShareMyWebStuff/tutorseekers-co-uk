@@ -10,6 +10,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-active",
+        highlight:
+          "border border-primary/10 bg-[hsl(var(--button-highlight))] text-[hsl(var(--button-highlight-foreground))] hover:bg-[hsl(var(--button-highlight-hover))] active:bg-[hsl(var(--button-highlight-active))]",
         destructive: "bg-error text-error-foreground hover:bg-error-hover active:bg-error-active",
         outline: "border border-input bg-background hover:bg-muted",
         secondary: "bg-muted text-muted-foreground hover:bg-muted/80",

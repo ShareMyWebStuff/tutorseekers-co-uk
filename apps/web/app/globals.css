@@ -8,47 +8,58 @@
   color-scheme: only light;
 
   /* core surfaces */
-  --background: 220 11% 91%; /* #e7e9ec */
-  --foreground: 204 57% 26%; /* #1c4966 */
+  --background: 210 40% 98%; /* #f7fafc */
+  --foreground: 204 49% 20%; /* #16384c */
 
   /* cards and neutrals */
   --card: 0 0% 100%;
   --card-foreground: var(--foreground);
   --popover: 0 0% 100%;
   --popover-foreground: var(--foreground);
-  --muted: 210 16% 95%;
-  --muted-foreground: 205 27% 38%;
+  --muted: 206 27% 94%;
+  --muted-foreground: 205 27% 33%;
 
   /* primary accent */
-  --primary: 203.5135 56.9231% 25.4902%; /* #1c4966 */
-  --primary-foreground: 216 11.6279% 91.5686%; /* #e7e9ec */
-  --primary-hover: 203.5135 56.9231% 25.4902%;
-  --primary-active: 203.5135 56.9231% 25.4902%;
+  --primary: 204 57% 26%; /* #1c4966 */
+  --primary-foreground: 210 33% 98%;
+  --primary-hover: 204 55% 23%;
+  --primary-active: 204 53% 20%;
+
+  /* brand accent + conversion surfaces */
+  --brand-accent: 36 73% 63%; /* #e6b25c */
+  --brand-accent-foreground: 204 57% 26%;
+  --brand-accent-hover: 36 71% 58%;
+  --brand-accent-active: 36 68% 52%;
+  --brand-accent-soft: 40 100% 95%;
+  --button-highlight: 40 55% 95%;
+  --button-highlight-foreground: 204 57% 26%;
+  --button-highlight-hover: 39 45% 91%;
+  --button-highlight-active: 38 38% 87%;
 
   /* success */
-  --success: 122 39% 49%; /* #4caf50 */
+  --success: 146 56% 36%;
   --success-foreground: 0 0% 100%;
-  --success-hover: 122 40% 44%;
-  --success-active: 122 40% 39%;
+  --success-hover: 146 56% 31%;
+  --success-active: 146 56% 26%;
 
   /* error / destructive */
-  --error: 4 65% 51%; /* #d32f2f */
+  --error: 353 55% 48%;
   --error-foreground: 0 0% 100%;
-  --error-hover: 4 65% 46%;
-  --error-active: 4 65% 40%;
+  --error-hover: 353 56% 43%;
+  --error-active: 353 58% 38%;
 
   /* shadcn semantic bridge */
   --secondary: var(--muted);
   --secondary-foreground: var(--foreground);
-  --accent: var(--primary);
-  --accent-foreground: var(--primary-foreground);
+  --accent: 203 44% 92%;
+  --accent-foreground: var(--foreground);
   --destructive: var(--error);
   --destructive-foreground: var(--error-foreground);
 
   /* borders and focus */
-  --border: 210 14% 80%;
-  --input: 210 14% 80%;
-  --ring: var(--primary);
+  --border: 205 26% 84%;
+  --input: 205 26% 84%;
+  --ring: 204 57% 26%;
   --radius: 0.625rem;
 }
 
@@ -78,6 +89,16 @@ button {
   --color-primary-foreground: hsl(var(--primary-foreground));
   --color-primary-hover: hsl(var(--primary-hover));
   --color-primary-active: hsl(var(--primary-active));
+
+  --color-brand-accent: hsl(var(--brand-accent));
+  --color-brand-accent-foreground: hsl(var(--brand-accent-foreground));
+  --color-brand-accent-hover: hsl(var(--brand-accent-hover));
+  --color-brand-accent-active: hsl(var(--brand-accent-active));
+  --color-brand-accent-soft: hsl(var(--brand-accent-soft));
+  --color-button-highlight: hsl(var(--button-highlight));
+  --color-button-highlight-foreground: hsl(var(--button-highlight-foreground));
+  --color-button-highlight-hover: hsl(var(--button-highlight-hover));
+  --color-button-highlight-active: hsl(var(--button-highlight-active));
 
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
@@ -110,6 +131,7 @@ body {
   margin: 0;
   min-height: 100vh;
   @apply bg-background text-foreground;
+  font-feature-settings: "cv11", "ss01";
 }
 
 @media (prefers-color-scheme: dark) {

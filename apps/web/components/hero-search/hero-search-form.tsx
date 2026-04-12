@@ -8,7 +8,6 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,6 +65,8 @@ type HeroSearchFormValues = z.infer<typeof heroSearchSchema>;
 export function HeroSearchForm() {
   const router = useRouter();
   const listboxId = useId();
+  const levelFieldId = useId();
+  const locationFieldId = useId();
   const blurTimeoutRef = useRef<number | null>(null);
   const requestIdRef = useRef(0);
 
@@ -220,7 +221,8 @@ export function HeroSearchForm() {
   }, [isOnlineMode, postcodeValue]);
 
   const isSubmitDisabled = useMemo(
-    () => !selectedSubject || !currentSubjectId || !currentLevelId || !isLocationValid || isLevelsLoading,
+    () =>
+      !selectedSubject || !currentSubjectId || !currentLevelId || !isLocationValid || isLevelsLoading,
     [currentLevelId, currentSubjectId, isLevelsLoading, isLocationValid, selectedSubject]
   );
 
@@ -308,10 +310,7 @@ export function HeroSearchForm() {
   }
 
   function onSubmit(values: HeroSearchFormValues) {
-    const parsedLevelId =
-      values.levelId === "all"
-        ? null
-        : Number.parseInt(values.levelId, 10);
+    const parsedLevelId = values.levelId === "all" ? null : Number.parseInt(values.levelId, 10);
     const levelId =
       parsedLevelId !== null && Number.isInteger(parsedLevelId) && parsedLevelId > 0
         ? parsedLevelId
@@ -329,171 +328,190 @@ export function HeroSearchForm() {
   }
 
   return (
-    <Card className="rounded-2xl border-white/50 bg-white/95 shadow-xl backdrop-blur">
-      <CardContent className="p-4 sm:p-5 lg:p-6">
-        <form
-          className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_auto] lg:items-end"
-          onSubmit={form.handleSubmit(onSubmit)}
-          noValidate
-        >
+    <div>
+      <form
+        className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-end lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.15fr)_auto] lg:items-end"
+        onSubmit={form.handleSubmit(onSubmit)}
+        noValidate
+      >
+        <div className="relative">
+          <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor="hero-subject-search">
+            Subject
+          </label>
+          <Input
+            id="hero-subject-search"
+            className="h-14 rounded-2xl border-primary/10 bg-background px-4 shadow-none"
+            value={subjectInput}
+            onChange={(event) => handleSubjectInputChange(event.target.value)}
+            onFocus={handleSubjectInputFocus}
+            onBlur={handleSubjectInputBlur}
+            onKeyDown={handleSubjectInputKeyDown}
+            placeholder="e.g. GCSE Maths"
+            role="combobox"
+            aria-expanded={showSuggestionList}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              activeSuggestionIndex >= 0 ? `${listboxId}-option-${activeSuggestionIndex}` : undefined
+            }
+            autoComplete="off"
+          />
+
+          <input type="hidden" {...form.register("subjectId")} />
+
+          {showSuggestionList ? (
+            <ul
+              id={listboxId}
+              role="listbox"
+              className="absolute z-30 mt-2 max-h-60 w-full overflow-y-auto rounded-2xl border border-border bg-white p-1 shadow-lg"
+            >
+              {subjectSuggestions.map((subject, index) => {
+                const isActive = index === activeSuggestionIndex;
+
+                return (
+                  <li
+                    id={`${listboxId}-option-${index}`}
+                    key={subject.subjectId}
+                    role="option"
+                    aria-selected={isActive}
+                    className={cn(
+                      "cursor-pointer rounded-xl px-3 py-2 text-sm",
+                      isActive ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                    )}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      selectSubject(subject);
+                    }}
+                  >
+                    {subject.subject}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+
+          <p className="sr-only" aria-live="polite">
+            {isSubjectsLoading ? "Searching subjects..." : ""}
+          </p>
+          {subjectLookupError ? <p className="mt-2 text-xs text-error">{subjectLookupError}</p> : null}
+          {form.formState.isSubmitted && form.formState.errors.subjectId ? (
+            <p className="mt-2 text-xs text-error">{form.formState.errors.subjectId.message}</p>
+          ) : null}
+        </div>
+
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor={levelFieldId}>
+            Level
+          </label>
+          <Select
+            value={form.watch("levelId")}
+            onValueChange={(value) =>
+              form.setValue("levelId", value, {
+                shouldValidate: form.formState.isSubmitted,
+                shouldDirty: true
+              })
+            }
+            disabled={!selectedSubject || isLevelsLoading}
+          >
+            <SelectTrigger
+              id={levelFieldId}
+              className="h-14 rounded-2xl border-primary/10 bg-background px-4 shadow-none"
+            >
+              <SelectValue
+                placeholder={
+                  selectedSubject
+                    ? isLevelsLoading
+                      ? "Loading levels..."
+                      : "Select your level"
+                    : "Select subject first"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent className="max-h-60 overflow-y-auto">
+              {showAllLevelOption ? (
+                <>
+                  <SelectItem value="all">All levels</SelectItem>
+                  <SelectSeparator />
+                </>
+              ) : null}
+
+              {levels.map((level, levelIndex) => (
+                <SelectGroup key={level.levelId}>
+                  <SelectLabel>{level.levelTitle}</SelectLabel>
+                  {level.items.map((item) => (
+                    <SelectItem key={item.levelItemId} value={String(item.levelItemId)}>
+                      {item.levelItemTitle}
+                    </SelectItem>
+                  ))}
+                  {levelIndex < levels.length - 1 ? <SelectSeparator /> : null}
+                </SelectGroup>
+              ))}
+            </SelectContent>
+          </Select>
+          {levelsError ? <p className="mt-2 text-xs text-error">{levelsError}</p> : null}
+          {form.formState.isSubmitted && form.formState.errors.levelId ? (
+            <p className="mt-2 text-xs text-error">{form.formState.errors.levelId.message}</p>
+          ) : null}
+        </div>
+
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor={locationFieldId}>
+            Location / lesson mode
+          </label>
           <div className="relative">
-            <label className="mb-1.5 block text-sm font-medium text-foreground">Search our subjects</label>
             <Input
-              value={subjectInput}
-              onChange={(event) => handleSubjectInputChange(event.target.value)}
-              onFocus={handleSubjectInputFocus}
-              onBlur={handleSubjectInputBlur}
-              onKeyDown={handleSubjectInputKeyDown}
-              placeholder="Start typing a subject"
-              role="combobox"
-              aria-expanded={showSuggestionList}
-              aria-controls={listboxId}
-              aria-autocomplete="list"
-              aria-activedescendant={
-                activeSuggestionIndex >= 0 ? `${listboxId}-option-${activeSuggestionIndex}` : undefined
-              }
-              autoComplete="off"
-            />
-
-            <input type="hidden" {...form.register("subjectId")} />
-
-            {showSuggestionList ? (
-              <ul
-                id={listboxId}
-                role="listbox"
-                className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-md border bg-white p-1 shadow-lg"
-              >
-                {subjectSuggestions.map((subject, index) => {
-                  const isActive = index === activeSuggestionIndex;
-
-                  return (
-                    <li
-                      id={`${listboxId}-option-${index}`}
-                      key={subject.subjectId}
-                      role="option"
-                      aria-selected={isActive}
-                      className={cn(
-                        "cursor-pointer rounded px-2 py-1.5 text-sm",
-                        isActive ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-                      )}
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        selectSubject(subject);
-                      }}
-                    >
-                      {subject.subject}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-
-            {isSubjectsLoading ? (
-              <p className="mt-1 text-xs text-muted-foreground">Searching subjects...</p>
-            ) : null}
-            {subjectLookupError ? <p className="mt-1 text-xs text-error">{subjectLookupError}</p> : null}
-            {form.formState.isSubmitted && form.formState.errors.subjectId ? (
-              <p className="mt-1 text-xs text-error">{form.formState.errors.subjectId.message}</p>
-            ) : null}
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">Select subject level</label>
-            <Select
-              value={form.watch("levelId")}
-              onValueChange={(value) =>
-                form.setValue("levelId", value, {
+              id={locationFieldId}
+              className="h-14 rounded-2xl border-primary/10 bg-background pr-11 shadow-none"
+              placeholder="e.g. London postcode"
+              value={isOnlineMode ? "Online tutors only" : postcodeValue}
+              readOnly={isOnlineMode}
+              onChange={(event) =>
+                form.setValue("postcode", event.target.value, {
                   shouldValidate: form.formState.isSubmitted,
                   shouldDirty: true
                 })
               }
-              disabled={!selectedSubject || isLevelsLoading}
-            >
-              <SelectTrigger>
-                <SelectValue
-                  placeholder={
-                    selectedSubject
-                      ? isLevelsLoading
-                        ? "Loading levels..."
-                        : "Select level"
-                      : "Select subject first"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent className="max-h-60 overflow-y-auto">
-                {showAllLevelOption ? (
-                  <>
-                    <SelectItem value="all">All</SelectItem>
-                    <SelectSeparator />
-                  </>
-                ) : null}
+            />
 
-                {levels.map((level, levelIndex) => (
-                  <SelectGroup key={level.levelId}>
-                    <SelectLabel>{level.levelTitle}</SelectLabel>
-                    {level.items.map((item) => (
-                      <SelectItem key={item.levelItemId} value={String(item.levelItemId)}>
-                        {item.levelItemTitle}
-                      </SelectItem>
-                    ))}
-                    {levelIndex < levels.length - 1 ? <SelectSeparator /> : null}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-            {levelsError ? <p className="mt-1 text-xs text-error">{levelsError}</p> : null}
-            {form.formState.isSubmitted && form.formState.errors.levelId ? (
-              <p className="mt-1 text-xs text-error">{form.formState.errors.levelId.message}</p>
-            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-2xl text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Location mode"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuRadioGroup value={locationMode} onValueChange={handleLocationModeChange}>
+                  <DropdownMenuRadioItem value="postcode">Use a postcode</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="online">Online tutors only</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
+          {form.formState.isSubmitted && form.formState.errors.postcode ? (
+            <p className="mt-2 text-xs text-error">{form.formState.errors.postcode.message}</p>
+          ) : null}
+        </div>
 
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">Enter location</label>
-            <div className="relative">
-              <Input
-                className="pr-10"
-                placeholder="Postcode"
-                value={isOnlineMode ? "Tutor online" : postcodeValue}
-                readOnly={isOnlineMode}
-                onChange={(event) =>
-                  form.setValue("postcode", event.target.value, {
-                    shouldValidate: form.formState.isSubmitted,
-                    shouldDirty: true
-                  })
-                }
-              />
+        <div className="md:self-end lg:self-end">
+          <Button
+            type="submit"
+            size="lg"
+            className="h-14 w-full rounded-2xl px-6 shadow-sm shadow-primary/10 lg:min-w-44"
+            disabled={isSubmitDisabled}
+          >
+            <Search className="h-4 w-4" />
+            Search tutors
+          </Button>
+        </div>
+      </form>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label="Location mode"
-                  >
-                    <ChevronDown className="h-4 w-4" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuRadioGroup value={locationMode} onValueChange={handleLocationModeChange}>
-                    <DropdownMenuRadioItem value="postcode">Enter location</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="online">Tutor online</DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            {form.formState.isSubmitted && form.formState.errors.postcode ? (
-              <p className="mt-1 text-xs text-error">{form.formState.errors.postcode.message}</p>
-            ) : null}
-          </div>
-
-          <div className="lg:self-end">
-            <Button type="submit" className="w-full lg:min-w-32" disabled={isSubmitDisabled}>
-              <Search className="mr-2 h-4 w-4" />
-              Search
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+      <p className="mt-4 text-xs leading-6 text-muted-foreground sm:text-sm">
+        Choose online to search tutors from anywhere in the UK.
+      </p>
+    </div>
   );
 }

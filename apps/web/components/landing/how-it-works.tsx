@@ -1,82 +1,58 @@
-import Image from "next/image";
-import { FaHandPointRight } from "react-icons/fa";
+import { CalendarCheck2, MessageSquareMore, Search } from "lucide-react";
 
+import { MarketingCtaBand } from "@/components/landing/marketing-cta-band";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MarketingSectionHeading } from "@/components/landing/marketing-section-heading";
+import { homeCtaBands, homeHowItWorksCopy } from "@/lib/marketing/landing-copy";
 
-const howItWorksItems = [
-  {
-    title: "Select a Tutor",
-    image: "/landing/select-tutor.png",
-    imageAlt: "Student selecting a tutor",
-    bullets: [
-      "Search our tutors by subjects and level",
-      "See tutors availibility verses your's",
-      "Check tutors reviews",
-      "Any questions - message the tutor directly"
-    ]
-  },
-  {
-    title: "Book Your Lesson",
-    image: "/landing/reserve.png",
-    imageAlt: "Lesson booking on calendar",
-    bullets: [
-      "Found a tutor with availability",
-      "Book lessons online at set frequencies whether its a one off or every week",
-      "Arrange payment terms with tutor",
-      "Start learning"
-    ]
-  },
-  {
-    title: "Lesson Feedback",
-    image: "/landing/feedback.png",
-    imageAlt: "Lesson feedback from student",
-    bullets: [
-      "View what was covered in the lesson",
-      "See resources applicable to the lesson",
-      "See homework set",
-      "See homework markings",
-      "View tutor's feedback on your childs progress and attitude",
-      "Plus much more"
-    ]
-  }
-];
+const stepIcons = [Search, MessageSquareMore, CalendarCheck2] as const;
 
 export function HowItWorksSection() {
   return (
-    <section className="bg-[#1c4966] py-14 sm:py-16">
-      <div className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
-        <h2 className="text-center text-3xl font-semibold text-[#e7e9ec] sm:text-4xl">How It Works</h2>
+    <section id="how-it-works" className="bg-primary py-16 sm:py-20">
+      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
+        <MarketingSectionHeading
+          eyebrow={homeHowItWorksCopy.eyebrow}
+          title={homeHowItWorksCopy.title}
+          description={homeHowItWorksCopy.description}
+          tone="dark"
+        />
 
-        <div className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-3">
-          {howItWorksItems.map((item) => (
-            <Card key={item.title} className="h-full border-[#e7e9ec]/40 bg-[#f8fafc] text-[#1c4966] shadow-md">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-3 text-xl">
-                  <Image
-                    src={item.image}
-                    alt={item.imageAlt}
-                    width={64}
-                    height={64}
-                    quality={75}
-                    className="h-16 w-16 object-contain"
-                  />
-                  <span>{item.title}</span>
-                </CardTitle>
-              </CardHeader>
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {homeHowItWorksCopy.steps.map((step, index) => {
+            const Icon = stepIcons[index];
 
-              <CardContent className="pt-0">
-                <ul className="space-y-2 text-sm leading-6">
-                  {item.bullets.map((bullet) => (
-                    <li key={bullet} className="flex items-start">
-                      <FaHandPointRight className="mr-2 mt-1 h-4 w-4 shrink-0 text-[#e6b25c]" />
-                      <span>{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          ))}
+            return (
+              <Card
+                key={step.title}
+                className="h-full border-white/15 bg-white/95 text-foreground shadow-[0_24px_60px_-30px_rgba(8,24,35,0.55)]"
+              >
+                <CardHeader className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                      {index + 1}
+                    </span>
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                      <Icon className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <CardTitle className="text-xl leading-8 text-foreground">{step.title}</CardTitle>
+                </CardHeader>
+
+                <CardContent className="pt-0">
+                  <p className="text-sm leading-7 text-muted-foreground">{step.description}</p>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
+
+        <MarketingCtaBand
+          className="mt-10"
+          title={homeCtaBands.mid.title}
+          description={homeCtaBands.mid.description}
+          primaryCta={homeCtaBands.mid.primaryCta}
+        />
       </div>
     </section>
   );

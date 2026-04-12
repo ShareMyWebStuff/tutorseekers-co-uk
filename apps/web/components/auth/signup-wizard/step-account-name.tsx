@@ -20,12 +20,15 @@ export function StepAccountName() {
 
   const accountType = watch("accountType");
   const isTutor = accountType === "T";
+  const description = isTutor
+    ? "Tell us a bit about you so we can personalise your account."
+    : "Tell us the name you would like to be known as.";
 
   return (
     <>
       <CardHeader className="p-0 pb-6">
         <CardTitle>Account Name</CardTitle>
-        <CardDescription>Tell us a bit about you so we can personalise your account.</CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
 
       <div className="grid gap-4">

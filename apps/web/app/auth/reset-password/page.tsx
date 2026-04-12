@@ -9,8 +9,10 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
   const token = params.token ?? null;
 
   return (
-    <main className="mx-auto w-full max-w-[1280px] p-6 sm:p-8">
-      <ResetPasswordForm token={token} />
+    <main className="flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="mx-auto w-full max-w-[1280px]">
+        <ResetPasswordForm token={token} />
+      </div>
     </main>
   );
 }

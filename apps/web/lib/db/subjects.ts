@@ -54,6 +54,14 @@ type SubjectLevelsRow = DbRow & {
   displayOrder: number;
 };
 
+type LevelGroupsRow = DbRow & {
+  levelId: number;
+  levelTitle: string;
+  levelItemId: number;
+  levelItemTitle: string;
+  displayOrder: number;
+};
+
 type NormalizedLevel = SubjectLevelData & {
   seenItems: Set<number>;
   seenCategories: Set<number>;
@@ -174,4 +182,56 @@ export async function getSubjectLevelsBySubjectId(
     },
     levels
   };
+}
+
+export async function getAllSubjectLevelGroups(): Promise<SubjectLevelData[]> {
+  const rows = await query<LevelGroupsRow>(
+    `
+      SELECT DISTINCT
+        slt.levelId,
+        slt.levelTitle,
+        sli.subLevelId AS levelItemId,
+        sli.levelItem AS levelItemTitle,
+        sli.orderAsc AS displayOrder
+      FROM sub_level_title slt
+      INNER JOIN sub_level_item sli ON slt.levelId = sli.levelId
+      ORDER BY slt.levelId ASC, sli.orderAsc ASC, sli.subLevelId ASC
+    `
+  );
+
+  const levelsById = new Map<number, NormalizedLevel>();
+
+  for (const row of rows) {
+    const existingLevel = levelsById.get(row.levelId);
+    const level =
+      existingLevel ??
+      ({
+        levelId: row.levelId,
+        levelTitle: row.levelTitle,
+        items: [],
+        categories: [],
+        seenItems: new Set<number>(),
+        seenCategories: new Set<number>()
+      } satisfies NormalizedLevel);
+
+    if (!level.seenItems.has(row.levelItemId)) {
+      level.items.push({
+        levelItemId: row.levelItemId,
+        levelItemTitle: row.levelItemTitle,
+        order: row.displayOrder
+      });
+      level.seenItems.add(row.levelItemId);
+    }
+
+    levelsById.set(row.levelId, level);
+  }
+
+  return Array.from(levelsById.values())
+    .sort((left, right) => left.levelId - right.levelId)
+    .map((level) => ({
+      levelId: level.levelId,
+      levelTitle: level.levelTitle,
+      items: level.items.sort((left, right) => left.order - right.order),
+      categories: []
+    }));
 }

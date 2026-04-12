@@ -317,7 +317,7 @@ export function parseTutorSearchParams(
 
   const subjectSlug = get("subject") ?? null;
   const parsedPage = parseTutorSearchInteger(get("page"));
-  const parsedLevelId = subjectSlug ? parseTutorSearchInteger(get("level")) : null;
+  const parsedLevelId = parseTutorSearchInteger(get("level"));
   const parsedMinPrice = normalizePriceBoundary(get("minPrice"), DEFAULT_MIN_PRICE);
   const parsedMaxPrice = normalizePriceBoundary(get("maxPrice"), DEFAULT_MAX_PRICE);
   const minPrice = Math.min(parsedMinPrice, parsedMaxPrice);

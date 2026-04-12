@@ -16,9 +16,17 @@ type StepCreateAccountProps = {
   onGoogleSignup: () => void;
   isGooglePending: boolean;
   isCreatePending: boolean;
+  googleSignupEmail?: string | null;
+  requiresGoogleCompletion?: boolean;
 };
 
-export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePending }: StepCreateAccountProps) {
+export function StepCreateAccount({
+  onGoogleSignup,
+  isGooglePending,
+  isCreatePending,
+  googleSignupEmail = null,
+  requiresGoogleCompletion = false
+}: StepCreateAccountProps) {
   const {
     register,
     formState: { errors }
@@ -28,44 +36,66 @@ export function StepCreateAccount({ onGoogleSignup, isGooglePending, isCreatePen
     <>
       <CardHeader className="p-0 pb-6">
         <CardTitle>Thank you for entering your account information</CardTitle>
-        <CardDescription>Please choose how you want to sign up.</CardDescription>
+        <CardDescription>
+          {requiresGoogleCompletion
+            ? "Finish creating your account with the verified Google account you used to start registration."
+            : "Please choose how you want to sign up."}
+        </CardDescription>
       </CardHeader>
 
       <div className="grid gap-4">
         <Button type="button" onClick={onGoogleSignup} disabled={isGooglePending || isCreatePending}>
           <GoogleLogo />
-          <span>{isGooglePending ? "Redirecting..." : "Google"}</span>
+          <span>
+            {isGooglePending
+              ? requiresGoogleCompletion
+                ? "Finishing with Google..."
+                : "Redirecting to Google..."
+              : requiresGoogleCompletion
+                ? "Finish with Google"
+                : "Create account with Google"}
+          </span>
         </Button>
 
-        <div className="flex w-full items-center gap-3">
-          <Separator className="flex-1" />
-          <span className="shrink-0 text-xs text-muted-foreground">OR</span>
-          <Separator className="flex-1" />
-        </div>
+        {googleSignupEmail ? (
+          <p className="text-sm text-muted-foreground">
+            Google account: <span className="font-medium text-foreground">{googleSignupEmail}</span>
+          </p>
+        ) : null}
 
-        <div className="grid gap-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" autoComplete="email" {...register("email")} />
-          {errors.email ? <p className="text-sm text-error">{errors.email.message}</p> : null}
-        </div>
+        {!requiresGoogleCompletion ? (
+          <>
+            <div className="flex w-full items-center gap-3">
+              <Separator className="flex-1" />
+              <span className="shrink-0 text-xs text-muted-foreground">OR</span>
+              <Separator className="flex-1" />
+            </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor="password">Password</Label>
-          <PasswordInput id="password" autoComplete="new-password" {...register("password")} />
-          {errors.password ? <p className="text-sm text-error">{errors.password.message}</p> : null}
-        </div>
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" autoComplete="email" {...register("email")} />
+              {errors.email ? <p className="text-sm text-error">{errors.email.message}</p> : null}
+            </div>
 
-        <div className="grid gap-2">
-          <Label htmlFor="repeatPassword">Repeat password</Label>
-          <PasswordInput
-            id="repeatPassword"
-            autoComplete="new-password"
-            showLabel="Show repeat password"
-            hideLabel="Hide repeat password"
-            {...register("repeatPassword")}
-          />
-          {errors.repeatPassword ? <p className="text-sm text-error">{errors.repeatPassword.message}</p> : null}
-        </div>
+            <div className="grid gap-2">
+              <Label htmlFor="password">Password</Label>
+              <PasswordInput id="password" autoComplete="new-password" {...register("password")} />
+              {errors.password ? <p className="text-sm text-error">{errors.password.message}</p> : null}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="repeatPassword">Repeat password</Label>
+              <PasswordInput
+                id="repeatPassword"
+                autoComplete="new-password"
+                showLabel="Show repeat password"
+                hideLabel="Hide repeat password"
+                {...register("repeatPassword")}
+              />
+              {errors.repeatPassword ? <p className="text-sm text-error">{errors.repeatPassword.message}</p> : null}
+            </div>
+          </>
+        ) : null}
 
         <p className="text-xs text-muted-foreground">
           By creating an account, you agree to our{" "}

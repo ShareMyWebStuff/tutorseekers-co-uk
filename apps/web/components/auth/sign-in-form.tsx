@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
-import { resolvePostLoginRedirectPath } from "@/lib/auth-routes";
+import {
+  buildGoogleAuthStartRoute,
+  buildSignUpRoute,
+  buildVerifyEmailRoute,
+  resolvePostLoginRedirectPath
+} from "@/lib/auth-routes";
 import { GoogleLogo } from "@/components/auth/google-logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,26 +18,49 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Separator } from "@/components/ui/separator";
 
-function getReadableSignInErrorMessage(error: unknown): string {
+type SignInErrorState = {
+  message: string;
+  resendVerificationHref?: string;
+};
+
+function getReadableSignInErrorState(error: unknown, email: string): SignInErrorState {
   if (error && typeof error === "object" && "message" in error) {
     const message = String(error.message || "").trim();
     if (message.length > 0) {
-      return message;
+      if (message.toLowerCase() === "email not verified") {
+        return {
+          message,
+          resendVerificationHref: buildVerifyEmailRoute({
+            email,
+            source: "signin"
+          })
+        };
+      }
+
+      return { message };
     }
   }
 
-  return "Incorrect email or password.";
+  return { message: "Incorrect email or password." };
 }
 
 type SignInFormProps = {
   redirectTo?: string | null;
+  verificationState?: "verified" | "already-verified" | null;
+  googleError?: "linking" | "failed" | null;
 };
 
-export function SignInForm({ redirectTo }: SignInFormProps) {
+export function SignInForm({
+  redirectTo,
+  verificationState = null,
+  googleError = null
+}: SignInFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [error, setError] = useState<SignInErrorState | null>(null);
   const postLoginRedirectPath = resolvePostLoginRedirectPath(redirectTo);
+  const signUpHref = buildSignUpRoute({ redirectTo });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,21 +79,27 @@ export function SignInForm({ redirectTo }: SignInFormProps) {
       });
 
       if (signInError) {
-        setError(signInError.message || "Incorrect email or password.");
+        setError(getReadableSignInErrorState(signInError, email));
         return;
       }
 
       router.push(postLoginRedirectPath);
       router.refresh();
     } catch (signInException) {
-      setError(getReadableSignInErrorMessage(signInException));
+      setError(getReadableSignInErrorState(signInException, email));
     } finally {
       setIsLoading(false);
     }
   }
 
   async function onGoogleSignIn() {
-    await authClient.signIn.social({ provider: "google", callbackURL: postLoginRedirectPath });
+    setIsGoogleLoading(true);
+    window.location.assign(
+      buildGoogleAuthStartRoute({
+        mode: "signin",
+        redirectTo: postLoginRedirectPath
+      })
+    );
   }
 
   return (
@@ -73,17 +107,62 @@ export function SignInForm({ redirectTo }: SignInFormProps) {
       <h1 className="text-2xl font-semibold">Sign in</h1>
       <p className="mt-1 text-sm text-muted-foreground">Access your TutorSeekers account.</p>
 
+      {verificationState === "verified" ? (
+        <Alert variant="success" className="mt-4">
+          <AlertTitle>Email verified</AlertTitle>
+          <AlertDescription>Your email has been verified. Please sign in.</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {verificationState === "already-verified" ? (
+        <Alert variant="success" className="mt-4">
+          <AlertTitle>Account already verified</AlertTitle>
+          <AlertDescription>Your account is already verified. Please sign in to continue.</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {googleError === "linking" ? (
+        <Alert variant="destructive" className="mt-4">
+          <AlertTitle>Google sign in could not be completed</AlertTitle>
+          <AlertDescription>
+            We could not link this Google account to a TutorSeekers account. Please sign in with your
+            existing method or complete registration first.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {googleError === "failed" ? (
+        <Alert variant="destructive" className="mt-4">
+          <AlertTitle>Google sign in failed</AlertTitle>
+          <AlertDescription>Please try Google again or sign in with your email and password.</AlertDescription>
+        </Alert>
+      ) : null}
+
       {error ? (
         <Alert variant="destructive" className="mt-4">
           <AlertTitle>Sign in failed</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="space-y-2">
+            <p>{error.message}</p>
+            {error.resendVerificationHref ? (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="mt-1 border-error/25 bg-background text-foreground hover:bg-background/90"
+              >
+                <Link href={error.resendVerificationHref}>
+                  Resend verification email
+                </Link>
+              </Button>
+            ) : null}
+          </AlertDescription>
         </Alert>
       ) : null}
 
       <div className="mt-6 space-y-3">
-        <Button type="button" className="w-full" onClick={onGoogleSignIn}>
+        <Button type="button" className="w-full" onClick={onGoogleSignIn} disabled={isLoading || isGoogleLoading}>
           <GoogleLogo />
-          <span>Google</span>
+          <span>{isGoogleLoading ? "Redirecting to Google..." : "Continue with Google"}</span>
         </Button>
 
         <div className="flex w-full items-center gap-3">
@@ -111,7 +190,7 @@ export function SignInForm({ redirectTo }: SignInFormProps) {
         <Link href="/auth/forgot-password" className="text-primary hover:underline">
           Forgot password?
         </Link>
-        <Link href="/auth/sign-up" className="text-primary hover:underline">
+        <Link href={signUpHref} className="text-primary hover:underline">
           Create account
         </Link>
       </div>
