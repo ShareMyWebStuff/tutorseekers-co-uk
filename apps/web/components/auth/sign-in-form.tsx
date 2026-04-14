@@ -48,12 +48,14 @@ type SignInFormProps = {
   redirectTo?: string | null;
   verificationState?: "verified" | "already-verified" | null;
   googleError?: "linking" | "failed" | null;
+  resetState?: "success" | null;
 };
 
 export function SignInForm({
   redirectTo,
   verificationState = null,
-  googleError = null
+  googleError = null,
+  resetState = null
 }: SignInFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -106,6 +108,13 @@ export function SignInForm({
     <div className="mx-auto w-full max-w-md rounded-xl border bg-card p-6 shadow-sm">
       <h1 className="text-2xl font-semibold">Sign in</h1>
       <p className="mt-1 text-sm text-muted-foreground">Access your TutorSeekers account.</p>
+
+      {resetState === "success" ? (
+        <Alert variant="success" className="mt-4">
+          <AlertTitle>Password reset successful</AlertTitle>
+          <AlertDescription>Your password has been updated. Please sign in with your new password.</AlertDescription>
+        </Alert>
+      ) : null}
 
       {verificationState === "verified" ? (
         <Alert variant="success" className="mt-4">

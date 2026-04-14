@@ -16,6 +16,16 @@ import { ensureBootstrapRowsForAuthUserId } from "@/lib/member/account-bootstrap
 
 const env = getAuthEnv();
 
+async function lookupVerifiedUserAccountType(authId: string): Promise<string | null> {
+  const [rows] = await getPool().query("SELECT accountType FROM user WHERE id = ? LIMIT 1", [authId]);
+  const firstRow = Array.isArray(rows) ? rows[0] : null;
+  const accountType = firstRow && typeof firstRow === "object" ? Reflect.get(firstRow, "accountType") : null;
+
+  return typeof accountType === "string" && accountType.trim().length > 0
+    ? accountType.trim().toUpperCase()
+    : null;
+}
+
 function isChangeEmailVerificationRequest(request: Request | undefined): boolean {
   if (!request) {
     return false;
@@ -123,9 +133,12 @@ export const auth = betterAuth({
         return;
       }
 
+      const accountType = await lookupVerifiedUserAccountType(user.id).catch(() => null);
+
       void sendWelcomeEmail({
         to: user.email,
-        userName: user.name
+        userName: user.name,
+        accountType
       });
     }
   },
