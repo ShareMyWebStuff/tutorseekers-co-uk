@@ -19,6 +19,7 @@ type SignInRouteOptions = {
   verified?: boolean;
   alreadyVerified?: boolean;
   googleError?: "linking" | "failed";
+  resetSuccess?: boolean;
 };
 
 export function buildSignInRoute(
@@ -42,6 +43,10 @@ export function buildSignInRoute(
 
   if (options.googleError === "linking" || options.googleError === "failed") {
     params.set("googleError", options.googleError);
+  }
+
+  if (options.resetSuccess) {
+    params.set("reset", "success");
   }
 
   const query = params.toString();

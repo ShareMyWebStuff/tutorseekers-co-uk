@@ -23,6 +23,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const params = await searchParams;
   const redirectTo = readSearchParam(params.redirectTo);
   const googleError = readSearchParam(params.googleError);
+  const resetState = readSearchParam(params.reset) === "success" ? "success" : null;
   const verificationState =
     readSearchParam(params.alreadyVerified) === "1"
       ? "already-verified"
@@ -37,6 +38,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           redirectTo={redirectTo}
           verificationState={verificationState}
           googleError={googleError === "linking" || googleError === "failed" ? googleError : null}
+          resetState={resetState}
         />
       </div>
     </main>
