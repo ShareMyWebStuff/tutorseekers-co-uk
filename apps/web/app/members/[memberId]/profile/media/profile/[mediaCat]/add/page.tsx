@@ -31,10 +31,8 @@ function getProfileAddCopy(mediaCatId: number): { title: string; description: st
 
   return {
     title: "Profile Photo Upload",
-    description:
-      "To upload a profile photo, click or drag a photo into the upload area below. This will display the selected photo which you can clip to the required size.\nWhen you are happy with the photo in the \"Photo Preview\", press Upload which may take a few seconds to save the photo.",
-    dragDropText:
-      "Drag and drop some files here, or click to select files (up to 1 images, max 8MB each)"
+    description: "Upload a photo of yourself and adjust it before saving.",
+    dragDropText: "Drag and drop a photo here, or click to choose a file"
   };
 }
 
@@ -65,6 +63,7 @@ export default async function MediaProfileAddPage({ params }: MediaProfileAddPag
       mediaCatSegment={mediaCatSegment}
       mediaCatId={mediaCatId}
       mediaTypeId={mediaTypeId}
+      slotLimit={slotLimit}
       title={pageCopy.title}
       description={pageCopy.description}
       dragDropText={pageCopy.dragDropText}

@@ -16,6 +16,8 @@ type UnsavedChangesDialogProps = {
   onCancel: () => void;
   onDiscard: () => void;
   onSave: () => void;
+  description?: string;
+  showSaveAction?: boolean;
 };
 
 export function UnsavedChangesDialog({
@@ -23,31 +25,42 @@ export function UnsavedChangesDialog({
   isSaving,
   onCancel,
   onDiscard,
-  onSave
+  onSave,
+  description = "Choose whether to discard your edits, save them, or stay on this page.",
+  showSaveAction = true
 }: UnsavedChangesDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
       <DialogContent className="border-[#d4dce4] bg-white">
         <DialogHeader>
           <DialogTitle>You have unsaved changes</DialogTitle>
-          <DialogDescription>
-            Choose whether to discard your edits, save them, or stay on this page.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <DialogFooter className="sm:justify-between">
-          <Button type="button" variant="outline" onClick={onDiscard} disabled={isSaving}>
-            Discard changes
-          </Button>
-          <div className="flex flex-wrap items-center gap-2">
+        {showSaveAction ? (
+          <DialogFooter className="sm:justify-between">
+            <Button type="button" variant="outline" onClick={onDiscard} disabled={isSaving}>
+              Discard changes
+            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" onClick={onCancel} disabled={isSaving}>
+                Cancel
+              </Button>
+              <Button type="button" onClick={onSave} disabled={isSaving}>
+                {isSaving ? "Saving..." : "Save changes"}
+              </Button>
+            </div>
+          </DialogFooter>
+        ) : (
+          <DialogFooter className="flex flex-row justify-between gap-2 sm:justify-between">
             <Button type="button" variant="outline" onClick={onCancel} disabled={isSaving}>
               Cancel
             </Button>
-            <Button type="button" onClick={onSave} disabled={isSaving}>
-              {isSaving ? "Saving..." : "Save changes"}
+            <Button type="button" variant="outline" onClick={onDiscard} disabled={isSaving}>
+              Discard changes
             </Button>
-          </div>
-        </DialogFooter>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

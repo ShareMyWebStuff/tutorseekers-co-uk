@@ -164,7 +164,7 @@ export default async function MemberProfileHubPage({
           userId={sessionMember.userId}
           aboutData={aboutData}
           showTeachingSections={roleFlags.isTutor}
-          showStatusBadge={roleFlags.isTutor}
+          showStatusBadge={roleFlags.isTutor && aboutData.status !== "verified"}
         />
 
         <div className="space-y-5">

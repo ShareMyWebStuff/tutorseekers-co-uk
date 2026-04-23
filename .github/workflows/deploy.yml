@@ -93,4 +93,7 @@ jobs:
           EMAIL_PROVIDER: ${{ secrets.EMAIL_PROVIDER }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           SES_FROM: ${{ secrets.SES_FROM }}
+          BEDROCK_PROFILE_MODERATION_ENABLED: ${{ secrets.BEDROCK_PROFILE_MODERATION_ENABLED }}
+          BEDROCK_PROFILE_MODERATION_MODEL_ID: ${{ secrets.BEDROCK_PROFILE_MODERATION_MODEL_ID }}
+          BEDROCK_PROFILE_MODERATION_REGION: ${{ secrets.BEDROCK_PROFILE_MODERATION_REGION }}
         run: npm run infra:env:deploy

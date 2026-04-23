@@ -14,6 +14,7 @@ import {
   type ProfileOverviewParentStudentFormValues,
   type ProfileOverviewFormValues
 } from "@/lib/member/profile-overview-schema";
+import { moderateTutorProfileContent } from "@/lib/moderation/tutor-profile-moderation";
 import { memberProfileRoute, memberProfileSectionRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
@@ -32,6 +33,15 @@ type GetProfileOverviewResult =
   | {
       ok: true;
       data: ProfileOverviewData;
+    }
+  | {
+      ok: false;
+      message: string;
+    };
+
+type DiscardProfileOverviewChangesResult =
+  | {
+      ok: true;
     }
   | {
       ok: false;
@@ -272,6 +282,20 @@ async function syncPendingProfileTitleState(
   );
 }
 
+async function getApprovedProfileTitle(userId: number): Promise<string | null> {
+  const rows = await query<CurrentProfileTitleRow>(
+    `
+      SELECT profileTitle
+      FROM user_details
+      WHERE userId = ?
+      LIMIT 1
+    `,
+    [userId]
+  );
+
+  return toNullableDbText(rows[0]?.profileTitle);
+}
+
 async function publishProfileTitleWithoutVerification(
   userId: number,
   profileTitle: string
@@ -328,6 +352,34 @@ export async function getProfileOverviewForSession(
     ok: true,
     data
   };
+}
+
+export async function discardProfileOverviewChanges(): Promise<DiscardProfileOverviewChangesResult> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    return {
+      ok: false,
+      message: "You must be signed in to discard your changes."
+    };
+  }
+
+  try {
+    const approvedProfileTitle = await getApprovedProfileTitle(sessionMember.userId);
+    await syncPendingProfileTitleState(sessionMember.userId, approvedProfileTitle ?? "");
+
+    revalidatePath(memberProfileRoute(sessionMember.userId));
+    revalidatePath(memberProfileSectionRoute(sessionMember.userId, "overview"));
+
+    return {
+      ok: true
+    };
+  } catch (error) {
+    console.error("[profile-overview] failed to discard profile title changes", error);
+    return {
+      ok: false,
+      message: "Unable to discard your changes right now. Please try again."
+    };
+  }
 }
 
 export async function saveProfileOverviewValues(
@@ -394,6 +446,41 @@ export async function saveProfileOverviewValues(
     };
   }
 
+  const approvedProfileTitle = roleFlags.isParentOrStudent
+    ? null
+    : await getApprovedProfileTitle(sessionMember.userId);
+  const shouldModerateProfileTitle =
+    !roleFlags.isParentOrStudent &&
+    values.profileTitle.length > 0 &&
+    (approvedProfileTitle ?? "") !== values.profileTitle;
+
+  let profileTitleModerationResult:
+    | Awaited<ReturnType<typeof moderateTutorProfileContent>>
+    | null = null;
+
+  if (shouldModerateProfileTitle) {
+    profileTitleModerationResult = await moderateTutorProfileContent([
+      { section: "profileTitle" as const, text: values.profileTitle }
+    ]);
+
+    if (profileTitleModerationResult.status === "completed") {
+      const profileTitleDecision = profileTitleModerationResult.results.find(
+        (result) => result.section === "profileTitle"
+      );
+
+      if (profileTitleDecision?.decision === "rejected") {
+        return {
+          ok: false,
+          message:
+            "We could not publish your profile title yet. Please update it using the guidance below.",
+          fieldErrors: {
+            profileTitle: profileTitleDecision.message
+          }
+        };
+      }
+    }
+  }
+
   try {
     const [rawResult] = await getPool().query(
       `
@@ -454,7 +541,15 @@ export async function saveProfileOverviewValues(
     if (roleFlags.isParentOrStudent) {
       await publishProfileTitleWithoutVerification(sessionMember.userId, values.profileTitle);
     } else {
-      await syncPendingProfileTitleState(sessionMember.userId, values.profileTitle);
+      if ((approvedProfileTitle ?? "") === values.profileTitle) {
+        await syncPendingProfileTitleState(sessionMember.userId, values.profileTitle);
+      } else if (values.profileTitle.length === 0) {
+        await publishProfileTitleWithoutVerification(sessionMember.userId, values.profileTitle);
+      } else if (profileTitleModerationResult?.status === "completed") {
+        await publishProfileTitleWithoutVerification(sessionMember.userId, values.profileTitle);
+      } else {
+        await syncPendingProfileTitleState(sessionMember.userId, values.profileTitle);
+      }
     }
 
     revalidatePath(memberProfileRoute(sessionMember.userId));

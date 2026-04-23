@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- uses object URLs for local previews before upload */
 "use client";
 
 import {
@@ -43,6 +44,7 @@ type MediaProfileAddClientProps = {
   mediaCatSegment: MemberProfileMediaProfileSegment;
   mediaCatId: MediaCategoryId;
   mediaTypeId: MediaTypeId;
+  slotLimit: number | null;
   title: string;
   description: string;
   dragDropText: string;
@@ -174,6 +176,7 @@ export function MediaProfileAddClient({
   mediaCatSegment,
   mediaCatId,
   mediaTypeId,
+  slotLimit,
   title,
   description,
   dragDropText
@@ -197,6 +200,7 @@ export function MediaProfileAddClient({
 
   const viewRoute = membersProfileMediaProfileViewRoute(memberId, mediaCatSegment);
   const maxBytes = isProfilePhoto ? PROFILE_PHOTO_MAX_BYTES : PROFILE_VIDEO_MAX_BYTES;
+  const maxSizeInMb = Math.round(maxBytes / (1024 * 1024));
 
   useEffect(() => {
     if (!objectUrl) {
@@ -225,7 +229,7 @@ export function MediaProfileAddClient({
       return true;
     }
 
-    return Boolean(completedCrop && previewCanvasRef.current);
+    return Boolean(completedCrop);
   }, [completedCrop, isProfilePhoto, selectedFile]);
 
   async function onFilePicked(file: File | null): Promise<void> {
@@ -351,7 +355,7 @@ export function MediaProfileAddClient({
             return;
           }
 
-          window.location.assign(viewRoute);
+          window.location.assign(`${viewRoute}?uploaded=1`);
         } catch (error) {
           setErrorMessage(error instanceof Error ? error.message : "Unable to upload file.");
         }
@@ -365,14 +369,29 @@ export function MediaProfileAddClient({
         <Card className="border-[#d4dce4] bg-card shadow-sm">
           <CardHeader className="space-y-4">
             <CardTitle className="text-2xl text-[#1c4966]">{title}</CardTitle>
-            <p className="whitespace-pre-line text-sm text-muted-foreground">{description}</p>
+            {isProfilePhoto ? (
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">{description}</p>
+                <div className="space-y-2 rounded-xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+                  <p className="text-sm text-[#1c4966]">1. Upload a photo of yourself.</p>
+                  <p className="text-sm text-[#1c4966]">
+                    2. Adjust the crop, zoom, or rotation so your face is easy to see.
+                  </p>
+                  <p className="text-sm text-[#1c4966]">
+                    3. When you are happy with the preview, click Upload.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="whitespace-pre-line text-sm text-muted-foreground">{description}</p>
+            )}
           </CardHeader>
 
           <CardContent className="space-y-5">
             {objectUrl ? (
               <div className="space-y-4 rounded-md border border-[#d4dce4] bg-[#f8fafc] p-4">
                 <h2 className="text-lg font-semibold text-[#1c4966]">
-                  {isProfilePhoto ? "Photo Preview" : "Video Preview"}
+                  {isProfilePhoto ? "Adjust your photo" : "Video Preview"}
                 </h2>
 
                 {isProfilePhoto ? (
@@ -443,7 +462,7 @@ export function MediaProfileAddClient({
                       </div>
 
                       <div className="space-y-2">
-                        <p className="text-sm font-medium text-[#1c4966]">Cropped Output</p>
+                        <p className="text-sm font-medium text-[#1c4966]">Photo preview</p>
                         <div className="overflow-hidden rounded-md border border-[#d4dce4] bg-white p-2">
                           <canvas
                             ref={previewCanvasRef}
@@ -464,6 +483,18 @@ export function MediaProfileAddClient({
             ) : null}
 
             <div className="space-y-3 rounded-md border border-[#d4dce4] bg-[#f8fafc] p-4">
+              {isProfilePhoto ? (
+                <div className="space-y-1">
+                  {slotLimit !== null ? (
+                    <p className="text-sm font-medium text-[#1c4966]">
+                      You can upload up to {slotLimit} photos in total.
+                    </p>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground">
+                    Supported photo file types only. Maximum file size: {maxSizeInMb}MB.
+                  </p>
+                </div>
+              ) : null}
               <label
                 htmlFor={inputId}
                 onDrop={onDrop}
@@ -475,7 +506,18 @@ export function MediaProfileAddClient({
                     : "border-[#c8d6e2] bg-white text-muted-foreground"
                 }`}
               >
-                {dragDropText}
+                {isProfilePhoto ? (
+                  <span className="space-y-1">
+                    <span className="block text-sm font-medium text-[#1c4966]">
+                      {dragDropText}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Maximum file size: {maxSizeInMb}MB.
+                    </span>
+                  </span>
+                ) : (
+                  dragDropText
+                )}
               </label>
               <input
                 ref={fileInputRef}
@@ -493,6 +535,12 @@ export function MediaProfileAddClient({
               <Alert variant="destructive">
                 <AlertDescription>{errorMessage}</AlertDescription>
               </Alert>
+            ) : null}
+
+            {isProfilePhoto ? (
+              <p className="text-xs text-muted-foreground">
+                Tip: Choose a bright, clear photo where your face is easy to recognise.
+              </p>
             ) : null}
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
