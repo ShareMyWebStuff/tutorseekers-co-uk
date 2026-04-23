@@ -102,6 +102,12 @@ export class NextJsEcsService extends Construct {
         "change-me-please-set-better-auth-secret-min-32",
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "not-configured",
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || "not-configured",
+      BEDROCK_PROFILE_MODERATION_ENABLED:
+        process.env.BEDROCK_PROFILE_MODERATION_ENABLED || "false",
+      BEDROCK_PROFILE_MODERATION_MODEL_ID:
+        process.env.BEDROCK_PROFILE_MODERATION_MODEL_ID || "",
+      BEDROCK_PROFILE_MODERATION_REGION:
+        process.env.BEDROCK_PROFILE_MODERATION_REGION || "eu-west-2",
       DB_PORT: dbPort,
       DB_DATABASE: dbName,
       DB_NAME: dbName,
@@ -189,6 +195,13 @@ export class NextJsEcsService extends Construct {
     allowBucketPrefix(role, props.bucketNames.dataImports, "raw/", ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]);
     allowBucketPrefix(role, props.bucketNames.sensitive, "uploads/", ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]);
     allowBucketPrefix(role, props.bucketNames.sensitive, "processed/", ["s3:GetObject", "s3:PutObject"]);
+
+    role.addToPrincipalPolicy(
+      new iam.PolicyStatement({
+        actions: ["bedrock:Converse", "bedrock:InvokeModel"],
+        resources: ["*"]
+      })
+    );
 
     role.addToPrincipalPolicy(
       new iam.PolicyStatement({

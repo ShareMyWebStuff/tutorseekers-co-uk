@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { saveAboutValues } from "@/lib/member/about-actions";
+import { discardAboutChanges, saveAboutValues } from "@/lib/member/about-actions";
 import {
   ABOUT_YOU_MAX,
   EXPERIENCE_MAX,
@@ -82,6 +82,7 @@ export function AboutEditForm({
   const [validationErrors, setValidationErrors] = useState<AboutFormErrors>({});
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
+  const [hasFailedSaveAttempt, setHasFailedSaveAttempt] = useState(false);
 
   const profileRoute = useMemo(() => memberProfileRoute(userId), [userId]);
 
@@ -98,6 +99,18 @@ export function AboutEditForm({
     normalizedValues.methods !== normalizedInitialSnapshot.methods;
 
   function updateField(fieldName: keyof AboutFormValues, value: string) {
+    setValidationErrors((previous) => {
+      if (!previous[fieldName]) {
+        return previous;
+      }
+
+      return {
+        ...previous,
+        [fieldName]: undefined
+      };
+    });
+    setSubmissionError(null);
+    setHasFailedSaveAttempt(false);
     setValues((previous) => ({
       ...previous,
       [fieldName]: value
@@ -110,6 +123,7 @@ export function AboutEditForm({
     const clientValidation = aboutFormSchema.safeParse(normalizedValues);
     if (!clientValidation.success) {
       setValidationErrors(toValidationErrorsFromZod(clientValidation));
+      setHasFailedSaveAttempt(true);
       return;
     }
 
@@ -119,11 +133,15 @@ export function AboutEditForm({
     if (!result.ok) {
       setValidationErrors(toValidationErrorsFromResult(result.fieldErrors));
       setSubmissionError(result.message);
+      setHasFailedSaveAttempt(true);
       return;
     }
 
     setValues(result.values);
     setInitialSnapshot(result.values);
+    setValidationErrors({});
+    setSubmissionError(null);
+    setHasFailedSaveAttempt(false);
     setShowUnsavedDialog(false);
 
     if (redirectAfterSave) {
@@ -148,11 +166,23 @@ export function AboutEditForm({
   }, [isDirty, profileRoute, router]);
 
   function onDiscardChanges() {
-    setShowUnsavedDialog(false);
-    router.push(profileRoute);
+    startTransition(() => {
+      void (async () => {
+        setSubmissionError(null);
+        const discardResult = await discardAboutChanges();
+        if (!discardResult.ok) {
+          setSubmissionError(discardResult.message);
+          return;
+        }
+
+        setShowUnsavedDialog(false);
+        router.push(profileRoute);
+      })();
+    });
   }
 
   function onSaveFromDialog() {
+    setShowUnsavedDialog(false);
     startTransition(() => {
       void persistChanges(true);
     });
@@ -231,7 +261,7 @@ export function AboutEditForm({
         ) : null}
 
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Button type="button" onClick={onSaveClick} disabled={isSaving}>
+          <Button type="button" onClick={onSaveClick} disabled={isSaving || !isDirty}>
             {isSaving ? "Saving..." : "Save"}
           </Button>
         </div>
@@ -243,6 +273,12 @@ export function AboutEditForm({
         onCancel={() => setShowUnsavedDialog(false)}
         onDiscard={onDiscardChanges}
         onSave={onSaveFromDialog}
+        description={
+          hasFailedSaveAttempt
+            ? "Choose whether to discard your edits or stay on this page."
+            : undefined
+        }
+        showSaveAction={!hasFailedSaveAttempt}
       />
     </>
   );

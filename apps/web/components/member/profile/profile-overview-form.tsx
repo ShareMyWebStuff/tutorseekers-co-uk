@@ -17,7 +17,10 @@ import {
   SelectValue
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { saveProfileOverviewValues } from "@/lib/member/profile-overview-actions";
+import {
+  discardProfileOverviewChanges,
+  saveProfileOverviewValues
+} from "@/lib/member/profile-overview-actions";
 import type { ProfileOverviewCountryOption } from "@/lib/member/profile-overview-data";
 import {
   PROFILE_TITLE_MAX,
@@ -168,17 +171,33 @@ export function ProfileOverviewForm({
   const [validationErrors, setValidationErrors] = useState<ProfileOverviewFormErrors>({});
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
+  const [hasFailedSaveAttempt, setHasFailedSaveAttempt] = useState(false);
 
   const profileRoute = useMemo(() => memberProfileRoute(userId), [userId]);
   const normalizedValues = showParentStudentFieldsOnly
     ? mergeParentStudentEditableValues(initialSnapshot, toParentStudentEditableValues(values))
     : values;
   const isDirty = haveValuesChanged(normalizedValues, initialSnapshot);
+  const visibleProfileTitleError = validationErrors.profileTitle ?? profileTitleError;
+  const visibleProfileTitleErrorVariant =
+    validationErrors.profileTitle || !profileTitleError ? "validation" : "rejection";
 
   function updateField<K extends keyof ProfileOverviewFormValues>(
     fieldName: K,
     value: ProfileOverviewFormValues[K]
   ) {
+    setValidationErrors((previous) => {
+      if (!previous[fieldName]) {
+        return previous;
+      }
+
+      return {
+        ...previous,
+        [fieldName]: undefined
+      };
+    });
+    setSubmissionError(null);
+    setHasFailedSaveAttempt(false);
     setValues((previous) => ({
       ...previous,
       [fieldName]: value
@@ -196,6 +215,7 @@ export function ProfileOverviewForm({
 
         if (!parentStudentValidation.success) {
           setValidationErrors(toValidationErrorsFromZod(parentStudentValidation.error.issues));
+          setHasFailedSaveAttempt(true);
           return null;
         }
 
@@ -209,6 +229,7 @@ export function ProfileOverviewForm({
       const clientValidation = profileOverviewFormSchema.safeParse(values);
       if (!clientValidation.success) {
         setValidationErrors(toValidationErrorsFromZod(clientValidation.error.issues));
+        setHasFailedSaveAttempt(true);
         return null;
       }
 
@@ -225,11 +246,15 @@ export function ProfileOverviewForm({
     if (!saveResult.ok) {
       setValidationErrors(toValidationErrorsFromResult(saveResult.fieldErrors));
       setSubmissionError(saveResult.message);
+      setHasFailedSaveAttempt(true);
       return;
     }
 
     setValues(saveResult.values);
     setInitialSnapshot(saveResult.values);
+    setValidationErrors({});
+    setSubmissionError(null);
+    setHasFailedSaveAttempt(false);
     setShowUnsavedDialog(false);
 
     if (redirectAfterSave) {
@@ -253,11 +278,23 @@ export function ProfileOverviewForm({
   }, [isDirty, profileRoute, router]);
 
   function onDiscardChanges() {
-    setShowUnsavedDialog(false);
-    router.push(profileRoute);
+    startTransition(() => {
+      void (async () => {
+        setSubmissionError(null);
+        const discardResult = await discardProfileOverviewChanges();
+        if (!discardResult.ok) {
+          setSubmissionError(discardResult.message);
+          return;
+        }
+
+        setShowUnsavedDialog(false);
+        router.push(profileRoute);
+      })();
+    });
   }
 
   function onSaveFromDialog() {
+    setShowUnsavedDialog(false);
     startTransition(() => {
       void persistChanges(true);
     });
@@ -278,16 +315,20 @@ export function ProfileOverviewForm({
             <Label htmlFor="profile-title">Profile Title</Label>
             <Input
               id="profile-title"
+              name="tutor-profile-title"
               value={values.profileTitle}
               onChange={(event) => updateField("profileTitle", event.target.value)}
               maxLength={PROFILE_TITLE_MAX}
               placeholder="A short punchy sentence that describes you"
+              autoComplete="off"
+              data-lpignore="true"
+              data-1p-ignore="true"
             />
-            {validationErrors.profileTitle ? (
-              <FieldErrorText message={validationErrors.profileTitle} />
-            ) : null}
-            {profileTitleError ? (
-              <FieldErrorText message={profileTitleError} variant="rejection" />
+            {visibleProfileTitleError ? (
+              <FieldErrorText
+                message={visibleProfileTitleError}
+                variant={visibleProfileTitleErrorVariant}
+              />
             ) : null}
           </div>
 
@@ -596,7 +637,7 @@ export function ProfileOverviewForm({
         ) : null}
 
         <div className="flex items-center justify-end gap-3 pt-2">
-          <Button type="button" onClick={onSaveClick} disabled={isSaving}>
+          <Button type="button" onClick={onSaveClick} disabled={isSaving || !isDirty}>
             {isSaving ? "Saving..." : "Save"}
           </Button>
         </div>
@@ -608,6 +649,12 @@ export function ProfileOverviewForm({
         onCancel={() => setShowUnsavedDialog(false)}
         onDiscard={onDiscardChanges}
         onSave={onSaveFromDialog}
+        description={
+          hasFailedSaveAttempt
+            ? "Choose whether to discard your edits or stay on this page."
+            : undefined
+        }
+        showSaveAction={!hasFailedSaveAttempt}
       />
     </>
   );

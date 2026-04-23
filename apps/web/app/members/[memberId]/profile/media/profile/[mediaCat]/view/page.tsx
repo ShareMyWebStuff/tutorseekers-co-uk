@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { MediaProfileViewClient } from "@/components/member/profile/media-profile-view-client";
 import {
+  MEDIA_CATEGORY_SLOT_LIMITS,
   PROFILE_MEDIA_CAT_SEGMENTS,
   mediaCategory,
   mediaType
@@ -18,10 +19,25 @@ import {
 
 type MediaProfilePageProps = {
   params: Promise<{ memberId: string; mediaCat: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function MediaProfilePage({ params }: MediaProfilePageProps) {
+function readSearchParamValue(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    const first = value.find((item) => typeof item === "string" && item.trim().length > 0);
+    return first ? first.trim() : null;
+  }
+
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  return null;
+}
+
+export default async function MediaProfilePage({ params, searchParams }: MediaProfilePageProps) {
   const { memberId, mediaCat } = await params;
+  const resolvedSearchParams = await searchParams;
   const { userId } = await requireTutorMediaRouteAccess(memberId);
 
   const mediaCatId = PROFILE_MEDIA_CAT_SEGMENTS[mediaCat as keyof typeof PROFILE_MEDIA_CAT_SEGMENTS];
@@ -31,6 +47,7 @@ export default async function MediaProfilePage({ params }: MediaProfilePageProps
 
   const mediaTypeId =
     mediaCatId === mediaCategory.PROFILE_PHOTO ? mediaType.PROFILE_PHOTO : mediaType.PROFILE_VIDEO;
+  const slotLimit = MEDIA_CATEGORY_SLOT_LIMITS[mediaCatId];
 
   const [rows, active] = await Promise.all([
     getMediaProfileRows(userId, mediaTypeId, mediaCatId),
@@ -49,10 +66,17 @@ export default async function MediaProfilePage({ params }: MediaProfilePageProps
       }
       mediaCatId={mediaCatId}
       mediaTypeId={mediaTypeId}
-      slotLimit={mediaCatId === mediaCategory.PROFILE_PHOTO ? 5 : 2}
+      slotLimit={slotLimit}
       initialRows={rows}
       activeMediaId={
         mediaCatId === mediaCategory.PROFILE_PHOTO ? active.photoMediaId : active.videoMediaId
+      }
+      successMessage={
+        readSearchParamValue(resolvedSearchParams.uploaded) === "1"
+          ? mediaCatId === mediaCategory.PROFILE_PHOTO
+            ? "Profile photo uploaded."
+            : "Profile video uploaded."
+          : null
       }
     />
   );

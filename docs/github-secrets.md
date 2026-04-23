@@ -33,6 +33,9 @@ These are required by:
 - `EMAIL_PROVIDER` (`ses` recommended)
 - `EMAIL_FROM`
 - `SES_FROM`
+- `BEDROCK_PROFILE_MODERATION_ENABLED` (`true` or `false`)
+- `BEDROCK_PROFILE_MODERATION_MODEL_ID` (required when Bedrock moderation is enabled)
+- `BEDROCK_PROFILE_MODERATION_REGION` (optional; defaults to runtime `AWS_REGION`)
 
 ## Recommended values by environment
 
@@ -49,3 +52,4 @@ These are required by:
 - DB workflows accept `dbName` as a manual-dispatch input (non-secret).
 - `PUBLIC_MEDIA_BASE_URL` is now automated by CDK when CDN images are enabled/deployed with runtime.
 - If `EMAIL_PROVIDER=ses`, ensure SES identity is verified for `EMAIL_FROM`/`SES_FROM`.
+- If `BEDROCK_PROFILE_MODERATION_ENABLED=true`, ensure the ECS task role can invoke the chosen Bedrock model.

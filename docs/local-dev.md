@@ -25,6 +25,9 @@ Key local values:
 - `AWS_REGION=eu-west-2`
 - `EMAIL_PROVIDER=ses`
 - `SES_FROM=support@tutorseekers.co.uk`
+- `BEDROCK_PROFILE_MODERATION_ENABLED=false` unless you want real AI moderation locally
+- `BEDROCK_PROFILE_MODERATION_REGION` (optional; defaults to `AWS_REGION`)
+- `BEDROCK_PROFILE_MODERATION_MODEL_ID` (required only when Bedrock moderation is enabled)
 
 ## AWS auth for SES from local
 
@@ -35,6 +38,19 @@ Use standard AWS SDK auth chain:
 3. Assume-role credentials
 
 No AWS keys should be committed to the repo.
+
+## AWS auth for Bedrock from local
+
+Tutor profile AI moderation uses the same standard AWS SDK credential chain as SES/S3.
+
+To test it locally:
+
+1. Set `BEDROCK_PROFILE_MODERATION_ENABLED=true`
+2. Set `BEDROCK_PROFILE_MODERATION_MODEL_ID` to a model your AWS account can use in Bedrock
+3. Optionally set `BEDROCK_PROFILE_MODERATION_REGION` if it differs from `AWS_REGION`
+4. Use an AWS profile / SSO session / assumed role with Bedrock runtime access
+
+If Bedrock moderation is not configured, tutor profile edits fall back to the existing manual review flow.
 
 ## Suggested commands
 
