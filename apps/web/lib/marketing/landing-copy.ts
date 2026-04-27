@@ -1,5 +1,4 @@
 import {
-  blogsRoute,
   knowledgeCentreRoute,
   serviceQuestionsRoute,
   tutorCoursesRoute,
@@ -10,11 +9,11 @@ import { buildTutorSearchHref, buildTutorSubjectRoute } from "@/lib/search/tutor
 
 export const homeHeroCopy = {
   eyebrow: "For parents and students",
-  title: "Find tutors with real availability",
+  title: "Find the right tutor faster \u2014 with real availability",
   description:
-    "Search by subject, level, location and filter by real availability. Message tutors, book lessons, and keep homework, lesson summaries and progress organised in one place. Online lessons can be delivered through the platform when they fit best.",
+    "Compare tutor profiles, check real availability, and choose your next step with confidence.",
   primaryCta: {
-    label: "Find a tutor",
+    label: "Search tutors",
     href: "#hero-search"
   },
   secondaryCta: {
@@ -22,14 +21,57 @@ export const homeHeroCopy = {
     href: "#how-it-works"
   },
   helper:
-    "Real availability helps you focus on tutors who can genuinely teach at the times you need."
+    "Designed to make finding the right tutor simpler, clearer, and less stressful.",
+  ctaNote: "No pressure \u2014 start by comparing available tutors.",
+  trustPoints: [
+    "Compare tutors clearly",
+    "See real availability upfront",
+    "Choose with confidence",
+    "No unnecessary back-and-forth"
+  ]
+} as const;
+
+export const homeVerificationCopy = {
+  eyebrow: "Trusted from the start",
+  title: "Every tutor is carefully checked before joining",
+  description:
+    "Our 4-step verification process helps ensure you're in safe hands.",
+  steps: [
+    {
+      title: "Identity verified",
+      description:
+        "We verify ID to confirm tutors are who they say they are."
+    },
+    {
+      title: "Qualifications checked",
+      description:
+        "Academic and teaching qualifications are reviewed by our team."
+    },
+    {
+      title: "Background check",
+      description:
+        "DBS checks are completed where required for your peace of mind."
+    },
+    {
+      title: "Profile approved",
+      description:
+        "Only tutors who meet our standards are approved and listed."
+    }
+  ],
+  commitment: {
+    title: "Our commitment",
+    description:
+      "We're committed to helping students learn in a safe, supportive and effective environment.",
+    cta: "Learn more about safety",
+    href: "/company/legal/safeguarding"
+  }
 } as const;
 
 export const homeConfidenceSectionCopy = {
   eyebrow: "Choose with confidence",
   title: "Shortlist tutors in minutes",
   description:
-    "Compare availability, experience, and teaching style at a glance—then reach out to the few who look right.",
+    "Compare availability, experience, and teaching style at a glance\u2014then reach out to the few who look right.",
   items: [
     {
       title: "At-a-glance profiles",
@@ -62,30 +104,30 @@ export const homeConfidenceSectionCopy = {
 } as const;
 
 export const whyFamiliesChooseCopy = {
-  eyebrow: "Why families choose us",
-  title: "Clearer tutoring from the first search onwards",
+  eyebrow: "",
+  title: "Choose the right tutor with confidence",
   description:
-    "TutorSeekers is designed to make the search easier and the tutoring journey easier to manage once lessons begin.",
+    "Everything is designed to make comparing tutors simpler, clearer, and less stressful.",
   items: [
     {
-      title: "Find tutors with real availability",
+      title: "Clear profiles",
       description:
-        "Real availability helps you focus on tutors who can work around school, family and revision schedules."
+        "See the key details you need to compare tutors in one place."
     },
     {
-      title: "Keep messages and lesson booking together",
+      title: "Real availability",
       description:
-        "Questions, replies and next steps stay easier to follow when they live in one place."
+        "Check when tutors are available before spending time messaging."
     },
     {
-      title: "See what happened after each lesson",
+      title: "Easy comparison",
       description:
-        "Homework, lesson summaries, tutor notes and shared resources are there when you need them."
+        "Compare subject, level, lesson style, location, and next steps clearly."
     },
     {
-      title: "Keep everything organised from any device",
+      title: "Simple next steps",
       description:
-        "Parents and students can stay on top of tutoring from phone, tablet or laptop."
+        "Move forward when you\u2019re ready, without pressure or confusion."
     }
   ]
 } as const;
@@ -159,7 +201,7 @@ export const featuredSearchesCopy = {
 } as const;
 
 export const homePlatformBenefitsCopy = {
-  eyebrow: "After the first lesson",
+  eyebrow: "From the first lesson",
   title: "Keep the tutoring journey organised",
   description:
     "TutorSeekers is built to support the work that happens between lessons as well as the search that starts them.",
@@ -236,15 +278,16 @@ export const homeCtaBands = {
     title: "Ready to see which tutors fit the week best?",
     description:
       "Search by subject, level, location and availability now, then compare the tutors that fit the week best.",
-    primaryCta: { label: "Find a tutor", href: tutorSearchRoute },
+    primaryCta: { label: "Find tutors", href: tutorSearchRoute },
     secondaryCta: { label: "How it works", href: "#how-it-works" }
   },
   final: {
     title: "Start with the tutor search, then keep everything in one place",
     description:
       "Find the right tutor, book lessons, and stay organised with homework, notes and resources from any device.",
-    primaryCta: { label: "Find a tutor", href: tutorSearchRoute },
-    secondaryCta: { label: "Browse tutors", href: tutorSearchRoute }
+    primaryCta: { label: "Find tutors", href: tutorSearchRoute },
+    secondaryCta: { label: "Browse tutors", href: tutorSearchRoute },
+    supportingNote: "Explore tutors first. Decide when you\u2019re ready."
   }
 } as const;
 

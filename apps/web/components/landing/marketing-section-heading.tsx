@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 type MarketingSectionHeadingProps = {
   eyebrow?: string;
-  title: string;
+  title: React.ReactNode;
   description?: string;
   align?: "left" | "center";
   tone?: "light" | "dark";
@@ -32,7 +32,7 @@ export function MarketingSectionHeading({
         <p
           className={cn(
             "text-sm font-semibold uppercase tracking-[0.2em]",
-            isDark ? "text-primary-foreground/70" : "text-primary/70"
+            "text-[#1FA7A0]"
           )}
         >
           {eyebrow}

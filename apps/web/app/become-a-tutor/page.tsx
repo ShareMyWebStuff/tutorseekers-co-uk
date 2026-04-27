@@ -47,9 +47,9 @@ export default function BecomeATutorPage() {
   return (
     <main className="flex-1 bg-background">
       <section className="overflow-hidden bg-primary">
-        <div className="mx-auto w-full max-w-[1280px] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+        <div className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-10 sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
           <div>
-            <div className="inline-flex items-center rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-primary-foreground">
+            <div className="inline-flex items-center rounded-full border border-[#1FA7A0] bg-[#0B2A3A] px-4 py-2 text-sm font-medium text-[#1FA7A0]">
               {tutorHeroCopy.eyebrow}
             </div>
 

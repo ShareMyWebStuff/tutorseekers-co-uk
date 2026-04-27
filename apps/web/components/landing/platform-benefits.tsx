@@ -7,11 +7,15 @@ const benefitIcons = [BookOpenCheck, FolderKanban, MonitorPlay, Smartphone] as c
 
 export function PlatformBenefitsSection() {
   return (
-    <section className="bg-white py-16 sm:py-20">
+    <section className="bg-background py-16 sm:py-20">
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <MarketingFeatureGridSection
           eyebrow={homePlatformBenefitsCopy.eyebrow}
-          title={homePlatformBenefitsCopy.title}
+          title={
+            <>
+              Keep the <span className="text-[#1FA7A0]">tutoring journey organised</span>
+            </>
+          }
           description={homePlatformBenefitsCopy.description}
           items={homePlatformBenefitsCopy.items.map((item, index) => ({
             ...item,
