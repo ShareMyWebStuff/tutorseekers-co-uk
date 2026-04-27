@@ -36,6 +36,7 @@ import {
   type TutorSearchLevelGroup,
   type TutorSearchSubjectSuggestion
 } from "@/lib/search/tutor-search-shared";
+import { marketingPrimaryCtaClass } from "@/lib/marketing/cta-styles";
 import { cn } from "@/lib/utils";
 
 const heroSearchSchema = z
@@ -62,7 +63,13 @@ const heroSearchSchema = z
 
 type HeroSearchFormValues = z.infer<typeof heroSearchSchema>;
 
-export function HeroSearchForm() {
+type HeroSearchFormProps = {
+  helperText?: string;
+};
+
+export function HeroSearchForm({
+  helperText = "No pressure \u2014 start by comparing available tutors."
+}: HeroSearchFormProps) {
   const router = useRouter();
   const listboxId = useId();
   const levelFieldId = useId();
@@ -335,12 +342,12 @@ export function HeroSearchForm() {
         noValidate
       >
         <div className="relative">
-          <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor="hero-subject-search">
+          <label className="mb-2 block text-sm font-semibold text-[#6B7C93]" htmlFor="hero-subject-search">
             Subject
           </label>
           <Input
             id="hero-subject-search"
-            className="h-14 rounded-2xl border-primary/10 bg-background px-4 shadow-none"
+            className="h-14 rounded-2xl border-[#D9E2EC] bg-[#F5F7FA] px-4 shadow-none focus-visible:ring-[#1FA7A0]"
             value={subjectInput}
             onChange={(event) => handleSubjectInputChange(event.target.value)}
             onFocus={handleSubjectInputFocus}
@@ -363,7 +370,7 @@ export function HeroSearchForm() {
             <ul
               id={listboxId}
               role="listbox"
-              className="absolute z-30 mt-2 max-h-60 w-full overflow-y-auto rounded-2xl border border-border bg-white p-1 shadow-lg"
+              className="absolute z-30 mt-2 max-h-60 w-full overflow-y-auto rounded-2xl border border-[#D9E2EC] bg-white p-1 shadow-lg"
             >
               {subjectSuggestions.map((subject, index) => {
                 const isActive = index === activeSuggestionIndex;
@@ -376,7 +383,7 @@ export function HeroSearchForm() {
                     aria-selected={isActive}
                     className={cn(
                       "cursor-pointer rounded-xl px-3 py-2 text-sm",
-                      isActive ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                      isActive ? "bg-[#0B2A3A] text-white" : "hover:bg-muted"
                     )}
                     onMouseDown={(event) => {
                       event.preventDefault();
@@ -400,7 +407,7 @@ export function HeroSearchForm() {
         </div>
 
         <div>
-          <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor={levelFieldId}>
+          <label className="mb-2 block text-sm font-semibold text-[#6B7C93]" htmlFor={levelFieldId}>
             Level
           </label>
           <Select
@@ -415,7 +422,7 @@ export function HeroSearchForm() {
           >
             <SelectTrigger
               id={levelFieldId}
-              className="h-14 rounded-2xl border-primary/10 bg-background px-4 shadow-none"
+              className="h-14 rounded-2xl border-[#D9E2EC] bg-[#F5F7FA] px-4 shadow-none focus-visible:ring-[#1FA7A0]"
             >
               <SelectValue
                 placeholder={
@@ -455,13 +462,13 @@ export function HeroSearchForm() {
         </div>
 
         <div>
-          <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor={locationFieldId}>
+          <label className="mb-2 block text-sm font-semibold text-[#6B7C93]" htmlFor={locationFieldId}>
             Location / lesson mode
           </label>
           <div className="relative">
             <Input
               id={locationFieldId}
-              className="h-14 rounded-2xl border-primary/10 bg-background pr-11 shadow-none"
+              className="h-14 rounded-2xl border-[#D9E2EC] bg-[#F5F7FA] pr-11 shadow-none focus-visible:ring-[#1FA7A0]"
               placeholder="e.g. London postcode"
               value={isOnlineMode ? "Online tutors only" : postcodeValue}
               readOnly={isOnlineMode}
@@ -477,7 +484,7 @@ export function HeroSearchForm() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-2xl text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-2xl text-[#6B7C93] transition-colors hover:text-[#1F2933] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1FA7A0]"
                   aria-label="Location mode"
                 >
                   <ChevronDown className="h-4 w-4" />
@@ -500,7 +507,7 @@ export function HeroSearchForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-14 w-full rounded-2xl px-6 shadow-sm shadow-primary/10 lg:min-w-44"
+            className={`w-full lg:min-w-[13.5rem] ${marketingPrimaryCtaClass}`}
             disabled={isSubmitDisabled}
           >
             <Search className="h-4 w-4" />
@@ -509,9 +516,7 @@ export function HeroSearchForm() {
         </div>
       </form>
 
-      <p className="mt-4 text-xs leading-6 text-muted-foreground sm:text-sm">
-        Choose online to search tutors from anywhere in the UK.
-      </p>
+      <p className="mt-4 text-xs leading-6 text-[#6B7C93] sm:text-sm">{helperText}</p>
     </div>
   );
 }

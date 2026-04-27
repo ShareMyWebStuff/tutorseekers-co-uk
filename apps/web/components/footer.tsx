@@ -82,9 +82,9 @@ export async function Footer() {
               <Image
                 src="/logo.png"
                 alt="TutorSeekers"
-                width={440}
-                height={120}
-                className="h-auto w-full max-w-[280px] sm:max-w-[340px]"
+                width={1162}
+                height={215}
+                className="h-12 w-auto max-w-full sm:h-14"
                 priority={false}
               />
             </Link>
@@ -102,7 +102,7 @@ export async function Footer() {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-sm text-primary-foreground/80 transition-colors hover:text-primary-foreground hover:underline"
+                      className="text-sm text-primary-foreground/80 transition-colors hover:text-[#1FA7A0] hover:underline"
                     >
                       {link.label}
                     </Link>
@@ -112,9 +112,11 @@ export async function Footer() {
             </section>
           ))}
         </div>
+      </div>
 
-        <div className="border-t border-primary-foreground/15" />
+      <div className="w-full border-t border-primary-foreground/15" />
 
+      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6">
         <div className="py-5 text-center">
           <p className="text-sm text-primary-foreground/85">
             Copyright &copy; 2015 - 2026 Cameron and Guy Limited

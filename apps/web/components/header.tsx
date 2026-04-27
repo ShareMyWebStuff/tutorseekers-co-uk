@@ -11,14 +11,13 @@ import { getHeaderNotificationsData } from "@/lib/header-notifications/service";
 import type { HeaderNotificationsData } from "@/lib/header-notifications/types";
 import { buildSignInRoute, buildSignUpRoute } from "@/lib/auth-routes";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
+import { marketingCompactPrimaryCtaClass } from "@/lib/marketing/cta-styles";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
 import { becomeTutorRoute, servicesMenuLinks, tutorSearchRoute } from "@/lib/service-routes";
 
 const outlineButtonClass =
   "border-primary-foreground/20 bg-transparent text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground";
-const invertedHeaderButtonClass =
-  "border-primary-foreground bg-primary-foreground text-primary hover:bg-primary-foreground/90 hover:text-primary";
 
 const emptyHeaderNotifications: HeaderNotificationsData = {
   mail: {
@@ -66,26 +65,25 @@ export async function Header() {
     <header className="w-full bg-primary text-primary-foreground">
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 py-4">
-          <Link href={logoHref} className="min-w-0">
+          <Link href={logoHref} className="flex min-w-0 shrink-0 items-center">
             <Image
               src="/logo.png"
               alt="TutorSeekers"
-              width={420}
-              height={110}
+              width={1162}
+              height={215}
               priority
-              className="h-auto w-45 sm:w-60 md:w-[320px]"
+              className="block h-10 w-auto sm:h-12 md:h-14 md:translate-y-1"
             />
           </Link>
 
-          <div className="hidden items-center gap-3 md:flex">
+          <div className="hidden items-center gap-4 md:flex">
             {isSignedIn ? (
               <SignOutButton className={outlineButtonClass} />
             ) : (
               <>
                 <Button
                   asChild
-                  variant="outline"
-                  className={invertedHeaderButtonClass}
+                  className={marketingCompactPrimaryCtaClass}
                 >
                   <Link href={becomeTutorRoute}>
                     <UserPlus className="h-4 w-4" />
@@ -97,20 +95,20 @@ export async function Header() {
                   variant="ghost"
                   className="text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
                 >
-                  <Link href={signInHref}>
-                    <LogIn className="h-4 w-4" />
-                    Sign In
-                  </Link>
+                    <Link href={signInHref}>
+                      <LogIn className="h-4 w-4" />
+                      Sign In
+                    </Link>
                 </Button>
                 <Button
                   asChild
                   variant="ghost"
                   className="text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground"
                 >
-                  <Link href={registerHref}>
-                    <User className="h-4 w-4" />
-                    Sign Up
-                  </Link>
+                    <Link href={registerHref}>
+                      <User className="h-4 w-4" />
+                      Sign Up
+                    </Link>
                 </Button>
               </>
             )}

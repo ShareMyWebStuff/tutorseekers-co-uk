@@ -7,15 +7,16 @@ import { redirect } from "next/navigation";
 import { HeroSearchSection } from "@/components/hero-search/hero-search-section";
 import { FeaturedSearchesSection } from "@/components/landing/featured-searches";
 import { HowItWorksSection } from "@/components/landing/how-it-works";
-import { LatestBlogsSection } from "@/components/landing/latest-blogs";
 import { MarketingCtaBand } from "@/components/landing/marketing-cta-band";
-import { PlatformBenefitsSection } from "@/components/landing/platform-benefits";
-import { SupportingServicesSection } from "@/components/landing/our-services";
+import { TutorVerificationSection } from "@/components/landing/tutor-verification";
 import { TrustStripSection } from "@/components/landing/trust-strip";
 import { WhyFamiliesChooseSection } from "@/components/landing/why-families-choose";
 import { homeCtaBands } from "@/lib/marketing/landing-copy";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
+import { PlatformBenefitsSection } from "@/components/landing/platform-benefits";
+import { SupportingServicesSection } from "@/components/landing/our-services";
+import { LatestBlogsSection } from "@/components/landing/latest-blogs";
 
 export const metadata: Metadata = {
   title: "Find tutors by real availability",
@@ -32,19 +33,21 @@ export default async function Page() {
   return (
     <main className="flex-1">
       <HeroSearchSection />
+      <TutorVerificationSection />
       <TrustStripSection />
       <WhyFamiliesChooseSection />
       <HowItWorksSection />
-      <FeaturedSearchesSection />
       <PlatformBenefitsSection />
       <SupportingServicesSection />
       <LatestBlogsSection />
+      <FeaturedSearchesSection />
       <section className="bg-background pb-16 sm:pb-20">
         <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
           <MarketingCtaBand
             title={homeCtaBands.final.title}
             description={homeCtaBands.final.description}
             primaryCta={homeCtaBands.final.primaryCta}
+            supportingNote={homeCtaBands.final.supportingNote}
             tone="dark"
           />
         </div>

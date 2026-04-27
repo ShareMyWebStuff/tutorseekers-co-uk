@@ -8,6 +8,7 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { buildSignInRoute, buildSignUpRoute } from "@/lib/auth-routes";
+import { marketingCompactPrimaryCtaClass } from "@/lib/marketing/cta-styles";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
 import { becomeTutorRoute, servicesMenuLinks, tutorSearchRoute } from "@/lib/service-routes";
 
@@ -64,8 +65,7 @@ export function HeaderMobileMenu({ isSignedIn, homeHref }: HeaderMobileMenuProps
                 <>
                   <Button
                     asChild
-                    variant="outline"
-                    className="w-full justify-start border-primary-foreground bg-primary-foreground text-primary hover:bg-primary-foreground/90 hover:text-primary"
+                    className={`w-full justify-start ${marketingCompactPrimaryCtaClass}`}
                   >
                     <Link href={becomeTutorRoute} onClick={handleNavigate}>
                       <UserPlus className="h-4 w-4" />

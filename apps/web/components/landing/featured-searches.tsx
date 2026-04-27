@@ -3,9 +3,14 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { MarketingFeatureGridSection } from "@/components/landing/marketing-feature-grid-section";
+import {
+  marketingPrimaryCtaClass,
+  marketingSecondaryPillClass
+} from "@/lib/marketing/cta-styles";
 import { featuredSearchesCopy } from "@/lib/marketing/landing-copy";
 import { getAllSubjectLevelGroups } from "@/lib/db/subjects";
 import { buildTutorSearchHref } from "@/lib/search/tutor-search-shared";
+import { tutorSearchRoute } from "@/lib/service-routes";
 
 const featuredSearchIcons = [
   Calculator,
@@ -38,15 +43,27 @@ export async function FeaturedSearchesSection() {
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <MarketingFeatureGridSection
           eyebrow={featuredSearchesCopy.eyebrow}
-          title={featuredSearchesCopy.title}
+          title={
+            <>
+              <span className="text-[#1FA7A0]">Start with a search</span> parents and students make every day
+            </>
+          }
           description={featuredSearchesCopy.description}
           items={featuredSearchesCopy.items.map((item, index) => ({
             ...item,
             icon: featuredSearchIcons[index],
-            ctaLabel: "Search tutors"
+            ctaLabel: "View tutors",
+            ctaTone: "tertiary"
           }))}
           columns={3}
+          gridClassName="gap-6"
         />
+
+        <div className="mt-10 flex justify-center">
+          <Button asChild size="lg" className={`min-w-[13.5rem] ${marketingPrimaryCtaClass}`}>
+            <Link href={tutorSearchRoute}>Find tutors</Link>
+          </Button>
+        </div>
 
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {featuredSearchesCopy.quickLinks.map((link) => {
@@ -60,7 +77,7 @@ export async function FeaturedSearchesSection() {
                 key={link.label}
                 asChild
                 variant="secondary"
-                className="rounded-full px-5 text-sm font-medium text-foreground hover:bg-primary/10 hover:text-primary"
+                className={marketingSecondaryPillClass}
               >
                 <Link href={href}>{link.label}</Link>
               </Button>

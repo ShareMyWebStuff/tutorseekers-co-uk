@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { marketingTertiaryLinkClass } from "@/lib/marketing/cta-styles";
 import { blogsRoute } from "@/lib/service-routes";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,7 @@ export function KnowledgeCenterBlogCard(props: KnowledgeCenterBlogCardProps) {
   return (
     <article
       className={cn(
-        "group flex h-full flex-col overflow-hidden rounded-[28px] border border-primary/10 bg-white shadow-sm transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg",
+        "group flex h-full flex-col overflow-hidden rounded-[28px] border border-[#D9E2EC] bg-white shadow-[0_10px_30px_rgba(0,0,0,0.05)] transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg",
         props.className
       )}
     >
@@ -61,7 +61,7 @@ export function KnowledgeCenterBlogCard(props: KnowledgeCenterBlogCardProps) {
           {props.keywords.map((keyword, idx) => (
             <Badge
               key={`${keyword}-${idx}`}
-              className="border-primary/10 bg-primary/5 text-primary hover:bg-primary/10"
+              className="border-[#1FA7A0]/20 bg-[#1FA7A0]/8 text-[#1FA7A0] hover:bg-[#1FA7A0]/12"
             >
               {keyword}
             </Badge>
@@ -82,7 +82,7 @@ export function KnowledgeCenterBlogCard(props: KnowledgeCenterBlogCardProps) {
                 className="h-10 w-10 rounded-full object-cover"
               />
             ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F2C94C]/18 text-xs font-semibold text-[#A97A00]">
                 {getInitials(props.avatarName)}
               </div>
             )}
@@ -93,13 +93,9 @@ export function KnowledgeCenterBlogCard(props: KnowledgeCenterBlogCardProps) {
             </div>
           </div>
 
-          <Button
-            asChild
-            variant="outline"
-            className="border-primary/15 bg-white text-primary hover:bg-muted"
-          >
-            <Link href={props.href ?? blogsRoute}>Read article</Link>
-          </Button>
+          <Link href={props.href ?? blogsRoute} className={marketingTertiaryLinkClass}>
+            Read article
+          </Link>
         </div>
       </div>
     </article>
