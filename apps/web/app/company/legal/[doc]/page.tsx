@@ -13,8 +13,8 @@ export default async function LegalDocPage({ params }: LegalDocPageProps) {
   const { doc } = await params;
 
   return (
-    <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8">
+    <main className="flex-1 bg-background">
+      <section className="mx-auto w-full max-w-[1280px] px-4 py-12 sm:px-6 lg:px-8">
         <LegalStatement docType={doc} />
       </section>
     </main>

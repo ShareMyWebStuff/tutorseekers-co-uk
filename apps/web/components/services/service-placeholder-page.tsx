@@ -19,18 +19,19 @@ export async function ServicePlaceholderPage({
   const backHref = sessionMember ? memberActivityCenterRoute(sessionMember.userId) : "/";
 
   return (
-    <main className="flex-1 py-8 md:py-10">
+    <main className="flex-1 bg-background py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
-        <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
+        <Button asChild variant="outline">
           <Link href={backHref}>
             <FaArrowLeft className="h-4 w-4" />
             Back to Activity Center
           </Link>
         </Button>
 
-        <Card className="border-[#d4dce4] bg-card shadow-sm">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-2xl text-[#1c4966]">{title}</CardTitle>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1FA7A0]">TutorSeekers</p>
+            <CardTitle className="text-3xl text-foreground">{title}</CardTitle>
             <p className="text-sm text-muted-foreground">{description}</p>
           </CardHeader>
           <CardContent className="pt-0 text-sm text-muted-foreground">

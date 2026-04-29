@@ -27,8 +27,8 @@ export function StepAccountName() {
   return (
     <>
       <CardHeader className="p-0 pb-6">
-        <CardTitle>Account Name</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <CardTitle className="text-2xl font-semibold text-foreground">Account name</CardTitle>
+        <CardDescription className="mt-2 text-sm leading-6">{description}</CardDescription>
       </CardHeader>
 
       <div className="grid gap-4">

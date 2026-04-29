@@ -29,11 +29,12 @@ export default async function ServicePage({ params }: ServicePageProps) {
   const title = serviceSlugs[slug as ServiceSlug];
 
   return (
-    <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1280px] px-4 py-10 md:px-6">
-        <div className="rounded-xl border bg-card p-6 shadow-sm">
-          <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+    <main className="flex-1 bg-background">
+      <section className="mx-auto w-full max-w-[1280px] px-4 py-12 md:px-6">
+        <div className="rounded-2xl border border-[#D9E2EC] bg-white p-6 shadow-[0_16px_48px_rgba(8,24,35,0.08)] sm:p-8">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1FA7A0]">TutorSeekers</p>
+          <h1 className="mt-2 text-4xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Placeholder page. Content for {title.toLowerCase()} will be added here.
           </p>
         </div>

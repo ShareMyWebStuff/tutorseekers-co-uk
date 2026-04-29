@@ -706,7 +706,7 @@ export function TutorSearchForm({
   }
 
   return (
-    <Card className="overflow-visible border-[#d4dce4] bg-white shadow-sm">
+    <Card className="overflow-visible border-[#D9E2EC] bg-white shadow-[0_16px_48px_rgba(8,24,35,0.08)]">
       <CardContent className="p-0">
         <div className="border-b border-[#dfe7ef] bg-[radial-gradient(circle_at_top_left,#eef6fd_0%,#ffffff_48%,#f8fbfd_100%)] p-5 md:p-6">
           <form onSubmit={onSubmit} noValidate className="space-y-5">

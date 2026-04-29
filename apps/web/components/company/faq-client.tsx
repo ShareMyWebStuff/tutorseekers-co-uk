@@ -32,7 +32,7 @@ export function FaqClient({ faqs }: FaqClientProps) {
   }, [faqs, searchQuery]);
 
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-6">
+    <div className="rounded-2xl border border-[#D9E2EC] bg-white p-4 shadow-[0_16px_48px_rgba(8,24,35,0.08)] sm:p-6">
       <div>
         <label htmlFor="faq-search" className="mb-2 block text-sm font-medium text-foreground">
           Search FAQs
@@ -53,7 +53,7 @@ export function FaqClient({ faqs }: FaqClientProps) {
           <Accordion type="single" collapsible className="w-full">
             {filteredFaqs.map((faq) => (
               <AccordionItem key={faq.key} value={faq.key}>
-                <AccordionTrigger className="text-base text-foreground">{faq.title}</AccordionTrigger>
+                <AccordionTrigger className="text-base font-semibold text-foreground">{faq.title}</AccordionTrigger>
                 <AccordionContent className="text-sm leading-6 text-muted-foreground">{faq.description}</AccordionContent>
               </AccordionItem>
             ))}

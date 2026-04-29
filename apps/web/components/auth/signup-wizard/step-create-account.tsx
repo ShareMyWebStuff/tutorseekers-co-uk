@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { SignupWizardValues } from "@/lib/auth/signup-schema";
+import { marketingSecondaryCtaClass } from "@/lib/marketing/cta-styles";
 
 type StepCreateAccountProps = {
   onGoogleSignup: () => void;
@@ -35,8 +36,10 @@ export function StepCreateAccount({
   return (
     <>
       <CardHeader className="p-0 pb-6">
-        <CardTitle>Thank you for entering your account information</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-2xl font-semibold text-foreground">
+          Thank you for entering your account information
+        </CardTitle>
+        <CardDescription className="mt-2 text-sm leading-6">
           {requiresGoogleCompletion
             ? "Finish creating your account with the verified Google account you used to start registration."
             : "Please choose how you want to sign up."}
@@ -44,7 +47,13 @@ export function StepCreateAccount({
       </CardHeader>
 
       <div className="grid gap-4">
-        <Button type="button" onClick={onGoogleSignup} disabled={isGooglePending || isCreatePending}>
+        <Button
+          type="button"
+          variant="outline"
+          className={`w-full ${marketingSecondaryCtaClass}`}
+          onClick={onGoogleSignup}
+          disabled={isGooglePending || isCreatePending}
+        >
           <GoogleLogo />
           <span>
             {isGooglePending
@@ -99,9 +108,9 @@ export function StepCreateAccount({
 
         <p className="text-xs text-muted-foreground">
           By creating an account, you agree to our{" "}
-          <Link href="/company/legal/terms" className="text-primary hover:underline">Terms of Service</Link>,{" "}
-          <Link href="/company/legal/privacy" className="text-primary hover:underline">Privacy policy</Link>, and{" "}
-          <Link href="/company/legal/cookie" className="text-primary hover:underline">Cookie Use</Link>.
+          <Link href="/company/legal/terms" className="font-medium text-[#1FA7A0] hover:underline">Terms of Service</Link>,{" "}
+          <Link href="/company/legal/privacy" className="font-medium text-[#1FA7A0] hover:underline">Privacy policy</Link>, and{" "}
+          <Link href="/company/legal/cookie" className="font-medium text-[#1FA7A0] hover:underline">Cookie Use</Link>.
         </p>
       </div>
     </>

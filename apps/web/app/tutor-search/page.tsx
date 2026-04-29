@@ -26,10 +26,11 @@ export default async function TutorSearchPage({
     : "Search by subject, level, location, and lesson start date, then refine the results with filters and weekly availability.";
 
   return (
-    <main className="flex-1 py-8 md:py-10">
+    <main className="flex-1 bg-background py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1680px] space-y-6 px-4 md:px-6">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-[#1c4966]">{searchTitle}</h1>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1FA7A0]">Tutor search</p>
+          <h1 className="text-3xl font-semibold text-foreground">{searchTitle}</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">
             {searchDescription}
           </p>

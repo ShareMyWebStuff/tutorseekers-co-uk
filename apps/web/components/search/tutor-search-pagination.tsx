@@ -44,9 +44,9 @@ export function TutorSearchPagination({
         href={previousPage ? buildTutorSearchHref({ ...criteria, page: previousPage }) : "#"}
         aria-disabled={!previousPage}
         className={cn(
-          "inline-flex h-10 items-center justify-center rounded-md border px-4 text-sm font-medium",
+          "inline-flex h-10 items-center justify-center rounded-xl border px-4 text-sm font-semibold",
           previousPage
-            ? "border-[#d4dce4] bg-white text-[#1c4966] hover:bg-[#f8fafc]"
+            ? "border-[#1FA7A0] bg-white text-[#1FA7A0] hover:bg-[#E6F6F5]"
             : "pointer-events-none border-[#e3e8ee] bg-[#f8fafc] text-muted-foreground"
         )}
       >
@@ -64,10 +64,10 @@ export function TutorSearchPagination({
             href={buildTutorSearchHref({ ...criteria, page })}
             aria-current={page === currentPage ? "page" : undefined}
             className={cn(
-              "inline-flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm font-medium",
+              "inline-flex h-10 min-w-10 items-center justify-center rounded-xl border px-3 text-sm font-semibold",
               page === currentPage
-                ? "border-[#1c4966] bg-[#1c4966] text-white"
-                : "border-[#d4dce4] bg-white text-[#1c4966] hover:bg-[#f8fafc]"
+                ? "border-[#1FA7A0] bg-[#1FA7A0] text-white"
+                : "border-[#1FA7A0] bg-white text-[#1FA7A0] hover:bg-[#E6F6F5]"
             )}
           >
             {page}
@@ -79,9 +79,9 @@ export function TutorSearchPagination({
         href={nextPage ? buildTutorSearchHref({ ...criteria, page: nextPage }) : "#"}
         aria-disabled={!nextPage}
         className={cn(
-          "inline-flex h-10 items-center justify-center rounded-md border px-4 text-sm font-medium",
+          "inline-flex h-10 items-center justify-center rounded-xl border px-4 text-sm font-semibold",
           nextPage
-            ? "border-[#d4dce4] bg-white text-[#1c4966] hover:bg-[#f8fafc]"
+            ? "border-[#1FA7A0] bg-white text-[#1FA7A0] hover:bg-[#E6F6F5]"
             : "pointer-events-none border-[#e3e8ee] bg-[#f8fafc] text-muted-foreground"
         )}
       >

@@ -22,8 +22,8 @@ export function StepAccountAddress() {
   return (
     <>
       <CardHeader className="p-0 pb-6">
-        <CardTitle>Account Address</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-2xl font-semibold text-foreground">Account address</CardTitle>
+        <CardDescription className="mt-2 text-sm leading-6">
           Please enter your location so we can connect you with people near you.
         </CardDescription>
       </CardHeader>

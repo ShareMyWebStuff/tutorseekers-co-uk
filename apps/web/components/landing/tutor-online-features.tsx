@@ -7,7 +7,7 @@ const onlineIcons = [MonitorSmartphone, PenTool, ShieldEllipsis, Video] as const
 
 export function TutorOnlineFeaturesSection() {
   return (
-    <section className="bg-background py-16 sm:py-20">
+    <section className="border-b border-[#D9E2EC] bg-background py-16 sm:py-20">
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <MarketingFeatureGridSection
           eyebrow={tutorOnlineFeaturesCopy.eyebrow}

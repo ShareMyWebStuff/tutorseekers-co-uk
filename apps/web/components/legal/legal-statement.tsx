@@ -21,7 +21,7 @@ export default function LegalStatement({ docType }: LegalStatementProps) {
     <>
       <LegalNav page={docType} />
 
-      <div className="legal-doc-surface mt-8 rounded-2xl border border-[#1c4966] bg-card p-6 shadow-sm sm:p-8 md:p-10">
+      <div className="legal-doc-surface mt-8 rounded-2xl border border-[#D9E2EC] bg-white p-6 shadow-[0_16px_48px_rgba(8,24,35,0.08)] sm:p-8 md:p-10">
         {docType === "cookie" && <LegalCookie />}
         {docType === "privacy" && <LegalPrivacy />}
         {docType === "safeguarding" && <LegalSafeguarding />}

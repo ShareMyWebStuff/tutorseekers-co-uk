@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { MarketingSectionHeading } from "./marketing-section-heading";
 
 export type MarketingFeatureGridItem = {
-  title: React.ReactNode;
+  title: string;
   description: string;
   icon: LucideIcon;
   href?: string;
@@ -23,7 +23,7 @@ export type MarketingFeatureGridItem = {
 
 type MarketingFeatureGridSectionProps = {
   eyebrow: string;
-  title: string;
+  title: React.ReactNode;
   description: string;
   items: MarketingFeatureGridItem[];
   columns?: 3 | 4;

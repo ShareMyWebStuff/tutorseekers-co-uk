@@ -19,8 +19,10 @@ export function StepAccountType() {
   return (
     <>
       <CardHeader className="p-0 pb-6">
-        <CardTitle>Account Type</CardTitle>
-        <CardDescription>Select the type of account you&apos;re looking for.</CardDescription>
+        <CardTitle className="text-2xl font-semibold text-foreground">Account type</CardTitle>
+        <CardDescription className="mt-2 text-sm leading-6">
+          Select the type of account you&apos;re looking for.
+        </CardDescription>
       </CardHeader>
 
       <RadioGroup
@@ -31,7 +33,9 @@ export function StepAccountType() {
         {accountTypeOptions.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 hover:bg-muted/40"
+            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors hover:bg-[#E6F6F5]/60 ${
+              value === option.value ? "border-[#1FA7A0] bg-[#E6F6F5]" : "border-[#D9E2EC] bg-white"
+            }`}
           >
             <RadioGroupItem value={option.value} className="mt-1" />
             <div>

@@ -16,7 +16,7 @@ function CheckRow({ id, label, checked, onCheckedChange, error }: {
 }) {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="flex items-start gap-3 rounded-md border p-3">
+      <label htmlFor={id} className="flex items-start gap-3 rounded-xl border border-[#D9E2EC] bg-white p-3 transition-colors hover:bg-[#E6F6F5]/60">
         <Checkbox id={id} checked={checked} onCheckedChange={(state) => onCheckedChange(Boolean(state))} className="mt-1" />
         <Label htmlFor={id} className="leading-snug">{label}</Label>
       </label>
@@ -38,8 +38,8 @@ export function StepAccountChecks() {
   return (
     <>
       <CardHeader className="p-0 pb-6">
-        <CardTitle>Account Checks</CardTitle>
-        <CardDescription>
+        <CardTitle className="text-2xl font-semibold text-foreground">Account checks</CardTitle>
+        <CardDescription className="mt-2 text-sm leading-6">
           For everyone&apos;s safety, please confirm the following before continuing.
         </CardDescription>
       </CardHeader>

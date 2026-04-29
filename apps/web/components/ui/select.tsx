@@ -23,7 +23,7 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm",
+        "flex h-11 w-full items-center justify-between rounded-xl border border-[#D9E2EC] bg-white px-3 py-2 text-sm",
         "focus:outline-none focus:ring-2 focus:ring-ring",
         className
       )}

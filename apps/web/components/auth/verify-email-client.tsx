@@ -7,6 +7,7 @@ import { buildSignInRoute } from "@/lib/auth-routes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { marketingCompactPrimaryCtaClass } from "@/lib/marketing/cta-styles";
 
 const RESEND_COOLDOWN_MS = 60_000;
 
@@ -190,9 +191,12 @@ export function VerifyEmailClient({
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-xl border bg-card p-6 shadow-sm">
-      <h1 className="text-2xl font-semibold">Verify your email</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Confirm your address to complete account setup.</p>
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-[#D9E2EC] bg-white p-6 shadow-[0_16px_48px_rgba(8,24,35,0.12)] sm:p-7">
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1FA7A0]">Email verification</p>
+      <h1 className="mt-2 text-3xl font-semibold text-foreground">Verify your email</h1>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        Confirm your address to complete account setup.
+      </p>
 
       {status ? (
         <Alert variant="success" className="mt-4">
@@ -233,7 +237,7 @@ export function VerifyEmailClient({
         />
         <Button
           type="submit"
-          className="w-full"
+          className={`w-full ${marketingCompactPrimaryCtaClass}`}
           disabled={isWorking || cooldownRemainingSeconds > 0 || normalizedEmail.length === 0}
         >
           {isWorking

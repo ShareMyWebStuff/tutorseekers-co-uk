@@ -50,10 +50,11 @@ const FAQ_ITEMS: FaqItem[] = [
 
 export default function CompanyFaqPage() {
   return (
-    <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8">
+    <main className="flex-1 bg-background">
+      <section className="mx-auto w-full max-w-[1280px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto w-full max-w-5xl">
-          <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">Frequently asked questions</h1>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1FA7A0]">Help and support</p>
+          <h1 className="mt-2 text-4xl font-semibold tracking-tight text-foreground">Frequently asked questions</h1>
           <div className="mt-6">
             <FaqClient faqs={FAQ_ITEMS} />
           </div>

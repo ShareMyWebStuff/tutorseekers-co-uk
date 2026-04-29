@@ -17,6 +17,8 @@ type HeaderMobileMenuProps = {
   homeHref: string;
 };
 
+const headerPrimaryCtaClass = `${marketingCompactPrimaryCtaClass} border-0 focus-visible:ring-[#F05A28] focus-visible:ring-offset-primary`;
+
 export function HeaderMobileMenu({ isSignedIn, homeHref }: HeaderMobileMenuProps) {
   const signInHref = buildSignInRoute();
   const registerHref = buildSignUpRoute();
@@ -65,7 +67,7 @@ export function HeaderMobileMenu({ isSignedIn, homeHref }: HeaderMobileMenuProps
                 <>
                   <Button
                     asChild
-                    className={`w-full justify-start ${marketingCompactPrimaryCtaClass}`}
+                    className={`w-full justify-start ${headerPrimaryCtaClass}`}
                   >
                     <Link href={becomeTutorRoute} onClick={handleNavigate}>
                       <UserPlus className="h-4 w-4" />

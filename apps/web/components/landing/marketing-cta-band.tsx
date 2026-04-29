@@ -22,6 +22,8 @@ type MarketingCtaBandProps = {
   supportingNote?: string;
   tone?: "light" | "dark";
   className?: string;
+  ctaSize?: "default" | "lg";
+  primaryCtaClassName?: string;
 };
 
 export function MarketingCtaBand({
@@ -31,7 +33,9 @@ export function MarketingCtaBand({
   secondaryCta,
   supportingNote,
   tone = "light",
-  className
+  className,
+  ctaSize = "lg",
+  primaryCtaClassName = marketingPrimaryCtaClass
 }: MarketingCtaBandProps) {
   const isDark = tone === "dark";
 
@@ -57,8 +61,8 @@ export function MarketingCtaBand({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
             <Button
               asChild
-              size="lg"
-              className={`min-w-[13rem] ${marketingPrimaryCtaClass}`}
+              size={ctaSize}
+              className={cn(ctaSize === "lg" ? "min-w-[13rem]" : "min-w-[10rem]", primaryCtaClassName)}
             >
               <Link href={primaryCta.href}>{primaryCta.label}</Link>
             </Button>
@@ -67,6 +71,7 @@ export function MarketingCtaBand({
               <Button
                 asChild
                 variant="outline"
+                size={ctaSize}
                 className={cn(
                   "min-w-[10rem]",
                   isDark

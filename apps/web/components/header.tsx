@@ -18,6 +18,7 @@ import { becomeTutorRoute, servicesMenuLinks, tutorSearchRoute } from "@/lib/ser
 
 const outlineButtonClass =
   "border-primary-foreground/20 bg-transparent text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground";
+const headerPrimaryCtaClass = `${marketingCompactPrimaryCtaClass} border-0 focus-visible:ring-[#F05A28] focus-visible:ring-offset-primary`;
 
 const emptyHeaderNotifications: HeaderNotificationsData = {
   mail: {
@@ -83,7 +84,7 @@ export async function Header() {
               <>
                 <Button
                   asChild
-                  className={marketingCompactPrimaryCtaClass}
+                  className={headerPrimaryCtaClass}
                 >
                   <Link href={becomeTutorRoute}>
                     <UserPlus className="h-4 w-4" />

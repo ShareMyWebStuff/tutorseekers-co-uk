@@ -10,7 +10,7 @@ const stepIconClasses = ["bg-brand-accent/16 text-[#A97A00]", "bg-[#1FA7A0]/10 t
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="bg-white py-16 sm:py-20">
+    <section id="how-it-works" className="border-b border-[#D9E2EC] bg-white py-16 sm:py-20">
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <MarketingSectionHeading
           eyebrow={homeHowItWorksCopy.eyebrow}
