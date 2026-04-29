@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -31,6 +31,10 @@ import {
   type SignupWizardValues
 } from "@/lib/auth/signup-schema";
 import { SIGNUP_DRAFT_KEY, SIGNUP_DRAFT_VERSION } from "@/lib/constants/signup";
+import {
+  marketingCompactPrimaryCtaClass,
+  marketingSecondaryCtaClass
+} from "@/lib/marketing/cta-styles";
 
 import { StepAccountAddress } from "./signup-wizard/step-account-address";
 import { StepAccountChecks } from "./signup-wizard/step-account-checks";
@@ -61,6 +65,8 @@ const defaultValues: SignupWizardValues = {
   password: "",
   repeatPassword: ""
 };
+
+const signupStepLabels = ["Account", "Name", "Location", "Checks", "Create"];
 
 type SignUpWizardProps = {
   initialAccountType?: SignupWizardValues["accountType"];
@@ -445,21 +451,41 @@ export function SignUpWizard({
 
   if (!hydrated) {
     return (
-      <Card className="mx-auto w-full max-w-2xl">
-        <CardContent className="p-6">Loading signup wizard...</CardContent>
+      <Card className="mx-auto w-full max-w-lg rounded-2xl border-[#D9E2EC] bg-white shadow-[0_16px_48px_rgba(8,24,35,0.12)]">
+        <CardContent className="p-6 text-sm text-muted-foreground">Loading signup wizard...</CardContent>
       </Card>
     );
   }
 
   return (
     <FormProvider {...methods}>
-      <Card className="mx-auto w-full max-w-2xl">
+      <Card className="mx-auto w-full max-w-lg overflow-hidden rounded-2xl border-[#D9E2EC] bg-white shadow-[0_16px_48px_rgba(8,24,35,0.12)]">
         <form
           autoComplete="off"
           data-form-type="other"
           onSubmit={(event) => event.preventDefault()}
         >
-          <CardContent className="p-6">
+          <CardContent className="p-6 sm:p-7">
+            <div className="mb-6">
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1FA7A0]">
+                Create account
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold text-foreground">Sign up</h2>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Step {step} of 5: {signupStepLabels[step - 1]}
+              </p>
+              <div className="mt-4 grid grid-cols-5 gap-2" aria-hidden="true">
+                {signupStepLabels.map((label, index) => (
+                  <span
+                    key={label}
+                    className={`h-1.5 rounded-full ${
+                      index + 1 <= step ? "bg-[#1FA7A0]" : "bg-[#D9E2EC]"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
             {googleExpired ? (
               <Alert variant="destructive" className="mb-6">
                 <AlertTitle>Google verification expired</AlertTitle>
@@ -517,26 +543,46 @@ export function SignUpWizard({
             ) : null}
           </CardContent>
 
-          <CardFooter className="justify-between gap-3 border-t p-6">
-            <Button type="button" variant="outline" onClick={handleBack} disabled={step === 1 || isGooglePending || isCreatePending}>
+          <CardFooter className="justify-between gap-3 border-t border-[#D9E2EC] bg-white p-6 sm:p-7">
+            <Button
+              type="button"
+              variant="outline"
+              className={marketingSecondaryCtaClass}
+              onClick={handleBack}
+              disabled={step === 1 || isGooglePending || isCreatePending}
+            >
               Back
             </Button>
 
             {step < 5 ? (
               <Button
                 type="button"
+                className={marketingCompactPrimaryCtaClass}
                 onClick={handleContinue}
                 disabled={step === 1 ? !values.accountType : step === 4 ? !canContinueStep4 : false}
               >
                 Continue
               </Button>
             ) : pendingGoogleSignup ? null : (
-              <Button type="button" onClick={handleCreateAccount} disabled={isGooglePending || isCreatePending}>
+              <Button
+                type="button"
+                className={marketingCompactPrimaryCtaClass}
+                onClick={handleCreateAccount}
+                disabled={isGooglePending || isCreatePending}
+              >
                 {isCreatePending ? "Creating Account..." : "Create Account"}
               </Button>
             )}
           </CardFooter>
         </form>
+        <div className="border-t border-[#D9E2EC] px-6 py-4 sm:px-7">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <LockKeyhole className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              <span className="font-semibold text-foreground">Secure signup.</span> Your data is protected.
+            </span>
+          </div>
+        </div>
       </Card>
     </FormProvider>
   );

@@ -43,8 +43,8 @@ export default async function SubjectCategoryPage({ params }: SubjectCategoryPag
       : categoryOptions;
 
   return (
-    <main className="flex-1">
-      <section className="mx-auto w-full max-w-[1280px] px-4 py-10 md:px-6">
+    <main className="flex-1 bg-background">
+      <section className="mx-auto w-full max-w-[1280px] px-4 py-12 md:px-6">
         <SubjectsBrowser
           categoryOptions={optionsWithSelected}
           selectedCategorySlug={selectedCategorySlug}

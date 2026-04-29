@@ -217,7 +217,7 @@ export function TutorSearchCard({ tutor, returnHref }: TutorSearchCardProps) {
   const description = getDescription(tutor.profileTitle, tutor.subjects);
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-[24px] border border-[#d9e1e8] bg-white shadow-sm">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#D9E2EC] bg-white shadow-[0_10px_30px_rgba(8,24,35,0.06)]">
       <div className="relative aspect-[5/4] w-full overflow-hidden bg-[#eef4fa]">
         {tutor.profilePhotoUrl ? (
           <Image
@@ -321,7 +321,7 @@ export function TutorSearchCard({ tutor, returnHref }: TutorSearchCardProps) {
         <div className="mt-auto pt-1">
           <Link
             href={profileHref}
-            className="inline-flex w-full items-center justify-center rounded-xl border border-[#1c4966] bg-white px-4 py-2.5 text-sm font-medium text-[#1c4966] transition-colors hover:bg-[#eef4fa]"
+            className="inline-flex w-full items-center justify-center rounded-xl border border-[#1FA7A0] bg-white px-4 py-2.5 text-sm font-semibold text-[#1FA7A0] transition-colors hover:bg-[#E6F6F5]"
           >
             View Profile
           </Link>

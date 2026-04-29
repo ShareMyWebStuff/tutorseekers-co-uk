@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { LockKeyhole } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
 import {
@@ -17,6 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Separator } from "@/components/ui/separator";
+import {
+  marketingCompactPrimaryCtaClass,
+  marketingSecondaryCtaClass
+} from "@/lib/marketing/cta-styles";
 
 type SignInErrorState = {
   message: string;
@@ -105,9 +110,9 @@ export function SignInForm({
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-xl border bg-card p-6 shadow-sm">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Access your TutorSeekers account.</p>
+    <div className="mx-auto w-full max-w-lg rounded-2xl border border-[#D9E2EC] bg-white p-6 shadow-[0_16px_48px_rgba(8,24,35,0.12)] sm:p-7">
+      <h2 className="text-3xl font-semibold text-foreground">Sign in</h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">Access your TutorSeekers account.</p>
 
       {resetState === "success" ? (
         <Alert variant="success" className="mt-4">
@@ -168,8 +173,14 @@ export function SignInForm({
         </Alert>
       ) : null}
 
-      <div className="mt-6 space-y-3">
-        <Button type="button" className="w-full" onClick={onGoogleSignIn} disabled={isLoading || isGoogleLoading}>
+      <div className="mt-5 space-y-3">
+        <Button
+          type="button"
+          variant="outline"
+          className={`w-full ${marketingSecondaryCtaClass}`}
+          onClick={onGoogleSignIn}
+          disabled={isLoading || isGoogleLoading}
+        >
           <GoogleLogo />
           <span>{isGoogleLoading ? "Redirecting to Google..." : "Continue with Google"}</span>
         </Button>
@@ -181,27 +192,40 @@ export function SignInForm({
         </div>
 
         <form className="space-y-3" onSubmit={onSubmit}>
-          <Input name="email" type="email" placeholder="Email" required />
+          <Input name="email" type="email" placeholder="Email" required className="h-11 rounded-xl" />
           <PasswordInput
             name="password"
             placeholder="Password"
             autoComplete="current-password"
             required
             minLength={8}
+            className="h-11 rounded-xl"
           />
-          <Button type="submit" className="w-full" disabled={isLoading}>
+          <div className="flex justify-end">
+            <Link href="/auth/forgot-password" className="text-sm font-medium text-[#1FA7A0] hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+          <Button type="submit" className={`w-full ${marketingCompactPrimaryCtaClass}`} disabled={isLoading}>
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
       </div>
 
       <div className="mt-4 flex items-center justify-between text-sm">
-        <Link href="/auth/forgot-password" className="text-primary hover:underline">
-          Forgot password?
-        </Link>
-        <Link href={signUpHref} className="text-primary hover:underline">
+        <span className="text-muted-foreground">Don't have an account?</span>
+        <Link href={signUpHref} className="font-medium text-[#1FA7A0] hover:underline">
           Create account
         </Link>
+      </div>
+
+      <div className="mt-5 border-t border-[#D9E2EC] pt-5">
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <LockKeyhole className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            <span className="font-semibold text-foreground">Secure login.</span> Your data is protected.
+          </span>
+        </div>
       </div>
     </div>
   );
