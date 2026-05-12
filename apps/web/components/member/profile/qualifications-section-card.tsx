@@ -88,7 +88,7 @@ export function QualificationsSectionCard({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {hasComment && qualification.certificateId ? (
+                    {qualification.certificateId ? (
                       <Button asChild size="sm" variant="outline">
                         <Link href={memberProfileExamsRoute(userId, qualification.certificateId)}>
                           <FaPencilAlt className="mr-2 h-3 w-3" />

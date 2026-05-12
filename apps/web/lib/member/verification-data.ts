@@ -25,6 +25,11 @@ type AccountVerificationStatusRow = DbRow & {
   refsVerified: number | boolean | string | null;
 };
 
+type DbsCertificateStatusRow = DbRow & {
+  status: string | null;
+  rejection_reason: string | null;
+};
+
 export type VerificationStatusTone = "success" | "secondary" | "destructive" | "warning";
 export type VerificationStatusKey = "not_started" | "pending" | "rejected" | "verified";
 
@@ -344,22 +349,21 @@ function summarizeReferences(
 }
 
 export async function getMemberVerificationSummary(userId: number): Promise<MemberVerificationSummary> {
-  const [authRows, accountRows, referenceProgress] = await Promise.all([
+  const [authRows, accountRows, dbsCertificateRows, referenceProgress] = await Promise.all([
     query<AuthMediaStatusRow>(
       `
         SELECT ma.mediaCatId, ma.status, ma.verifiedBy, mar.comment
         FROM user_media_auth ma
         LEFT JOIN user_media_auth_rejection mar ON mar.mediaId = ma.mediaId
         WHERE ma.userId = ?
-          AND ma.mediaCatId IN (?, ?, ?, ?)
+          AND ma.mediaCatId IN (?, ?, ?)
         ORDER BY ma.mediaId DESC
       `,
       [
         userId,
         mediaCategory.AUTH_PHOTO,
         mediaCategory.PROOF_OF_ID,
-        mediaCategory.PROOF_OF_ADDRESS,
-        mediaCategory.DBS
+        mediaCategory.PROOF_OF_ADDRESS
       ]
     ),
     query<AccountVerificationStatusRow>(
@@ -367,6 +371,24 @@ export async function getMemberVerificationSummary(userId: number): Promise<Memb
         SELECT idVerified, photoVerified, idPhotoVerified, addrVerified, dbsVerified, refsVerified
         FROM user_account_verification_status
         WHERE userId = ?
+        LIMIT 1
+      `,
+      [userId]
+    ),
+    query<DbsCertificateStatusRow>(
+      `
+        SELECT
+          CASE
+            WHEN status <> 'rejected'
+              AND issue_date IS NOT NULL
+              AND DATE_ADD(issue_date, INTERVAL 12 MONTH) < CURRENT_DATE
+            THEN 'expired'
+            ELSE status
+          END AS status,
+          rejection_reason
+        FROM tutor_dbs_certificates
+        WHERE tutor_id = ?
+        ORDER BY issue_date DESC, id DESC
         LIMIT 1
       `,
       [userId]
@@ -391,11 +413,40 @@ export async function getMemberVerificationSummary(userId: number): Promise<Memb
     memberAuthMediaViewRoute(userId, "proof-of-address"),
     toBoolean(accountRow?.addrVerified)
   );
-  const dbsBase = summarizeMediaCategory(
-    getRowsForCategory(authRows, mediaCategory.DBS),
-    memberAuthMediaViewRoute(userId, "dbs"),
-    toBoolean(accountRow?.dbsVerified)
-  );
+  const latestDbs = dbsCertificateRows[0] ?? null;
+  const dbsBase = latestDbs
+    ? {
+        status:
+          latestDbs.status === "approved"
+            ? "verified"
+            : latestDbs.status === "rejected"
+              ? "rejected"
+              : "pending",
+        statusLabel:
+          latestDbs.status === "approved"
+            ? "Verified"
+            : latestDbs.status === "rejected"
+              ? "Changes requested"
+              : latestDbs.status === "expired"
+                ? "Expired"
+                : "Pending review",
+        statusTone:
+          latestDbs.status === "approved"
+            ? "success"
+            : latestDbs.status === "rejected"
+              ? "destructive"
+              : "warning",
+        note:
+          latestDbs.status === "rejected"
+            ? toNullableTrimmedString(latestDbs.rejection_reason)
+            : null,
+        action: {
+          label: latestDbs.status === "rejected" || latestDbs.status === "expired" ? "Update" : "View",
+          href: memberAuthMediaViewRoute(userId, "dbs"),
+          disabled: false
+        }
+      } satisfies Pick<VerificationItemSummary, "status" | "statusLabel" | "statusTone" | "note" | "action">
+    : summarizeMediaCategory([], memberAuthMediaViewRoute(userId, "dbs"), toBoolean(accountRow?.dbsVerified));
 
   const authPhoto: VerificationItemSummary = {
     title: "Upload Photo",

@@ -9,13 +9,26 @@ import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   profileOverviewFormSchema,
   profileOverviewParentStudentFormSchema,
+  personalInfoFormSchema,
+  toPersonalInfoFormValues,
+  type PersonalInfoFormErrors,
+  type PersonalInfoFormValues,
   type ProfileOverviewFormErrors,
   type ProfileOverviewFormField,
   type ProfileOverviewParentStudentFormValues,
   type ProfileOverviewFormValues
 } from "@/lib/member/profile-overview-schema";
-import { moderateTutorProfileContent } from "@/lib/moderation/tutor-profile-moderation";
-import { memberProfileRoute, memberProfileSectionRoute } from "@/lib/member/profile-routes";
+import {
+  moderateTutorProfileContent,
+  rewriteTutorProfileContent,
+  type TutorProfileModerationDecision,
+  type TutorProfileModerationHighlight
+} from "@/lib/moderation/tutor-profile-moderation";
+import {
+  memberPersonalInfoRoute,
+  memberProfileRoute,
+  memberProfileSectionRoute
+} from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type SaveProfileOverviewResult =
@@ -27,6 +40,44 @@ type SaveProfileOverviewResult =
       ok: false;
       message: string;
       fieldErrors?: ProfileOverviewFormErrors;
+      profileTitleFeedback?: ProfileTitleFeedback;
+    };
+
+export type ProfileTitleFeedback = {
+  message: string;
+  highlights: TutorProfileModerationHighlight[];
+};
+
+type SuggestProfileTitleRewriteResult =
+  | {
+      ok: true;
+      rewrittenText: string;
+    }
+  | {
+      ok: false;
+      message: string;
+    };
+
+type SubmitProfileTitleForAdminReviewResult =
+  | {
+      ok: true;
+      message: string;
+    }
+  | {
+      ok: false;
+      message: string;
+      fieldErrors?: ProfileOverviewFormErrors;
+    };
+
+type SavePersonalInfoResult =
+  | {
+      ok: true;
+      values: PersonalInfoFormValues;
+    }
+  | {
+      ok: false;
+      message: string;
+      fieldErrors?: PersonalInfoFormErrors;
     };
 
 type GetProfileOverviewResult =
@@ -61,6 +112,28 @@ type ProcedureStatusRow = {
   countryFound?: unknown;
   msg?: unknown;
 };
+
+const profileTitleRewriteSchema = z.object({
+  text: z.string().trim().min(1, "Enter a profile title before requesting a rewrite.").max(200),
+  feedback: z
+    .object({
+      message: z.string().trim().max(500),
+      highlights: z
+        .array(
+          z.object({
+            quote: z.string().trim().max(500),
+            reason: z.string().trim().max(500),
+            suggestion: z.string().trim().max(500).optional()
+          })
+        )
+        .max(4)
+    })
+    .optional()
+});
+
+const profileTitleAdminReviewSchema = z.object({
+  profileTitle: z.string().trim().min(1, "Enter a profile title before sending it to admin review.").max(200)
+});
 
 function issuePathToFieldName(path: ReadonlyArray<PropertyKey>): ProfileOverviewFormField | null {
   const first = path[0];
@@ -101,6 +174,52 @@ function mapZodIssuesToFieldErrors(issues: z.ZodIssue[]): ProfileOverviewFormErr
   }
 
   return fieldErrors;
+}
+
+function mapZodIssuesToPersonalInfoFieldErrors(issues: z.ZodIssue[]): PersonalInfoFormErrors {
+  const fieldErrors: PersonalInfoFormErrors = {};
+
+  for (const issue of issues) {
+    const fieldName = issue.path[0];
+    if (
+      typeof fieldName !== "string" ||
+      fieldErrors[fieldName as keyof PersonalInfoFormErrors]
+    ) {
+      continue;
+    }
+
+    if (
+      fieldName === "preferredName" ||
+      fieldName === "title" ||
+      fieldName === "firstName" ||
+      fieldName === "lastName" ||
+      fieldName === "phone" ||
+      fieldName === "mobile" ||
+      fieldName === "address1" ||
+      fieldName === "address2" ||
+      fieldName === "town" ||
+      fieldName === "county" ||
+      fieldName === "postcode" ||
+      fieldName === "countryId"
+    ) {
+      fieldErrors[fieldName] = issue.message;
+    }
+  }
+
+  return fieldErrors;
+}
+
+function moderationDecisionToProfileTitleFeedback(
+  result: TutorProfileModerationDecision
+): ProfileTitleFeedback {
+  return {
+    message: result.message,
+    highlights: result.highlights.map((highlight) => ({
+      quote: highlight.quote,
+      reason: highlight.reason,
+      suggestion: highlight.suggestion
+    }))
+  };
 }
 
 function toPositiveInteger(value: unknown): number | null {
@@ -469,13 +588,15 @@ export async function saveProfileOverviewValues(
       );
 
       if (profileTitleDecision?.decision === "rejected") {
+        const profileTitleFeedback = moderationDecisionToProfileTitleFeedback(profileTitleDecision);
         return {
           ok: false,
           message:
-            "We could not publish your profile title yet. Please update it using the guidance below.",
+            "We could not publish your profile title yet. Please update it, use a rewrite suggestion, or send it to admin review.",
           fieldErrors: {
-            profileTitle: profileTitleDecision.message
-          }
+            profileTitle: profileTitleFeedback.message
+          },
+          profileTitleFeedback
         };
       }
     }
@@ -564,6 +685,238 @@ export async function saveProfileOverviewValues(
     return {
       ok: false,
       message: "Unable to save your profile details right now. Please try again."
+    };
+  }
+}
+
+export async function suggestProfileTitleRewrite(
+  rawInput: unknown
+): Promise<SuggestProfileTitleRewriteResult> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    return {
+      ok: false,
+      message: "You must be signed in to request a rewrite."
+    };
+  }
+
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  if (!roleFlags.isTutor) {
+    return {
+      ok: false,
+      message: "Rewrite suggestions are only available for tutor profiles."
+    };
+  }
+
+  const parsed = profileTitleRewriteSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Enter a profile title before requesting a rewrite."
+    };
+  }
+
+  const result = await rewriteTutorProfileContent({
+    section: "profileTitle",
+    text: parsed.data.text,
+    feedback: parsed.data.feedback
+  });
+
+  if (result.status !== "completed") {
+    return {
+      ok: false,
+      message:
+        "Unable to suggest a rewrite right now. You can edit the title yourself or send it to admin review."
+    };
+  }
+
+  return {
+    ok: true,
+    rewrittenText: result.rewrittenText
+  };
+}
+
+export async function submitProfileTitleForAdminReview(
+  rawInput: unknown
+): Promise<SubmitProfileTitleForAdminReviewResult> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    return {
+      ok: false,
+      message: "You must be signed in to send your profile title for admin review."
+    };
+  }
+
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  if (!roleFlags.isTutor) {
+    return {
+      ok: false,
+      message: "Admin review is only available for tutor profiles."
+    };
+  }
+
+  const parsed = profileTitleAdminReviewSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Please correct the highlighted fields.",
+      fieldErrors: {
+        profileTitle:
+          parsed.error.issues[0]?.message ?? "Enter a profile title before sending it to admin review."
+      }
+    };
+  }
+
+  try {
+    await syncPendingProfileTitleState(sessionMember.userId, parsed.data.profileTitle);
+
+    revalidatePath(memberProfileRoute(sessionMember.userId));
+    revalidatePath(memberProfileSectionRoute(sessionMember.userId, "overview"));
+
+    return {
+      ok: true,
+      message: "Your profile title has been sent to the TutorSeekers team for admin review."
+    };
+  } catch (error) {
+    console.error("[profile-overview] failed to submit profile title for admin review", error);
+    return {
+      ok: false,
+      message: "Unable to send your profile title for admin review right now. Please try again."
+    };
+  }
+}
+
+export async function savePersonalInfoValues(
+  rawInput: PersonalInfoFormValues
+): Promise<SavePersonalInfoResult> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    return {
+      ok: false,
+      message: "You must be signed in to save your personal info."
+    };
+  }
+
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  if (!roleFlags.isTutor) {
+    return {
+      ok: false,
+      message: "Personal info editing is only available for tutor accounts."
+    };
+  }
+
+  const parsed = personalInfoFormSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Please correct the highlighted fields.",
+      fieldErrors: mapZodIssuesToPersonalInfoFieldErrors(parsed.error.issues)
+    };
+  }
+
+  const currentOverviewData = await getProfileOverviewData(sessionMember.userId);
+  if (!currentOverviewData) {
+    return {
+      ok: false,
+      message: "Personal info could not be loaded."
+    };
+  }
+
+  const countryId = toPositiveInteger(parsed.data.countryId);
+  if (!countryId) {
+    return {
+      ok: false,
+      message: "Please select a valid country.",
+      fieldErrors: { countryId: "Please select a valid country." }
+    };
+  }
+
+  const countryName = await resolveCountryName(countryId);
+  if (!countryName) {
+    return {
+      ok: false,
+      message: "Please select a valid country.",
+      fieldErrors: { countryId: "Please select a valid country." }
+    };
+  }
+
+  const approvedProfileTitle = await getApprovedProfileTitle(sessionMember.userId);
+  const values: ProfileOverviewFormValues = {
+    ...currentOverviewData.values,
+    ...parsed.data,
+    profileTitle: approvedProfileTitle ?? ""
+  };
+
+  try {
+    const [rawResult] = await getPool().query(
+      `
+        CALL spSaveProfileOverview(
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        )
+      `,
+      [
+        sessionMember.userId,
+        toProfileTitleProcedureText(values.profileTitle),
+        toRequiredText(values.preferredName),
+        toUnsignedSmallInt(values.title),
+        toRequiredText(values.firstName),
+        toRequiredText(values.lastName),
+        toNullableText(values.phone),
+        toNullableText(values.mobile),
+        toRequiredText(values.address1),
+        toNullableText(values.address2),
+        toRequiredText(values.town),
+        toRequiredText(values.county),
+        toRequiredText(values.postcode),
+        countryName,
+        toUnsignedSmallInt(values.tutorsHome),
+        toUnsignedSmallInt(values.tutorTravels),
+        toUnsignedSmallInt(values.tutorOnline),
+        toUnsignedSmallInt(values.teacher),
+        toUnsignedSmallInt(values.student),
+        toUnsignedSmallInt(values.degree)
+      ]
+    );
+
+    const statusRow = extractProcedureStatusRow(rawResult);
+    if (statusRow) {
+      const countryFound = toBoolean(statusRow.countryFound);
+      if (countryFound === false) {
+        return {
+          ok: false,
+          message:
+            typeof statusRow.msg === "string" && statusRow.msg.trim().length > 0
+              ? statusRow.msg
+              : "Please select a valid country.",
+          fieldErrors: { countryId: "Please select a valid country." }
+        };
+      }
+
+      const success = toBoolean(statusRow.success);
+      if (success === false) {
+        return {
+          ok: false,
+          message:
+            typeof statusRow.msg === "string" && statusRow.msg.trim().length > 0
+              ? statusRow.msg
+              : "Unable to save your personal info right now. Please try again."
+        };
+      }
+    }
+
+    revalidatePath(memberProfileRoute(sessionMember.userId));
+    revalidatePath(memberProfileSectionRoute(sessionMember.userId, "overview"));
+    revalidatePath(memberPersonalInfoRoute(sessionMember.userId));
+
+    return {
+      ok: true,
+      values: toPersonalInfoFormValues(values)
+    };
+  } catch (error) {
+    console.error("[personal-info] failed to save personal info", error);
+    return {
+      ok: false,
+      message: "Unable to save your personal info right now. Please try again."
     };
   }
 }

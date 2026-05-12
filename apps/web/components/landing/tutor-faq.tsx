@@ -6,7 +6,7 @@ import { tutorFaqCopy } from "@/lib/marketing/landing-copy";
 export function TutorFaqSection() {
   return (
     <section className="bg-white py-16 sm:py-20">
-      <div className="mx-auto w-full max-w-[960px] px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <MarketingSectionHeading
           eyebrow={tutorFaqCopy.eyebrow}
           title={tutorFaqCopy.title}

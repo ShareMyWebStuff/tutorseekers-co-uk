@@ -30,10 +30,8 @@ export function VerifyDbsReviewClient({ initialGroups }: VerifyDbsReviewClientPr
     }
 
     const result = await acceptVerifyDbsGroupAction({
-      items: current.items.map((item) => ({
-        mediaId: item.mediaId,
-        userId: item.userId
-      }))
+      certificateId: current.certificateId,
+      tutorId: current.tutorId
     });
 
     if (!result.ok) {
@@ -59,10 +57,8 @@ export function VerifyDbsReviewClient({ initialGroups }: VerifyDbsReviewClientPr
     }
 
     const result = await rejectVerifyDbsGroupAction({
-      items: current.items.map((item) => ({
-        mediaId: item.mediaId,
-        userId: item.userId
-      })),
+      certificateId: current.certificateId,
+      tutorId: current.tutorId,
       reason
     });
 
@@ -91,10 +87,13 @@ export function VerifyDbsReviewClient({ initialGroups }: VerifyDbsReviewClientPr
     <div className="space-y-5">
       <div className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-4 text-sm text-[#1c4966]">
         <p>
-          <span className="font-semibold">DBS Number:</span> {current.dbsNo ?? "Not set"}
+          <span className="font-semibold">DBS Number:</span> {current.dbsNo || "Not set"}
         </p>
         <p>
-          <span className="font-semibold">Expiry Date:</span> {current.issueExpiryDt ?? "Not set"}
+          <span className="font-semibold">Issue Date:</span> {current.issueDate ?? "Not set"}
+        </p>
+        <p>
+          <span className="font-semibold">Valid Until:</span> {current.expiryDate ?? "Not set"}
         </p>
         <p>
           <span className="font-semibold">Users:</span> {current.userIds.join(", ")}
@@ -103,12 +102,27 @@ export function VerifyDbsReviewClient({ initialGroups }: VerifyDbsReviewClientPr
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {current.items.map((item) => (
-          <img
-            key={item.mediaId}
-            src={item.previewUrl ?? ""}
-            alt={`DBS media ${item.mediaId}`}
-            className="max-h-[55vh] w-full rounded-md border border-[#d4dce4] object-contain"
-          />
+          <div key={item.fileId} className="rounded-md border border-[#d4dce4] bg-white p-3">
+            <p className="mb-3 text-sm font-semibold text-[#1c4966]">
+              {item.originalFilename}
+            </p>
+            {item.mimeType === "application/pdf" ? (
+              <a
+                href={item.previewUrl ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="block rounded-md border border-dashed border-[#c8d6e2] p-6 text-center text-sm text-[#0F7990]"
+              >
+                Open PDF document
+              </a>
+            ) : (
+              <img
+                src={item.previewUrl ?? ""}
+                alt={`DBS file ${item.fileId}`}
+                className="max-h-[55vh] w-full rounded-md border border-[#d4dce4] object-contain"
+              />
+            )}
+          </div>
         ))}
       </div>
 
@@ -150,4 +164,3 @@ export function VerifyDbsReviewClient({ initialGroups }: VerifyDbsReviewClientPr
     </div>
   );
 }
-

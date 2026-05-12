@@ -30,7 +30,7 @@ type WeeklyAvailabilityGridProps = {
   };
 };
 
-const HOUR_ROW_HEIGHT = 36;
+const HOUR_ROW_HEIGHT = 48;
 const MAX_VISIBLE_HOURS_BEFORE_SCROLL = 8;
 
 function formatDateOnlyForRange(value: string, includeYear: boolean): string {
@@ -50,9 +50,9 @@ function formatWeekRangeLabel(weekStartDate: string, weekEndDate: string): strin
   return `${formatDateOnlyForRange(weekStartDate, includeStartYear)} - ${formatDateOnlyForRange(weekEndDate, true)}`;
 }
 
-function getWeekdayLongLabel(localDate: string): string {
+function getWeekdayShortLabel(localDate: string): string {
   return new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
+    weekday: "short",
     timeZone: "UTC"
   }).format(new Date(`${localDate}T00:00:00Z`));
 }
@@ -122,7 +122,7 @@ function getWindowClassName(window: TutorWeeklyAvailabilityWindow): string {
     return "bg-[#d94b5c]";
   }
 
-  return window.bookingMode === "direct" ? "bg-[#32c744]" : "bg-[#e2812b]";
+  return "bg-[#0F9F8F]";
 }
 
 function getPositionedWindows(
@@ -243,15 +243,15 @@ export function WeeklyAvailabilityGrid({
         <EmptyState message={emptyMessage} />
       ) : (
         <div className="overflow-x-auto overflow-y-hidden">
-          <div className="min-w-[960px] space-y-3">
-            <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] gap-3">
+          <div className="min-w-[680px] space-y-3">
+            <div className="grid grid-cols-[58px_repeat(7,minmax(70px,1fr))] gap-2">
               <div />
               {availability.days.map((day) => (
                 <div
                   key={`header-${day.localDate}`}
-                  className="rounded-xl bg-[#f3f5f7] px-4 py-4 text-center text-sm font-medium text-[#1c4966]"
+                  className="rounded-xl bg-[#f3f5f7] px-2 py-3 text-center text-sm font-medium text-[#1c4966]"
                 >
-                  {getWeekdayLongLabel(day.localDate)}
+                  {getWeekdayShortLabel(day.localDate)}
                 </div>
               ))}
             </div>
@@ -267,9 +267,9 @@ export function WeeklyAvailabilityGrid({
                   : undefined
               }
             >
-              <div className="grid grid-cols-[78px_repeat(7,minmax(0,1fr))] gap-3">
+              <div className="grid grid-cols-[58px_repeat(7,minmax(70px,1fr))] gap-2">
                 <div
-                  className="relative text-sm text-[#1c4966]"
+                  className="relative pr-2 text-sm text-[#1c4966]"
                   style={{
                     height: `${gridHeight}px`
                   }}
@@ -281,7 +281,7 @@ export function WeeklyAvailabilityGrid({
                       <span
                         key={minutes}
                         className={cn(
-                          "absolute left-0",
+                          "absolute left-0 leading-none",
                           isLastMarker ? "-translate-y-full" : "-translate-y-1/2"
                         )}
                         style={{

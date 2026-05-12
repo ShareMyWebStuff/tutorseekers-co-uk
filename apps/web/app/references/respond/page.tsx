@@ -25,7 +25,7 @@ function parseReferenceId(rawReferenceId: string | undefined): number | null {
 function StatusCard({ title, message }: { title: string; message: string }) {
   return (
     <main className="flex-1 py-10">
-      <section className="mx-auto w-full max-w-[720px] px-4 md:px-6">
+      <section className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
         <Card className="border-[#d4dce4] bg-card shadow-sm">
           <CardHeader>
             <CardTitle className="text-2xl text-[#1c4966]">{title}</CardTitle>
@@ -82,7 +82,7 @@ export default async function ReferencesRespondPage({ searchParams }: References
 
   return (
     <main className="flex-1 py-10">
-      <section className="mx-auto w-full max-w-[900px] px-4 md:px-6">
+      <section className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
         <Card className="border-[#d4dce4] bg-card shadow-sm">
           <CardHeader>
             <CardTitle className="text-2xl text-[#1c4966]">TutorSeekers reference request</CardTitle>

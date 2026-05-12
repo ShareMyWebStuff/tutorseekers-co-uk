@@ -132,3 +132,6 @@
 202 | tables | user | user-tutor-finance-expense | 00001-create-table |  | Y | 
 203 | tables | user | user-tutor-payment-product | 00002-add-subject-selection |  | Y | 
 204 | tables | user | user-tutor-payment-order | 00002-add-miscellaneous-received |  | Y | 
+205 | tables | user | tutor-dbs-certificates | 00001-create-table |  | Y | 
+206 | tables | user | tutor-dbs-certificate-files | 00001-create-table |  | Y | 
+207 | tables | user | user-reference-requested | 00002-add-relationship |  | Y | 

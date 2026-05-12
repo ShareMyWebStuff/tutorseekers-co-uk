@@ -150,11 +150,22 @@ export type AdminVerifyAboutItem = {
 };
 
 export type AdminVerifyDbsGroup = {
-  groupKey: string;
-  dbsNo: string | null;
+  certificateId: number;
+  tutorId: number;
+  dbsNo: string;
   userIds: number[];
-  issueExpiryDt: string | null;
-  items: AdminVerifyMediaItem[];
+  issueDate: string | null;
+  expiryDate: string | null;
+  status: string;
+  submittedAt: string | null;
+  items: Array<{
+    fileId: number;
+    originalFilename: string;
+    mimeType: string;
+    fileSize: number;
+    pageNumber: number | null;
+    previewUrl: string | null;
+  }>;
 };
 
 export type AdminVerifyPhotoVsIdItem = {

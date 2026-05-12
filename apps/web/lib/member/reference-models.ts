@@ -10,9 +10,11 @@ export type MemberReferenceRequest = {
   lastName: string;
   fullName: string;
   email: string;
+  relationship: string;
   status: string | null;
   state: ReferenceRequestState;
   lastSent: string | null;
+  lastSentAt: string | null;
   sentCount: number;
   verifiedBy: number | null;
   rejectReason: string | null;

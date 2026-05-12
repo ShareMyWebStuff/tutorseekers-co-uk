@@ -245,7 +245,7 @@ export function PublicTutorHeader({ header, contact, favourite }: PublicTutorHea
                 <div className="space-y-0">
                   <IconStatRow label="Teacher" value={header.teacher ? "Yes" : "No"} icon={GraduationCap} />
                   <Separator />
-                  <IconStatRow label="In Education" value={header.student ? "Yes" : "No"} icon={GraduationCap} />
+                  <IconStatRow label="Student" value={header.student ? "Yes" : "No"} icon={GraduationCap} />
                   <Separator />
                   <IconStatRow label="Degree" value={header.degree ? "Yes" : "No"} icon={GraduationCap} />
                   <Separator />

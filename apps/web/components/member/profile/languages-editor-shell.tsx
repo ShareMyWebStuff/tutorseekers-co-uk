@@ -47,7 +47,7 @@ export function LanguagesEditorShell({
   return (
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
-        <div className="mx-auto w-full max-w-[980px]">
+        <div className="mx-auto w-full max-w-[1280px]">
           <Button
             type="button"
             variant="outline"
@@ -60,12 +60,16 @@ export function LanguagesEditorShell({
           </Button>
         </div>
 
-        <Card className="mx-auto w-full max-w-[980px] border-[#d4dce4] bg-card shadow-sm">
-          <CardHeader className="space-y-3 border-b border-[#dfe7ef] text-center">
-            <CardTitle className="text-2xl text-[#1c4966] md:text-3xl">Languages</CardTitle>
+        <Card className="mx-auto w-full max-w-[1280px] rounded-2xl border-[#d4dce4] bg-card shadow-sm">
+          <CardHeader className="space-y-3 border-b border-[#dfe7ef] px-7 py-7">
+            <CardTitle className="text-2xl text-[#082f49] md:text-3xl">Languages</CardTitle>
+            <p className="max-w-4xl text-sm text-[#4f6f8f]">
+              Add the languages you speak so families can find tutors who communicate in their
+              preferred language.
+            </p>
           </CardHeader>
 
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 px-7 py-7">
             <LanguagesEditorPage
               userId={userId}
               languageOptions={languageOptions}

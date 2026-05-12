@@ -64,14 +64,14 @@ export function AboutSectionCard({
           </p>
         ) : (
           <div className="space-y-3">
-            <p className="whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
+            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#1c4966]">
               {aboutData.values.aboutYou}
             </p>
 
             {showTeachingSections && aboutData.values.experience.trim().length > 0 ? (
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[#1c4966]">Teaching Experience</h3>
-                <p className="whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
+                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#1c4966]">
                   {aboutData.values.experience}
                 </p>
               </div>
@@ -80,7 +80,7 @@ export function AboutSectionCard({
             {showTeachingSections && aboutData.values.methods.trim().length > 0 ? (
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[#1c4966]">Teaching Methods</h3>
-                <p className="whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
+                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#1c4966]">
                   {aboutData.values.methods}
                 </p>
               </div>

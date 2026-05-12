@@ -3,14 +3,15 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CalendarDays, Clock, MapPin, UserRound } from "lucide-react";
 import { FaArrowLeft } from "react-icons/fa";
 
 import { AboutSectionCard } from "@/components/member/profile/about-section-card";
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { LanguagesSectionCard } from "@/components/member/profile/languages-section-card";
-import { ProfileHeaderCard } from "@/components/member/profile/profile-header-card";
 import { SectionCard } from "@/components/member/profile/section-card";
 import { StarRating } from "@/components/member/profile/star-rating";
+import { SubjectsSectionCard } from "@/components/member/profile/subjects-section-card";
 import { PublicTutorAvailabilityCard } from "@/components/member/public-profile/public-tutor-availability-card";
 import { PublicTutorHeader } from "@/components/member/public-profile/public-tutor-header";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,7 @@ import {
   parseMemberUserIdParam
 } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
-import { formatPoundRate, type UserSubject } from "@/lib/member/subject-shared";
+import { AccountType, type ProfileHeaderStat } from "@/lib/member/profile-ui";
 import { readTutorSearchParamValue } from "@/lib/search/tutor-search-shared";
 
 type PublicProfilePageProps = {
@@ -50,16 +51,96 @@ function formatReviewDate(value: string): string {
   }).format(parsed);
 }
 
-function groupSubjects(subjects: UserSubject[]): Array<{ subject: string; rows: UserSubject[] }> {
-  const grouped = new Map<string, UserSubject[]>();
+function getHeaderStatValue(stats: ProfileHeaderStat[], label: string): string {
+  const normalizedLabel = label.trim().toLowerCase();
+  return stats.find((stat) => stat.label.trim().toLowerCase() === normalizedLabel)?.value ?? "-";
+}
 
-  for (const subject of subjects) {
-    const existing = grouped.get(subject.subject) ?? [];
-    existing.push(subject);
-    grouped.set(subject.subject, existing);
+function getPublicMemberAccountTypeLabel(accountType: AccountType): string {
+  if (accountType === AccountType.Guardian) {
+    return "Parent";
   }
 
-  return Array.from(grouped.entries()).map(([subject, rows]) => ({ subject, rows }));
+  if (accountType === AccountType.Student) {
+    return "Student";
+  }
+
+  return "Member";
+}
+
+function PublicParentStudentHeader({
+  preferredName,
+  accountType,
+  location,
+  description,
+  joined,
+  lastOnline,
+  profilePhotoUrl
+}: {
+  preferredName: string;
+  accountType: AccountType;
+  location: string;
+  description: string;
+  joined: string;
+  lastOnline: string;
+  profilePhotoUrl: string | null;
+}) {
+  return (
+    <div className="rounded-xl border border-[#D9E2EC] bg-white p-6 shadow-sm">
+      <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)_minmax(260px,420px)] lg:items-start">
+        <div className="relative h-52 w-52 overflow-hidden rounded-xl bg-[#EEF4FA]">
+          {profilePhotoUrl ? (
+            <img
+              src={profilePhotoUrl}
+              alt={`${preferredName} profile photo`}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#EEF4FA] to-[#DDE9F4]">
+              <UserRound className="h-28 w-28 text-[#86A4BD]" aria-hidden="true" />
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-3xl font-semibold text-[#102F45]">{preferredName}</h1>
+              <span className="rounded-full bg-[#DFF7EF] px-3 py-1 text-sm font-semibold text-[#0F9F8F]">
+                {getPublicMemberAccountTypeLabel(accountType)}
+              </span>
+            </div>
+            <p className="mt-4 flex items-center gap-2 text-sm font-medium text-[#31536A]">
+              <MapPin className="h-4 w-4 text-[#1C4966]" aria-hidden="true" />
+              {location}
+            </p>
+          </div>
+
+          <p className="max-w-xl text-base leading-7 text-[#1C4966]">{description}</p>
+        </div>
+
+        <div className="border-[#D9E2EC] pt-2 lg:border-l lg:pl-10">
+          <h2 className="text-lg font-semibold text-[#102F45]">Profile details</h2>
+          <dl className="mt-8 space-y-7">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+              <dt className="flex items-center gap-3 text-sm font-semibold text-[#1C4966]">
+                <CalendarDays className="h-5 w-5 text-[#31536A]" aria-hidden="true" />
+                Joined
+              </dt>
+              <dd className="text-sm font-semibold text-[#102F45]">{joined}</dd>
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+              <dt className="flex items-center gap-3 text-sm font-semibold text-[#1C4966]">
+                <Clock className="h-5 w-5 text-[#31536A]" aria-hidden="true" />
+                Last online
+              </dt>
+              <dd className="text-sm font-semibold text-[#102F45]">{lastOnline}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function getBackNavigation(searchParams: Record<string, string | string[] | undefined>): {
@@ -80,6 +161,13 @@ function getBackNavigation(searchParams: Record<string, string | string[] | unde
       return {
         href: returnTo,
         label: "Back to Favourites"
+      };
+    }
+
+    if (/^\/member\/\d+\/profile(?:\/[a-z-]+)?(?:\?.*)?$/.test(returnTo)) {
+      return {
+        href: returnTo,
+        label: "Back to My Profile"
       };
     }
 
@@ -137,7 +225,6 @@ export default async function PublicProfilePage({
 
   const tutorProfileData = await getPublicTutorProfileData(memberUserId, selectedAvailabilityDate);
   if (tutorProfileData) {
-    const groupedSubjects = groupSubjects(tutorProfileData.subjects);
     const showActionCard = sessionMember !== null && sessionMember.userId !== tutorProfileData.tutorUserId;
     const currentAvailabilityWeekStartDate = getWeekStartDate(
       getCurrentDateInTimeZone(tutorProfileData.availability.timeZone)
@@ -271,77 +358,17 @@ export default async function PublicProfilePage({
               </SectionCard>
             ) : null}
 
-            <SectionCard title="Subjects taught">
-              {groupedSubjects.length === 0 ? (
-                <EmptyState message="This tutor has not published any subjects yet." />
-              ) : (
-                <div className="space-y-3">
-                  {groupedSubjects.map((subjectGroup) => (
-                    <div
-                      key={subjectGroup.subject}
-                      className="overflow-hidden rounded-2xl border border-[#d4dce4] bg-[#f8fafc]"
-                    >
-                      <div className="border-b border-[#d4dce4] px-4 py-3">
-                        <h3 className="text-base font-semibold text-[#1c4966]">{subjectGroup.subject}</h3>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[520px] border-collapse text-sm">
-                          <thead className="bg-white text-left text-[#1c4966]">
-                            <tr>
-                              <th className="px-4 py-3 font-semibold">Level</th>
-                              <th className="px-4 py-3 font-semibold">In person</th>
-                              <th className="px-4 py-3 font-semibold">Online</th>
-                            </tr>
-                          </thead>
-                          <tbody className="bg-[#f8fafc]">
-                            {subjectGroup.rows.map((row) => (
-                              <tr
-                                key={`${row.subjectId}-${row.subLevelId}`}
-                                className="border-t border-[#e5edf5]"
-                              >
-                                <td className="px-4 py-3 text-[#1c4966]">{row.levelItem}</td>
-                                <td className="px-4 py-3 text-[#1c4966]">{formatPoundRate(row.inPerson)}</td>
-                                <td className="px-4 py-3 text-[#1c4966]">{formatPoundRate(row.online)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionCard>
+            <SubjectsSectionCard
+              userId={tutorProfileData.tutorUserId}
+              subjects={tutorProfileData.subjects}
+              showEditButton={false}
+            />
 
-            <SectionCard title="Languages">
-              {tutorProfileData.languages.length === 0 ? (
-                <EmptyState message="No languages are currently published for this tutor." />
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2">
-                  {tutorProfileData.languages.map((language) => (
-                    <div
-                      key={`${language.languageId}-${language.spokenProficiencyId}-${language.writtenProficiencyId}`}
-                      className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-semibold text-[#1c4966]">{language.language}</p>
-                        {language.native ? <Badge variant="secondary">Native</Badge> : null}
-                      </div>
-                      <dl className="mt-3 grid gap-2 text-sm">
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="text-muted-foreground">Spoken</dt>
-                          <dd className="font-medium text-[#1c4966]">{language.spokenProficiency}</dd>
-                        </div>
-                        <div className="flex items-center justify-between gap-3">
-                          <dt className="text-muted-foreground">Written</dt>
-                          <dd className="font-medium text-[#1c4966]">{language.writtenProficiency}</dd>
-                        </div>
-                      </dl>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionCard>
+            <LanguagesSectionCard
+              userId={tutorProfileData.tutorUserId}
+              languages={tutorProfileData.languages}
+              showEditButton={false}
+            />
 
             <SectionCard title="Reviews">
               {tutorProfileData.reviews.length === 0 ? (
@@ -395,19 +422,18 @@ export default async function PublicProfilePage({
           </Link>
         </Button>
 
-        <ProfileHeaderCard
-          userId={memberProfileData.memberUserId}
+        <PublicParentStudentHeader
           preferredName={memberProfileData.preferredName}
-          profileTitle={memberProfileData.profileTitle}
-          statusText={memberProfileData.statusText}
-          rating={0}
-          reviewCount={0}
-          showReviewSummary={false}
-          showTutorSummary={false}
-          showVideoButton={false}
-          showEditButton={false}
-          showPhotoManagementButton={false}
-          headerStats={memberProfileData.headerStats}
+          accountType={memberProfileData.accountType}
+          location={memberProfileData.statusText}
+          description={
+            memberProfileData.profileTitle ??
+            (memberProfileData.aboutData.values.aboutYou.trim().length > 0
+              ? memberProfileData.aboutData.values.aboutYou.trim()
+              : "Tell tutors what support you are looking for.")
+          }
+          joined={getHeaderStatValue(memberProfileData.headerStats, "Joined")}
+          lastOnline={getHeaderStatValue(memberProfileData.headerStats, "Last Online")}
           profilePhotoUrl={memberProfileData.profilePhotoUrl}
         />
 

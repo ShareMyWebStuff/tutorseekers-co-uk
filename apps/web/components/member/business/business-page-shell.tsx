@@ -22,7 +22,7 @@ export function BusinessPageShell({
 }: BusinessPageShellProps) {
   return (
     <main className="flex-1 py-8 md:py-10">
-      <section className="mx-auto w-full max-w-[1180px] space-y-5 px-4 md:px-6">
+      <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
             <Link href={backHref}>

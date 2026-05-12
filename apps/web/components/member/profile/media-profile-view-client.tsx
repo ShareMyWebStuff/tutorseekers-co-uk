@@ -3,7 +3,16 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FaCheckCircle, FaTrash } from "react-icons/fa";
+import { FaArrowLeft } from "react-icons/fa";
+import {
+  Camera,
+  CheckCircle2,
+  Clock3,
+  MoreHorizontal,
+  PlusCircle,
+  ShieldCheck,
+  Trash2
+} from "lucide-react";
 
 import {
   mediaPhotoDelete,
@@ -21,7 +30,6 @@ import {
   type MemberProfileMediaProfileSegment
 } from "@/lib/member/profile-routes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -44,6 +52,7 @@ type MediaProfileViewClientProps = {
   initialRows: MediaProfileRecord[];
   activeMediaId: number | null;
   successMessage: string | null;
+  returnTo?: string | null;
 };
 
 type MediaProfileRecord = {
@@ -70,7 +79,8 @@ export function MediaProfileViewClient({
   slotLimit,
   initialRows,
   activeMediaId,
-  successMessage
+  successMessage,
+  returnTo
 }: MediaProfileViewClientProps) {
   const router = useRouter();
   const [rows, setRows] = useState<MediaProfileRecord[]>(initialRows);
@@ -84,8 +94,17 @@ export function MediaProfileViewClient({
 
   const mediaTypeLabel = isProfilePhoto ? "photo" : "video";
   const mediaTypeLabelPlural = isProfilePhoto ? "photos" : "videos";
-  const backRoute = memberProfileRoute(memberId);
-  const addRoute = membersProfileMediaProfileAddRoute(memberId, mediaCatSegment);
+  const mediaTypeTitle = isProfilePhoto ? "Photo" : "Video";
+  const mediaTypeTitlePlural = isProfilePhoto ? "Photos" : "Videos";
+  const backRoute = returnTo ?? memberProfileRoute(memberId);
+  const addRoute = useMemo(() => {
+    const baseRoute = membersProfileMediaProfileAddRoute(memberId, mediaCatSegment);
+    if (!returnTo) {
+      return baseRoute;
+    }
+
+    return `${baseRoute}?returnTo=${encodeURIComponent(returnTo)}`;
+  }, [mediaCatSegment, memberId, returnTo]);
 
   const activeHelperText = useMemo(() => {
     if (!isProfilePhoto) {
@@ -124,7 +143,7 @@ export function MediaProfileViewClient({
     });
   }
 
-  function onSetActive(mediaId: number) {
+  function onSetActive(mediaId: number | null) {
     startTransition(() => {
       void (async () => {
         const result = await mediaPhotoSetActive(mediaId, mediaTypeId);
@@ -142,28 +161,28 @@ export function MediaProfileViewClient({
   return (
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => router.push(backRoute)}
+          className="border-[#c8d6e2] bg-white text-[#1c4966]"
+        >
+          <FaArrowLeft className="h-4 w-4" />
+          Back
+        </Button>
+
         <Card className="border-[#d4dce4] bg-card shadow-sm">
           <CardHeader className="space-y-4">
             <CardTitle className="text-2xl text-[#1c4966]">{title}</CardTitle>
-            {isProfilePhoto ? (
-              <div className="space-y-3 rounded-xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-                <p className="text-sm text-[#1c4966]">
-                  Upload up to {slotLimit ?? 0} profile photos.
-                </p>
-                <p className="text-sm text-[#1c4966]">
-                  Choose one photo to show on your public tutor profile.
-                </p>
-                <p className="text-sm text-[#1c4966]">
-                  You can add more photos, delete photos, and change which one is active at any
-                  time.
-                </p>
-              </div>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">{description}</p>
-                <p className="text-sm text-muted-foreground">{activeHelperText}</p>
-              </>
-            )}
+            <div className="space-y-2 rounded-xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+              <p className="text-sm text-[#1c4966]">1. Upload a {mediaTypeLabel} of yourself.</p>
+              <p className="text-sm text-[#1c4966]">
+                2. Choose one {mediaTypeLabel} to show on your public profile.
+              </p>
+              <p className="text-sm text-[#1c4966]">
+                3. You can add up to {slotLimit ?? "multiple"} {mediaTypeLabelPlural}, delete {mediaTypeLabelPlural}, and change which one is active at any time.
+              </p>
+            </div>
           </CardHeader>
 
           <CardContent className="space-y-5">
@@ -173,125 +192,135 @@ export function MediaProfileViewClient({
               </Alert>
             ) : null}
 
-            {rows.length === 0 ? (
-              isProfilePhoto ? (
-                <div className="rounded-2xl border border-dashed border-[#c8d6e2] bg-[#f8fafc] p-6 text-center">
-                  <h2 className="text-lg font-semibold text-[#1c4966]">No profile photos yet</h2>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    Add a clear photo of yourself so families and students can recognise you on your
-                    tutor profile.
-                  </p>
-                </div>
-              ) : (
-                <p className="rounded-md border border-dashed border-[#c8d6e2] p-4 text-sm text-muted-foreground">
-                  No {mediaTypeLabelPlural} uploaded yet.
-                </p>
-              )
-            ) : (
-              <div className="space-y-4">
-                {slotLimit !== null ? (
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-[#1c4966]">
-                      You have {rows.length} of {slotLimit} {mediaTypeLabelPlural} uploaded.
-                    </p>
-                    <p className="text-xs text-muted-foreground">{activeHelperText}</p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{activeHelperText}</p>
-                )}
+            <div className="space-y-1">
+              <p className="text-base font-semibold text-[#102F45]">
+                You have {rows.length} of {slotLimit ?? rows.length} {mediaTypeLabelPlural} uploaded.
+              </p>
+              <p className="text-sm text-[#52677A]">{activeHelperText}</p>
+            </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {rows.map((row) => {
-                    const isRejected = row.rejectedBy !== null;
-                    const isActive = activeId === row.mediaId;
-                    const rejectionReason =
-                      row.comment?.trim().length
-                        ? row.comment.trim()
-                        : "Please upload a clearer replacement photo.";
+            {rows.length === 0 && !canUpload ? (
+              <p className="rounded-md border border-dashed border-[#c8d6e2] p-4 text-sm text-muted-foreground">
+                No {mediaTypeLabelPlural} uploaded yet.
+              </p>
+            ) : null}
 
-                    return (
-                      <div
-                        key={row.mediaId}
-                        className={`space-y-3 rounded-2xl border p-3 ${
-                          isRejected
-                            ? "border-error/40 bg-error/5"
-                            : "border-[#d4dce4] bg-[#f8fafc]"
-                        }`}
+            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {rows.map((row) => {
+                const isRejected = row.rejectedBy !== null;
+                const isActive = activeId === row.mediaId;
+                const isVerified = row.status === "V" && row.verifiedBy !== null;
+                const isAwaitingVerification = !isRejected && !isVerified;
+                const rejectionReason =
+                  row.comment?.trim().length
+                    ? row.comment.trim()
+                    : `Please upload a clearer replacement ${mediaTypeLabel}.`;
+
+                return (
+                  <article
+                    key={row.mediaId}
+                    className={`overflow-hidden rounded-xl border bg-white p-3 shadow-sm ${
+                      isRejected ? "border-error/40" : "border-[#D9E2EC]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRow(row)}
+                      className="relative block h-56 w-full overflow-hidden rounded-lg bg-[#EEF4FA]"
+                    >
+                      {isProfilePhoto ? (
+                        <img
+                          src={row.previewUrl ?? ""}
+                          alt={`Profile photo ${row.slotNo}`}
+                          className={`h-full w-full object-cover ${isRejected ? "opacity-75 grayscale-[0.35]" : ""}`}
+                        />
+                      ) : (
+                        <video
+                          src={row.previewUrl ?? undefined}
+                          className={`h-full w-full object-cover ${isRejected ? "opacity-75 grayscale-[0.35]" : ""}`}
+                          muted
+                        />
+                      )}
+
+                      {isAwaitingVerification ? (
+                        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-md border border-[#F5C56F] bg-[#FFF6D8] px-3 py-2 text-sm font-semibold text-[#102F45] shadow-sm">
+                          <Clock3 className="h-4 w-4 text-[#C98000]" aria-hidden="true" />
+                          Awaiting admin verification
+                        </span>
+                      ) : null}
+
+                      {isActive && isVerified ? (
+                        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-md border border-[#B7E3DC] bg-[#E6F4F1] px-3 py-2 text-sm font-semibold text-[#0F766E] shadow-sm">
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          Active {mediaTypeLabel}
+                        </span>
+                      ) : null}
+
+                      <span className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#52677A] shadow-sm">
+                        <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                    </button>
+
+                    {isRejected ? (
+                      <Alert variant="destructive" className="mt-3">
+                        <AlertTitle>Rejected</AlertTitle>
+                        <AlertDescription>
+                          <p>Reason: {rejectionReason}</p>
+                        </AlertDescription>
+                      </Alert>
+                    ) : null}
+
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setDeleteTarget(row)}
+                        disabled={isPending}
+                        className="h-12 border-[#C8D6E2] bg-white text-[#0F9F8F]"
                       >
-                        <button
-                          type="button"
-                          onClick={() => setPreviewRow(row)}
-                          className={`relative block h-44 w-full overflow-hidden rounded-xl border bg-white ${
-                            isRejected ? "border-error/40" : "border-[#d4dce4]"
-                          }`}
-                        >
-                          {mediaTypeId === mediaType.PROFILE_VIDEO ? (
-                            <video
-                              src={row.previewUrl ?? undefined}
-                              className={`h-full w-full object-cover ${
-                                isRejected ? "opacity-75 grayscale-[0.35]" : ""
-                              }`}
-                              muted
-                            />
-                          ) : (
-                            <img
-                              src={row.previewUrl ?? ""}
-                              alt={isProfilePhoto ? `Profile photo ${row.slotNo}` : `Media ${row.mediaId}`}
-                              className={`h-full w-full object-cover ${
-                                isRejected ? "opacity-75 grayscale-[0.35]" : ""
-                              }`}
-                            />
-                          )}
-                        </button>
+                        <Trash2 className="h-5 w-5" aria-hidden="true" />
+                        Delete
+                      </Button>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          {isActive ? (
-                            <Badge variant="secondary">
-                              {isProfilePhoto ? "Active photo" : "Active video"}
-                            </Badge>
-                          ) : null}
-                          {isRejected ? <Badge variant="destructive">Rejected</Badge> : null}
-                        </div>
+                      <Button
+                        type="button"
+                        onClick={() => onSetActive(isActive ? null : row.mediaId)}
+                        disabled={isPending || isRejected || !isVerified}
+                        className={
+                          isVerified && !isRejected
+                            ? "h-12"
+                            : "h-12 border border-[#E3E8EE] bg-[#F1F3F5] text-[#9AAABB] shadow-none hover:bg-[#F1F3F5]"
+                        }
+                      >
+                        <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                        {isActive ? `Hide ${mediaTypeLabel}` : "Set as active"}
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
 
-                        {isRejected ? (
-                          <Alert variant="destructive">
-                            <AlertTitle>Rejected</AlertTitle>
-                            <AlertDescription>
-                              <p>Reason: {rejectionReason}</p>
-                            </AlertDescription>
-                          </Alert>
-                        ) : null}
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setDeleteTarget(row)}
-                            disabled={isPending}
-                          >
-                            <FaTrash className="mr-1 h-3 w-3" />
-                            Delete
-                          </Button>
-
-                          {!isRejected && !isActive ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => onSetActive(row.mediaId)}
-                              disabled={isPending}
-                            >
-                              <FaCheckCircle className="mr-1 h-3 w-3" />
-                              Set active
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+              {canUpload ? (
+                <button
+                  type="button"
+                  onClick={() => router.push(addRoute)}
+                  className="flex h-full min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-[#C8D6E2] bg-white p-8 text-center transition hover:border-[#0F9F8F] hover:bg-[#F8FCFC]"
+                >
+                  <span className="relative flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-[#C8D6E2] text-[#8AA0B4]">
+                    <Camera className="h-11 w-11" aria-hidden="true" />
+                    <PlusCircle className="absolute right-5 top-5 h-6 w-6 fill-white text-[#F05A28]" aria-hidden="true" />
+                  </span>
+                  <span className="mt-8 text-2xl font-semibold text-[#102F45]">
+                    Add another {mediaTypeLabel}
+                  </span>
+                  <span className="mt-3 text-lg leading-7 text-[#52677A]">
+                    Upload more {mediaTypeLabelPlural}
+                    <br />
+                    (up to {slotLimit ?? "more"} total)
+                  </span>
+                </button>
+              ) : null}
+            </div>
 
             {errorMessage ? (
               <Alert variant="destructive">
@@ -307,23 +336,11 @@ export function MediaProfileViewClient({
               </p>
             ) : null}
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.push(backRoute)}
-                className="w-full sm:w-auto"
-              >
-                Back
-              </Button>
-              <Button
-                type="button"
-                className="w-full sm:ml-auto sm:w-auto"
-                onClick={() => router.push(addRoute)}
-                disabled={!canUpload}
-              >
-                Add {mediaTypeLabel}
-              </Button>
+            <div className="pt-4">
+              <p className="flex items-center gap-3 text-sm text-[#52677A]">
+                <ShieldCheck className="h-6 w-6 text-[#0F9F8F]" aria-hidden="true" />
+                All profile {mediaTypeLabelPlural} are reviewed by our team to ensure they meet our guidelines.
+              </p>
             </div>
           </CardContent>
         </Card>

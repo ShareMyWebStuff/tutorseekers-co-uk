@@ -59,7 +59,7 @@ export default async function MemberSchedulePage({
 
   return (
     <main className="flex-1 py-8 md:py-10">
-      <section className="mx-auto w-full max-w-[1320px] space-y-6 px-4 md:px-6">
+      <section className="mx-auto w-full max-w-[1280px] space-y-6 px-4 md:px-6">
         <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
           <Link href={memberActivityCenterRoute(sessionMember.userId)}>
             <FaArrowLeft className="h-4 w-4" />

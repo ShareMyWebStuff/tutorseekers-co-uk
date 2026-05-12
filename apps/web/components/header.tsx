@@ -64,7 +64,7 @@ export async function Header() {
 
   return (
     <header className="w-full bg-primary text-primary-foreground">
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 py-4">
           <Link href={logoHref} className="flex min-w-0 shrink-0 items-center">
             <Image

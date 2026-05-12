@@ -27,6 +27,7 @@ import {
   memberFinancesRoute,
   memberPaymentProviderRoute,
   memberPaymentsRoute,
+  memberPersonalInfoRoute,
   memberRequestsRoute,
   memberScheduleRoute,
   memberProfileRoute,
@@ -64,6 +65,10 @@ function getActivityCards(
     accountSettingsLinks.push({ label: "Change Email", href: "/member/change-email" });
   }
 
+  if (isTutor) {
+    accountSettingsLinks.push({ label: "Personal Info", href: memberPersonalInfoRoute(userId) });
+  }
+
   accountSettingsLinks.push({ label: "Settings", href: "/member/settings" });
 
   const cards: ActivityCard[] = [
@@ -72,7 +77,7 @@ function getActivityCards(
       icon: ImProfile,
       links: [
         { label: "Create / Amend Profile", href: memberProfileRoute(userId) },
-        ...(isTutor ? [{ label: "Verification", href: memberVerificationRoute(userId) }] : []),
+        ...(isTutor ? [{ label: "Verification & Safety", href: memberVerificationRoute(userId) }] : []),
         { label: "Messages", href: "/member/messages" },
         { label: "Profile Visits", href: "/member/profile-visits" },
         { label: "Favourites", href: "/member/favourites" }

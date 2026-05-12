@@ -10,22 +10,34 @@ import {
   mediaCategory,
   mediaType
 } from "@/lib/member/media-constants";
-import { requireTutorMediaRouteAccess } from "@/lib/member/media-route-guard";
+import { requireProfileMediaRouteAccess } from "@/lib/member/media-route-guard";
 import { getMediaProfileRows } from "@/lib/member/media-service";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 
 type MediaProfileAddPageProps = {
   params: Promise<{ memberId: string; mediaCat: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+function readSearchParamValue(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    const first = value.find((item) => typeof item === "string" && item.trim().length > 0);
+    return first ? first.trim() : null;
+  }
+
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  return null;
+}
 
 function getProfileAddCopy(mediaCatId: number): { title: string; description: string; dragDropText: string } {
   if (mediaCatId === mediaCategory.TUTOR_VIDEO) {
     return {
-      title: "Video Upload",
-      description:
-        "A short video is an excellent way for you to introduce yourself to potential students.\nEither drag a video file to the drag and drop bar below, or click the bar to select an video for your profile.",
-      dragDropText:
-        "Drag and drop some files here, or click to select files (up to 1 images, max 100MB each)."
+      title: "Profile Video Upload",
+      description: "Upload a short video to introduce yourself to potential students and parents.",
+      dragDropText: "Drag and drop a video here, or click to choose a file"
     };
   }
 
@@ -36,15 +48,17 @@ function getProfileAddCopy(mediaCatId: number): { title: string; description: st
   };
 }
 
-export default async function MediaProfileAddPage({ params }: MediaProfileAddPageProps) {
+export default async function MediaProfileAddPage({ params, searchParams }: MediaProfileAddPageProps) {
   const { memberId, mediaCat } = await params;
-  const { userId } = await requireTutorMediaRouteAccess(memberId);
+  const resolvedSearchParams = await searchParams;
 
   const mediaCatSegment = mediaCat as keyof typeof PROFILE_MEDIA_CAT_SEGMENTS;
   const mediaCatId = PROFILE_MEDIA_CAT_SEGMENTS[mediaCatSegment];
   if (!mediaCatId) {
     notFound();
   }
+
+  const { userId } = await requireProfileMediaRouteAccess(memberId, mediaCatId);
 
   const mediaTypeId =
     mediaCatId === mediaCategory.PROFILE_PHOTO ? mediaType.PROFILE_PHOTO : mediaType.PROFILE_VIDEO;
@@ -67,6 +81,7 @@ export default async function MediaProfileAddPage({ params }: MediaProfileAddPag
       title={pageCopy.title}
       description={pageCopy.description}
       dragDropText={pageCopy.dragDropText}
+      returnTo={readSearchParamValue(resolvedSearchParams.returnTo)}
     />
   );
 }

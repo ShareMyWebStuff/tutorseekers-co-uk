@@ -22,11 +22,11 @@ export function SectionCard({
   children
 }: SectionCardProps) {
   return (
-    <Card className="border-[#d4dce4] bg-card shadow-sm">
+    <Card className="min-w-0 overflow-hidden border-[#d4dce4] bg-card shadow-sm">
       <CardHeader className="pb-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <CardTitle className="text-xl text-[#1c4966]">{title}</CardTitle>
+            <CardTitle className="min-w-0 text-xl text-[#1c4966]">{title}</CardTitle>
             {titleBadge}
           </div>
 

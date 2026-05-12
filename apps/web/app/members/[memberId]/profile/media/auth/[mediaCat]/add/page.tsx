@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { notFound, redirect } from "next/navigation";
 
+import { DbsCertificateUploadClient } from "@/components/member/profile/dbs-certificate-upload-client";
 import { MediaAuthAddClient } from "@/components/member/profile/media-auth-add-client";
 import { getAuthMediaAddCopy } from "@/lib/member/auth-media-page-copy";
 import {
@@ -33,6 +34,14 @@ export default async function MediaAuthAddPage({ params }: MediaAuthAddPageProps
   }
   if (mediaCatId === mediaCategory.REFERENCES) {
     redirect(memberVerificationReferencesRoute(userId));
+  }
+
+  if (mediaCatId === mediaCategory.DBS) {
+    return (
+      <DbsCertificateUploadClient
+        viewRoute={membersProfileMediaAuthViewRoute(userId, mediaCatSegment)}
+      />
+    );
   }
 
   const [mediaRows, countries] = await Promise.all([

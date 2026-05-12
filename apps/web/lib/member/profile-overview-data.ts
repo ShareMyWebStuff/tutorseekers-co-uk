@@ -36,11 +36,13 @@ type ProfileOverviewRow = DbRow & {
 
 type CountryRow = DbRow & {
   countryId: number | string | null;
+  ctryCode: string | null;
   country: string | null;
 };
 
 export type ProfileOverviewCountryOption = {
   countryId: number;
+  ctryCode: string;
   country: string;
 };
 
@@ -98,7 +100,7 @@ function toSelectValue(
 async function getCountryOptions(): Promise<ProfileOverviewCountryOption[]> {
   const rows = await query<CountryRow>(
     `
-      SELECT countryId, country
+      SELECT countryId, ctryCode, country
       FROM geo_countries
       ORDER BY country ASC
     `
@@ -107,13 +109,15 @@ async function getCountryOptions(): Promise<ProfileOverviewCountryOption[]> {
   const options: ProfileOverviewCountryOption[] = [];
   for (const row of rows) {
     const countryId = toPositiveInteger(row.countryId);
+    const ctryCode = toTrimmedText(row.ctryCode).toUpperCase();
     const country = toTrimmedText(row.country);
-    if (!countryId || country.length === 0) {
+    if (!countryId || ctryCode.length === 0 || country.length === 0) {
       continue;
     }
 
     options.push({
       countryId,
+      ctryCode,
       country
     });
   }

@@ -15,6 +15,7 @@ type UploadPayload = {
   mediaCatId: MediaCategoryId;
   mediaTypeId: MediaTypeId;
   issCtryId?: number | null;
+  passportNo?: string | null;
   dbsNo?: string | null;
   issueExpiryDt?: string | null;
 };
@@ -36,6 +37,7 @@ export async function uploadMediaFile(payload: UploadPayload): Promise<{
     fileSuffix: getFileSuffix(payload.fileName),
     contentType: payload.contentType || "application/octet-stream",
     issCtryId: payload.issCtryId ?? null,
+    passportNo: payload.passportNo ?? null,
     dbsNo: payload.dbsNo ?? null,
     issueExpiryDt: payload.issueExpiryDt ?? null
   });

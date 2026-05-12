@@ -6,8 +6,98 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+type SelectContextValue = {
+  id: symbol;
+  closeOtherOpenSelect: () => void;
+};
+
+const SelectContext = React.createContext<SelectContextValue | null>(null);
+
+let activeSelect:
+  | {
+      id: symbol;
+      close: () => void;
+    }
+  | null = null;
+
+function Select({
+  open,
+  defaultOpen,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  const id = React.useMemo(() => Symbol("select"), []);
+  const isControlled = open !== undefined;
+  const [internalOpen, setInternalOpen] = React.useState(defaultOpen ?? false);
+  const currentOpen = isControlled ? open : internalOpen;
+
+  const close = React.useCallback(() => {
+    if (!isControlled) {
+      setInternalOpen(false);
+    }
+    onOpenChange?.(false);
+  }, [isControlled, onOpenChange]);
+
+  const closeOtherOpenSelect = React.useCallback(() => {
+    if (activeSelect && activeSelect.id !== id) {
+      activeSelect.close();
+      activeSelect = null;
+    }
+  }, [id]);
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        closeOtherOpenSelect();
+        activeSelect = { id, close };
+      } else if (activeSelect?.id === id) {
+        activeSelect = null;
+      }
+
+      if (!isControlled) {
+        setInternalOpen(nextOpen);
+      }
+      onOpenChange?.(nextOpen);
+    },
+    [close, closeOtherOpenSelect, id, isControlled, onOpenChange]
+  );
+
+  React.useEffect(() => {
+    if (currentOpen) {
+      closeOtherOpenSelect();
+      activeSelect = { id, close };
+      return;
+    }
+
+    if (activeSelect?.id === id) {
+      activeSelect = null;
+    }
+  }, [close, closeOtherOpenSelect, currentOpen, id]);
+
+  React.useEffect(
+    () => () => {
+      if (activeSelect?.id === id) {
+        activeSelect = null;
+      }
+    },
+    [id]
+  );
+
+  const contextValue = React.useMemo(
+    () => ({ id, closeOtherOpenSelect }),
+    [closeOtherOpenSelect, id]
+  );
+
+  return (
+    <SelectContext.Provider value={contextValue}>
+      <SelectPrimitive.Root
+        data-slot="select"
+        open={currentOpen}
+        onOpenChange={handleOpenChange}
+        {...props}
+      />
+    </SelectContext.Provider>
+  );
 }
 
 function SelectGroup(props: React.ComponentProps<typeof SelectPrimitive.Group>) {
@@ -18,7 +108,14 @@ function SelectValue(props: React.ComponentProps<typeof SelectPrimitive.Value>) 
   return <SelectPrimitive.Value data-slot="select-value" {...props} />;
 }
 
-function SelectTrigger({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+function SelectTrigger({
+  className,
+  children,
+  onPointerDownCapture,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+  const context = React.useContext(SelectContext);
+
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -27,6 +124,14 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
         "focus:outline-none focus:ring-2 focus:ring-ring",
         className
       )}
+      onPointerDownCapture={(event) => {
+        onPointerDownCapture?.(event);
+        if (event.defaultPrevented || event.button !== 0) {
+          return;
+        }
+
+        context?.closeOtherOpenSelect();
+      }}
       {...props}
     >
       {children}

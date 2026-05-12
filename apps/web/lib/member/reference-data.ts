@@ -17,6 +17,7 @@ type ReferenceRequestRow = DbRow & {
   firstname: string;
   lastname: string;
   email: string;
+  relationship: string | null;
   status: string | null;
   lastSent: Date | string | null;
   sentCount: number | string | null;
@@ -69,17 +70,57 @@ function toTrimmedString(value: unknown): string {
   return toNullableTrimmedString(value) ?? "";
 }
 
-function toIsoDate(value: unknown): string | null {
+function toDisplayDateTime(value: unknown): string | null {
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  });
+
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString().slice(0, 10);
+    return formatter.format(value);
   }
 
   if (typeof value === "string") {
     const trimmed = value.trim();
-    return trimmed.length >= 10 ? trimmed.slice(0, 10) : null;
+    if (trimmed.length === 0) {
+      return null;
+    }
+
+    const parsed = new Date(trimmed.replace(" ", "T"));
+    if (!Number.isNaN(parsed.getTime())) {
+      return formatter.format(parsed);
+    }
+
+    return trimmed;
   }
 
   return null;
+}
+
+function toDate(value: unknown): Date | null {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      return null;
+    }
+
+    const parsed = new Date(trimmed.replace(" ", "T"));
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  return null;
+}
+
+function toIsoDateTime(value: unknown): string | null {
+  return toDate(value)?.toISOString() ?? null;
 }
 
 async function ensureUserVerificationRow(userId: number): Promise<void> {
@@ -181,9 +222,11 @@ function mapReferenceRequestRow(row: ReferenceRequestRow): MemberReferenceReques
     lastName,
     fullName: `${firstName} ${lastName}`.trim(),
     email,
+    relationship: toTrimmedString(row.relationship),
     status: toNullableTrimmedString(row.status),
     state,
-    lastSent: toIsoDate(row.lastSent),
+    lastSent: toDisplayDateTime(row.lastSent),
+    lastSentAt: toIsoDateTime(row.lastSent),
     sentCount: toPositiveInteger(row.sentCount) ?? 0,
     verifiedBy: toPositiveInteger(row.verifiedBy),
     rejectReason: toNullableTrimmedString(row.rejectReason),
@@ -202,6 +245,7 @@ export async function getReferenceRequestsForUser(userId: number): Promise<Membe
         rr.firstname,
         rr.lastname,
         rr.email,
+        rr.relationship,
         rr.status,
         rr.lastSent,
         rr.sentCount,
@@ -284,6 +328,7 @@ export async function getReferenceRequestForUser(
         rr.firstname,
         rr.lastname,
         rr.email,
+        rr.relationship,
         rr.status,
         rr.lastSent,
         rr.sentCount,

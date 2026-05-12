@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Heart, MapPin, X } from "lucide-react";
+import { Check, MapPin, X } from "lucide-react";
 import { FaUserCircle } from "react-icons/fa";
 
+import { PublicTutorFavouriteButton } from "@/components/member/public-profile/public-tutor-favourite-button";
 import type {
   TutorSearchCardData,
   TutorSearchCardSubject
@@ -245,17 +246,14 @@ export function TutorSearchCard({ tutor, returnHref }: TutorSearchCardProps) {
             <span />
           )}
 
-          <div className="rounded-full bg-white/92 p-2 shadow-sm">
-            <Heart
-              className={cn(
-                "h-4 w-4",
-                tutor.isFavourite
-                  ? "fill-[#1c4966] text-[#1c4966]"
-                  : "text-[#1c4966]"
-              )}
-              aria-hidden="true"
+          {tutor.canFavourite ? (
+            <PublicTutorFavouriteButton
+              tutorUserId={tutor.userId}
+              preferredName={tutor.preferredName}
+              initialIsFavourite={tutor.isFavourite}
+              mode="icon"
             />
-          </div>
+          ) : null}
         </div>
       </div>
 

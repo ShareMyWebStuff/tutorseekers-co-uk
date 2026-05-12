@@ -207,22 +207,23 @@ async function getVerifiedProfilePhotoUrl(
   userId: number,
   photoMediaId: number | null
 ): Promise<string | null> {
+  if (!photoMediaId) {
+    return null;
+  }
+
   const rows = await query<ProfilePhotoRow>(
     `
       SELECT mediaId, fileSuffix
       FROM user_media_profile
       WHERE userId = ?
+        AND mediaId = ?
         AND mediaCatId = ?
         AND mediaTypeId = ?
         AND status = 'V'
         AND verifiedBy IS NOT NULL
-      ORDER BY
-        CASE WHEN mediaId = ? THEN 0 ELSE 1 END,
-        slotNo DESC,
-        mediaId DESC
       LIMIT 1
     `,
-    [userId, mediaCategory.PROFILE_PHOTO, mediaType.PROFILE_PHOTO, photoMediaId]
+    [userId, photoMediaId, mediaCategory.PROFILE_PHOTO, mediaType.PROFILE_PHOTO]
   );
 
   const row = rows[0];

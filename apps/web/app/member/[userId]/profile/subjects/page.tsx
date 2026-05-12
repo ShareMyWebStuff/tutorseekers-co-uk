@@ -10,10 +10,24 @@ import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type ProfileSubjectsPageProps = {
   params: Promise<{ userId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function ProfileSubjectsPage({ params }: ProfileSubjectsPageProps) {
-  const { userId: rawUserId } = await params;
+function readSearchParamValue(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    const first = value.find((item) => typeof item === "string" && item.trim().length > 0);
+    return first ? first.trim() : null;
+  }
+
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  return null;
+}
+
+export default async function ProfileSubjectsPage({ params, searchParams }: ProfileSubjectsPageProps) {
+  const [{ userId: rawUserId }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   const sessionMember = await getSessionMemberContext();
 
   if (!sessionMember) {
@@ -26,12 +40,15 @@ export default async function ProfileSubjectsPage({ params }: ProfileSubjectsPag
   }
 
   const { subjectOptions, subjects } = await getSubjectsEditorData(sessionMember.userId);
+  const returnTo = readSearchParamValue(resolvedSearchParams.returnTo);
 
   return (
     <SubjectsEditorShell
       userId={sessionMember.userId}
       subjectOptions={subjectOptions}
       initialSubjects={subjects}
+      backHref={returnTo ?? undefined}
+      backLabel={returnTo === "/member/profile-visits/profile-tips" ? "Back to Profile Tips" : undefined}
     />
   );
 }

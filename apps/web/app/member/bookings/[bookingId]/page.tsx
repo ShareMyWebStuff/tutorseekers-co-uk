@@ -90,7 +90,7 @@ export default async function MemberBookingPage({
 
   return (
     <main className="flex-1 py-8 md:py-10">
-      <section className="mx-auto w-full max-w-[1180px] px-4 md:px-6">
+      <section className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
         <MemberBookingDetailClient
           data={booking}
           imageLibrary={imageLibrary}

@@ -13,6 +13,17 @@ export const referenceTitleOptions = [
   "Mx"
 ] as const;
 
+export const referenceRequestRelationshipOptions = [
+  "Employer / Manager",
+  "Colleague",
+  "Teacher / Lecturer",
+  "Parent / Client",
+  "Mentor / Supervisor",
+  "Friend",
+  "Family friend",
+  "Other"
+] as const;
+
 export const referenceRelationshipOptions = [
   { value: 1, label: "Colleague" },
   { value: 2, label: "Line manager" },
@@ -88,7 +99,10 @@ export const referenceRequestSchema = z.object({
     .trim()
     .min(1, "Email is required.")
     .max(254, "Email must be 254 characters or fewer.")
-    .email("Enter a valid email address.")
+    .email("Enter a valid email address."),
+  relationship: z.enum(referenceRequestRelationshipOptions, {
+    error: "How you know this person is required."
+  })
 });
 
 const relationshipValues = referenceRelationshipOptions.map((option) => option.value);

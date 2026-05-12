@@ -10,7 +10,7 @@ import {
   mediaCategory,
   mediaType
 } from "@/lib/member/media-constants";
-import { requireTutorMediaRouteAccess } from "@/lib/member/media-route-guard";
+import { requireProfileMediaRouteAccess } from "@/lib/member/media-route-guard";
 import type { MemberProfileMediaProfileSegment } from "@/lib/member/profile-routes";
 import {
   getActiveProfileMediaIds,
@@ -38,12 +38,13 @@ function readSearchParamValue(value: string | string[] | undefined): string | nu
 export default async function MediaProfilePage({ params, searchParams }: MediaProfilePageProps) {
   const { memberId, mediaCat } = await params;
   const resolvedSearchParams = await searchParams;
-  const { userId } = await requireTutorMediaRouteAccess(memberId);
 
   const mediaCatId = PROFILE_MEDIA_CAT_SEGMENTS[mediaCat as keyof typeof PROFILE_MEDIA_CAT_SEGMENTS];
   if (!mediaCatId) {
     notFound();
   }
+
+  const { userId } = await requireProfileMediaRouteAccess(memberId, mediaCatId);
 
   const mediaTypeId =
     mediaCatId === mediaCategory.PROFILE_PHOTO ? mediaType.PROFILE_PHOTO : mediaType.PROFILE_VIDEO;
@@ -78,6 +79,7 @@ export default async function MediaProfilePage({ params, searchParams }: MediaPr
             : "Profile video uploaded."
           : null
       }
+      returnTo={readSearchParamValue(resolvedSearchParams.returnTo)}
     />
   );
 }

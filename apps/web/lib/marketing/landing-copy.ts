@@ -62,7 +62,7 @@ export const homeVerificationCopy = {
     title: "Our commitment",
     description:
       "We're committed to helping students learn in a safe, supportive and effective environment.",
-    cta: "Learn more about safety",
+    cta: "Verification & safety",
     href: "/company/legal/safeguarding"
   }
 } as const;

@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition, type DragEvent } from "react";
 import Link from "next/link";
+import { FaArrowLeft } from "react-icons/fa";
+import { Check, FileImage, Info, Trash2, UploadCloud } from "lucide-react";
 
 import {
   MEDIA_TYPE_LABELS,
@@ -36,10 +38,13 @@ type MediaAuthAddClientProps = {
 };
 
 function formatCurrentDateLabel(date = new Date()): string {
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const year = date.getFullYear();
-  return `Tutorseekers ${day}/${month}/${year}`;
+  const formattedDate = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  }).format(date);
+
+  return `Tutorseekers ${formattedDate}`;
 }
 
 function isFutureIsoDate(value: string): boolean {
@@ -88,6 +93,14 @@ function isTypeBlocked(optionTypeId: MediaTypeId, blockedTypeId: MediaTypeId | n
   return optionTypeId === blockedTypeId;
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function MediaAuthAddClient({
   mediaCatId,
   title,
@@ -106,6 +119,7 @@ export function MediaAuthAddClient({
 
   const [selectedTypeId, setSelectedTypeId] = useState<MediaTypeId | null>(firstAvailableType);
   const [selectedCountryId, setSelectedCountryId] = useState<string>("0");
+  const [passportNumber, setPassportNumber] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [dbsNo, setDbsNo] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -120,6 +134,13 @@ export function MediaAuthAddClient({
   const requiresDocumentType =
     mediaCatId === mediaCategory.PROOF_OF_ID || mediaCatId === mediaCategory.PROOF_OF_ADDRESS;
   const requiresIssuingCountry = requiresDocumentType;
+  const requiresPassportNumber =
+    mediaCatId === mediaCategory.PROOF_OF_ID && selectedTypeId === mediaType.ID_PASSPORT;
+  const isProofOfIdentity = mediaCatId === mediaCategory.PROOF_OF_ID;
+  const isProofOfAddress = mediaCatId === mediaCategory.PROOF_OF_ADDRESS;
+  const isVerificationDocument = isProofOfIdentity || isProofOfAddress;
+  const isAuthenticationPhoto = mediaCatId === mediaCategory.AUTH_PHOTO;
+  const showTopBackButton = isAuthenticationPhoto || isVerificationDocument;
   const requiresDbsNo = mediaCatId === mediaCategory.DBS;
   const requiresExpiry =
     mediaCatId === mediaCategory.PROOF_OF_ID ||
@@ -129,6 +150,9 @@ export function MediaAuthAddClient({
 
   const canUpload = Boolean(selectedFile) && !isPending;
   const authPhotoPrompt = authPhotoPromptText ?? formatCurrentDateLabel();
+  const acceptMimeTypes = isAuthenticationPhoto ? "image/*" : "image/*,application/pdf";
+  const proofOfIdentityDocumentLabel =
+    selectedTypeId === mediaType.ID_DRIVING_LICENCE ? "driving licence" : "passport";
 
   useEffect(() => {
     setSelectedTypeId(firstAvailableType);
@@ -153,8 +177,13 @@ export function MediaAuthAddClient({
       return;
     }
 
-    if (!file.type.startsWith("image/")) {
-      setErrorMessage("Please choose an image file.");
+    const isImage = file.type.startsWith("image/");
+    const isPdf = file.type === "application/pdf";
+
+    if (isAuthenticationPhoto ? !isImage : !isImage && !isPdf) {
+      setErrorMessage(
+        isAuthenticationPhoto ? "Please choose an image file." : "Please choose an image or PDF file."
+      );
       return;
     }
 
@@ -207,6 +236,16 @@ export function MediaAuthAddClient({
       }
     }
 
+    if (requiresPassportNumber) {
+      if (passportNumber.trim().length === 0) {
+        return "Passport number is required";
+      }
+
+      if (!/^[A-Z0-9]{6,10}$/.test(passportNumber)) {
+        return "Enter a valid passport number (6-10 letters or numbers, no spaces)";
+      }
+    }
+
     if (requiresDbsNo && !/^\d{12}$/.test(dbsNo)) {
       return "DBS Number must be exactly 12 digits.";
     }
@@ -241,6 +280,7 @@ export function MediaAuthAddClient({
           mediaCatId,
           mediaTypeId: selectedTypeId,
           issCtryId: requiresIssuingCountry ? Number.parseInt(selectedCountryId, 10) : null,
+          passportNo: requiresPassportNumber ? passportNumber : null,
           dbsNo: requiresDbsNo ? dbsNo : null,
           issueExpiryDt: requiresExpiry ? expiryDate : null
         });
@@ -258,14 +298,55 @@ export function MediaAuthAddClient({
   return (
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
-        <Card className="border-[#d4dce4] bg-card shadow-sm">
+        {showTopBackButton ? (
+          <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
+            <Link href={viewRoute}>
+              <FaArrowLeft className="h-4 w-4" />
+              Back
+            </Link>
+          </Button>
+        ) : null}
+
+        <Card className="border-[#D9E2EC] bg-white shadow-[0_10px_30px_rgba(8,24,35,0.06)]">
           <CardHeader className="space-y-4">
             <CardTitle className="text-2xl text-[#1c4966]">{title}</CardTitle>
-            <p className="whitespace-pre-line text-sm text-muted-foreground">{description}</p>
+            <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">{description}</p>
             {mediaCatId === mediaCategory.AUTH_PHOTO ? (
-              <p className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-3 text-sm font-medium text-[#1c4966]">
-                {`Write this text on paper in the photo: "${authPhotoPrompt}"`}
-              </p>
+              <>
+                <div className="rounded-xl border border-[#B7D7F0] bg-[#F0F8FF] p-5 text-[#1c4966]">
+                  <div className="flex items-center gap-3">
+                    <Info className="h-5 w-5 text-[#2E8AD1]" aria-hidden="true" />
+                    <h2 className="text-base font-semibold">Photo requirements</h2>
+                  </div>
+                  <ul className="mt-3 space-y-2 pl-8 text-sm leading-6 text-muted-foreground">
+                    {[
+                      "Your face and the handwritten text must be clearly visible",
+                      "The photo must be recent and in colour",
+                      "Accepted formats: JPG, PNG or PDF (max. 8MB)"
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <Check className="mt-1 h-4 w-4 shrink-0 text-[#2E8AD1]" aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-base font-semibold text-[#1c4966]">Write this text on paper in the photo</p>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#D9E2EC] bg-[#F8FAFC] px-4 py-3">
+                    <span className="text-sm font-medium text-[#1c4966]">{`"${authPhotoPrompt}"`}</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigator.clipboard?.writeText(authPhotoPrompt)}
+                    >
+                      Copy
+                    </Button>
+                  </div>
+                </div>
+              </>
             ) : null}
           </CardHeader>
 
@@ -278,7 +359,11 @@ export function MediaAuthAddClient({
                     value={selectedTypeId ? String(selectedTypeId) : ""}
                     onValueChange={(value) => {
                       setErrorMessage(null);
-                      setSelectedTypeId(Number.parseInt(value, 10) as MediaTypeId);
+                      const nextTypeId = Number.parseInt(value, 10) as MediaTypeId;
+                      setSelectedTypeId(nextTypeId);
+                      if (nextTypeId !== mediaType.ID_PASSPORT) {
+                        setPassportNumber("");
+                      }
                     }}
                   >
                     <SelectTrigger id="documentType">
@@ -311,6 +396,27 @@ export function MediaAuthAddClient({
                       setSelectedCountryId(value);
                     }}
                   />
+                </div>
+              ) : null}
+
+              {requiresPassportNumber ? (
+                <div className="space-y-2">
+                  <Label htmlFor="passportNumber">Passport Number</Label>
+                  <Input
+                    id="passportNumber"
+                    value={passportNumber}
+                    maxLength={10}
+                    autoComplete="off"
+                    placeholder="Enter passport number"
+                    onChange={(event) => {
+                      setErrorMessage(null);
+                      setPassportNumber(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+                    }}
+                    aria-describedby="passportNumber-help"
+                  />
+                  <p id="passportNumber-help" className="text-xs text-muted-foreground">
+                    Enter the passport number exactly as shown on your document
+                  </p>
                 </div>
               ) : null}
 
@@ -349,7 +455,37 @@ export function MediaAuthAddClient({
               ) : null}
             </div>
 
-            {previewUrl ? (
+            {isVerificationDocument ? (
+              <div className="rounded-xl border border-[#B7D7F0] bg-[#F0F8FF] p-5 text-[#1c4966]">
+                <div className="flex items-center gap-3">
+                  <Info className="h-5 w-5 text-[#0F7990]" aria-hidden="true" />
+                  <h2 className="text-base font-semibold">Image requirements</h2>
+                </div>
+                <ul className="mt-3 space-y-2 pl-8 text-sm leading-6 text-muted-foreground">
+                  {(isProofOfAddress
+                    ? [
+                        "The document must be recent (issued within the last 3 months)",
+                        "All four corners must be visible",
+                        "All details must be clear and easy to read",
+                        "We accept JPG, PNG or PDF files (max. 8MB)"
+                      ]
+                    : [
+                        `Upload a clear, full image of your ${proofOfIdentityDocumentLabel}${
+                          selectedTypeId === mediaType.ID_PASSPORT ? " (photo page)" : ""
+                        }`,
+                        "All details must be visible and easy to read",
+                        "Accepted formats: JPG, PNG or PDF (max. 8MB)"
+                      ]).map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Check className="mt-1 h-4 w-4 shrink-0 text-[#2E8AD1]" aria-hidden="true" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {previewUrl && !isVerificationDocument ? (
               <div className="space-y-2 rounded-md border border-[#d4dce4] bg-[#f8fafc] p-4">
                 <h2 className="text-sm font-semibold text-[#1c4966]">Preview</h2>
                 <img
@@ -360,28 +496,105 @@ export function MediaAuthAddClient({
               </div>
             ) : null}
 
-            <div className="space-y-3 rounded-md border border-[#d4dce4] bg-[#f8fafc] p-4">
+            {isVerificationDocument ? (
+              <div className="space-y-3">
+                <h2 className="text-base font-semibold text-[#1c4966]">Your uploaded document</h2>
+                <div className="rounded-xl border border-[#D9E2EC] bg-white p-3">
+                  {selectedFile ? (
+                    <div className="grid gap-4 md:grid-cols-[160px_minmax(0,1fr)_auto_auto] md:items-center">
+                      <div className="overflow-hidden rounded-lg border border-[#D9E2EC] bg-[#F8FAFC]">
+                        {previewUrl && selectedFile.type.startsWith("image/") ? (
+                          <img
+                            src={previewUrl}
+                            alt="Selected upload preview"
+                            className="h-28 w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-28 items-center justify-center text-[#0F7990]">
+                            <FileImage className="h-10 w-10" aria-hidden="true" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F4F1] text-[#0F7990]">
+                          <FileImage className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <p className="text-sm font-semibold text-[#1c4966]">{selectedFile.name}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {formatFileSize(selectedFile.size)} - Uploaded just now
+                          </p>
+                        </div>
+                      </div>
+                      <span className="w-fit rounded-full bg-[#D7F0EA] px-4 py-2 text-xs font-semibold text-[#0F766E]">
+                        Ready for review
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Remove selected document"
+                        onClick={() => handleFilePicked(null)}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="rounded-lg border border-dashed border-[#D9E2EC] p-4 text-sm text-muted-foreground">
+                      No document selected yet.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : null}
+
+            {isAuthenticationPhoto ? <h2 className="text-base font-semibold text-[#1c4966]">Your uploaded photo</h2> : null}
+
+            <div className={
+              isVerificationDocument
+                ? "space-y-3"
+                : isAuthenticationPhoto
+                  ? "space-y-3 rounded-xl border border-[#D9E2EC] bg-white p-4"
+                  : "space-y-3 rounded-md border border-[#d4dce4] bg-[#f8fafc] p-4"
+            }>
               <label
                 htmlFor={inputId}
                 onDrop={onDrop}
                 onDragOver={onDragOver}
                 onDragLeave={onDragLeave}
-                className={`flex min-h-36 cursor-pointer items-center justify-center rounded-md border border-dashed px-4 py-5 text-center text-sm transition-colors ${
+                className={`flex min-h-24 cursor-pointer items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center text-sm transition-colors ${
                   dropActive
                     ? "border-[#1c4966] bg-[#e7f0f8] text-[#1c4966]"
                     : "border-[#c8d6e2] bg-white text-muted-foreground"
                 }`}
               >
-                {dragDropText}
+                <span className="flex flex-col items-center gap-2">
+                  <UploadCloud className="h-8 w-8 text-[#9AAFC1]" aria-hidden="true" />
+                  <span>
+                    {isAuthenticationPhoto
+                      ? "Drag and drop an image here, or click to choose a file"
+                      : isVerificationDocument
+                      ? "Drag and drop a new file here, or click to choose a file"
+                      : dragDropText}
+                  </span>
+                  {isVerificationDocument || isAuthenticationPhoto ? (
+                    <span className="text-xs">Up to 1 image, max 8MB</span>
+                  ) : null}
+                </span>
               </label>
               <input
                 ref={fileInputRef}
                 id={inputId}
                 type="file"
                 className="hidden"
-                accept="image/*"
+                accept={acceptMimeTypes}
                 onChange={(event) => handleFilePicked(event.target.files?.[0] ?? null)}
               />
+              {isAuthenticationPhoto ? (
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Make sure your face and the handwritten text are clear and easy to read.
+                </p>
+              ) : null}
             </div>
 
             {errorMessage ? (
@@ -390,13 +603,17 @@ export function MediaAuthAddClient({
               </Alert>
             ) : null}
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Button asChild variant="outline" className="w-full sm:w-auto">
-                <Link href={viewRoute}>Back</Link>
-              </Button>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {isVerificationDocument ? (
+                <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#0F766E]">
+                  <Link href={viewRoute}>Back</Link>
+                </Button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
               <Button
                 type="button"
-                className="w-full sm:ml-auto sm:w-auto"
+                className="w-full sm:w-auto"
                 onClick={onUploadClick}
                 disabled={!canUpload}
               >

@@ -72,6 +72,10 @@ type ProficiencyLookupRow = DbRow & {
   proficiency: string | null;
 };
 
+type ProfileMediaLookupRow = DbRow & {
+  mediaId: number | string | null;
+};
+
 type SubLevelLookupRow = DbRow & {
   subLevelId: number | string | null;
   levelItem: string | null;
@@ -315,6 +319,10 @@ const SEEDED_FINANCE_MONTHS = [
   { year: 2026, month: 5 }
 ] as const;
 const SEEDED_TUTOR_ABOUT_VERIFIED_BY_USER_ID = 1;
+const SEEDED_PROFILE_PHOTO_MEDIA_CAT_ID = 1;
+const SEEDED_PROFILE_PHOTO_MEDIA_TYPE_ID = 10;
+const SEEDED_PROFILE_PHOTO_FILE_SUFFIX = "seed";
+const SEEDED_PROFILE_PHOTO_VERIFIED_BY_USER_ID = 1;
 
 const SEEDED_TUTOR_SCHOOLS: Record<TownName, readonly string[]> = {
   Byfleet: [
@@ -1681,6 +1689,102 @@ async function applyProfileDetails(
   );
 }
 
+function shouldSeedProfilePhoto(record: SyntheticUserRecord): boolean {
+  return record.index % 5 !== 0;
+}
+
+async function setActiveVerifiedProfilePhotoReference(
+  db: SeedDb,
+  userId: number
+): Promise<void> {
+  const rows = await db.query<ProfileMediaLookupRow>(
+    `
+      SELECT mediaId
+      FROM user_media_profile
+      WHERE userId = ?
+        AND mediaCatId = ?
+        AND mediaTypeId = ?
+        AND status = 'V'
+        AND verifiedBy IS NOT NULL
+      ORDER BY slotNo DESC, mediaId DESC
+      LIMIT 1
+    `,
+    [userId, SEEDED_PROFILE_PHOTO_MEDIA_CAT_ID, SEEDED_PROFILE_PHOTO_MEDIA_TYPE_ID]
+  );
+  const mediaId = toPositiveInteger(rows[0]?.mediaId);
+
+  await db.execute("UPDATE user_details SET photoMediaId = ? WHERE userId = ?", [
+    mediaId,
+    userId
+  ]);
+}
+
+async function applySeedProfilePhoto(
+  db: SeedDb,
+  userId: number,
+  record: SyntheticUserRecord
+): Promise<boolean> {
+  await db.execute(
+    `
+      DELETE FROM user_media_profile
+      WHERE userId = ?
+        AND mediaCatId = ?
+        AND mediaTypeId = ?
+        AND fileSuffix = ?
+    `,
+    [
+      userId,
+      SEEDED_PROFILE_PHOTO_MEDIA_CAT_ID,
+      SEEDED_PROFILE_PHOTO_MEDIA_TYPE_ID,
+      SEEDED_PROFILE_PHOTO_FILE_SUFFIX
+    ]
+  );
+
+  if (!shouldSeedProfilePhoto(record)) {
+    await setActiveVerifiedProfilePhotoReference(db, userId);
+    return false;
+  }
+
+  await db.execute(
+    `
+      INSERT INTO user_media_profile (
+        userId,
+        mediaCatId,
+        mediaTypeId,
+        slotNo,
+        fileSuffix,
+        status,
+        verifiedBy
+      ) VALUES (?, ?, ?, ?, ?, 'V', ?)
+    `,
+    [
+      userId,
+      SEEDED_PROFILE_PHOTO_MEDIA_CAT_ID,
+      SEEDED_PROFILE_PHOTO_MEDIA_TYPE_ID,
+      1,
+      SEEDED_PROFILE_PHOTO_FILE_SUFFIX,
+      SEEDED_PROFILE_PHOTO_VERIFIED_BY_USER_ID
+    ]
+  );
+
+  await setActiveVerifiedProfilePhotoReference(db, userId);
+  await db.execute(
+    `
+      UPDATE user_verifications
+      SET profilePhoto = false,
+          outstanding = CASE
+            WHEN profileVideo OR photo_vs_photo_id OR photo OR photoId OR addressId OR dbs OR reference OR groupName OR addSubject OR profileTitle OR about OR qualCert
+            THEN true
+            ELSE false
+          END
+      WHERE userId = ?
+    `,
+    [userId]
+  );
+
+  return true;
+}
+
 async function applySeedAccountVerificationStatus(
   db: SeedDb,
   userId: number
@@ -1775,6 +1879,7 @@ export async function seedTestUsers(db: SeedDb, _config: SeedConfig): Promise<vo
   let totalSkipped = 0;
   let tutorLanguageProfileCount = 0;
   let tutorLanguageRowCount = 0;
+  let seededProfilePhotoCount = 0;
 
   for (const cohort of COHORTS) {
     for (let index = 1; index <= USERS_PER_COHORT; index += 1) {
@@ -1784,6 +1889,9 @@ export async function seedTestUsers(db: SeedDb, _config: SeedConfig): Promise<vo
 
       await applySignupUpsert(db, authResult.userId, countryId, record);
       await applyProfileDetails(db, authResult.userId, record);
+      if (await applySeedProfilePhoto(db, authResult.userId, record)) {
+        seededProfilePhotoCount += 1;
+      }
       await applySeedAccountVerificationStatus(db, authResult.userId);
       if (cohort.accountType === "T") {
         await replaceTutorSubjects(db, authResult.userId, record, tutorSubjectCatalog);
@@ -1844,6 +1952,9 @@ export async function seedTestUsers(db: SeedDb, _config: SeedConfig): Promise<vo
   );
   logInfo(
     `seedTestUsers: seeded ${tutorLanguageRowCount} tutor language rows across ${tutorLanguageProfileCount} tutors.`
+  );
+  logInfo(
+    `seedTestUsers: seeded ${seededProfilePhotoCount} verified profile photos across test users.`
   );
   logInfo(
     `seedTestUsers: seeded tutor finance activity for ${tutorFinanceStats.tutorCount} tutors from ${SEEDED_FINANCE_START_DATE} to ${SEEDED_FINANCE_END_DATE} (${tutorFinanceStats.paymentCount} payments, ${tutorFinanceStats.expenseCount} expenses).`

@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { notFound, redirect } from "next/navigation";
 
+import { DbsCertificateUploadClient } from "@/components/member/profile/dbs-certificate-upload-client";
 import { MediaAuthAddClient } from "@/components/member/profile/media-auth-add-client";
 import { getAuthMediaAddCopy } from "@/lib/member/auth-media-page-copy";
 import {
@@ -47,6 +48,11 @@ export default async function MemberAuthMediaAddPage({
     userId,
     mediaCatSegment as MemberProfileMediaAuthSegment
   );
+
+  if (mediaCatId === mediaCategory.DBS) {
+    return <DbsCertificateUploadClient viewRoute={viewRoute} />;
+  }
+
   const slotLimit = MEDIA_CATEGORY_SLOT_LIMITS[mediaCatId];
 
   if (slotLimit !== null && mediaRows.rows.length >= slotLimit) {

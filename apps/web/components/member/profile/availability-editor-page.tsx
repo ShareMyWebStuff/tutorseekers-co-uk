@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Clock, Info, Pencil, Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
 
 import {
   deleteTutorAvailabilityBlockForSession,
@@ -205,9 +205,13 @@ function buildAvailabilityFormFromBlock(block: TutorAvailabilityBlock): Availabi
 
 function getBookingModeBadge(mode: TutorAvailabilityBookingMode) {
   return mode === "direct" ? (
-    <Badge variant="success">Request bookings</Badge>
+    <Badge className="border border-[#B7E3DC] bg-[#DFF6EF] text-[#0F7F72] hover:bg-[#DFF6EF]">
+      Booking requests allowed
+    </Badge>
   ) : (
-    <Badge variant="warning">Message first</Badge>
+    <Badge className="border border-[#B8D8F4] bg-[#E7F3FF] text-[#2477B8] hover:bg-[#E7F3FF]">
+      Message me first
+    </Badge>
   );
 }
 
@@ -221,7 +225,7 @@ function formatAvailabilityDateRange(startDate: string, endDate: string | null):
 
 function getRuleListLabel(rule: TutorAvailabilityRule): string {
   if (rule.recurrenceType === "weekly") {
-    return "Repeat availability";
+    return "Repeating availability";
   }
 
   if (rule.recurrenceType === "once" || rule.recurrenceType === "daily") {
@@ -283,6 +287,83 @@ function getAvailabilitySummaryDays(weekdays: number[]): string {
   return sorted.map(getWeekdayLabel).join(" / ");
 }
 
+function getRuleDateLine(rule: TutorAvailabilityRule): string {
+  if (rule.recurrenceType === "weekly") {
+    return `Every ${sortWeekdays(rule.weekdays).map(getWeekdayLabel).join(" and ")}`;
+  }
+
+  if (rule.recurrenceType === "daily") {
+    return "Every day";
+  }
+
+  return formatDateOnlyForDisplay(rule.effectiveStartDate);
+}
+
+function getAvailabilityItemDateLine(item: AvailabilityListItem): string {
+  if (item.rule) {
+    return getRuleDateLine(item.rule);
+  }
+
+  if (item.block) {
+    return formatDateOnlyForDisplay(item.block.localDate);
+  }
+
+  return item.title;
+}
+
+function getAvailabilityItemTimeLine(item: AvailabilityListItem): string {
+  if (item.rule) {
+    return `${formatTimeLocalForDisplay(item.rule.startTimeLocal)} - ${formatTimeLocalForDisplay(
+      item.rule.endTimeLocal
+    )}`;
+  }
+
+  if (item.block) {
+    return `${formatTimeLocalForDisplay(item.block.localStartTime)} - ${formatTimeLocalForDisplay(
+      item.block.localEndTime
+    )}`;
+  }
+
+  return item.subtitle;
+}
+
+function getAvailabilityItemRangeLine(item: AvailabilityListItem): string | null {
+  if (!item.rule || item.rule.recurrenceType !== "weekly") {
+    return null;
+  }
+
+  return item.rule.effectiveEndDate
+    ? `${formatDateOnlyForDisplay(item.rule.effectiveStartDate)} - ${formatDateOnlyForDisplay(
+        item.rule.effectiveEndDate
+      )}`
+    : `${formatDateOnlyForDisplay(item.rule.effectiveStartDate)} - No end date`;
+}
+
+function getAvailabilityContactLine(mode: TutorAvailabilityBookingMode): string {
+  return mode === "direct"
+    ? "Students can request a booking for this time"
+    : "Students must message you before arranging this time";
+}
+
+function getAvailabilityItemTheme(item: AvailabilityListItem): {
+  iconClassName: string;
+  icon: "calendar" | "repeat";
+} {
+  const isRepeating = item.rule?.recurrenceType === "weekly";
+
+  if (isRepeating) {
+    return {
+      icon: "repeat",
+      iconClassName: "bg-[#E7F3FF] text-[#2477B8]"
+    };
+  }
+
+  return {
+    icon: "calendar",
+    iconClassName: "bg-[#DFF6EF] text-[#0F9F8F]"
+  };
+}
+
 export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPageProps) {
   const [data, setData] = useState(initialData);
   const [ruleForm, setRuleForm] = useState<RuleFormState>(buildDefaultRuleForm());
@@ -293,6 +374,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
   const [isAvailabilityDialogOpen, setIsAvailabilityDialogOpen] = useState(false);
   const [availabilityStep, setAvailabilityStep] = useState(0);
   const [availabilityDialogError, setAvailabilityDialogError] = useState<string | null>(null);
+  const [availabilityTimeRangeError, setAvailabilityTimeRangeError] = useState<string | null>(null);
   const [availabilityToDelete, setAvailabilityToDelete] = useState<AvailabilityDeleteTarget | null>(
     null
   );
@@ -369,6 +451,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
       };
     });
     setAvailabilityDialogError(null);
+    setAvailabilityTimeRangeError(null);
   }
 
   function openEditRuleDialog(rule: TutorAvailabilityRule) {
@@ -380,6 +463,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
     setAvailabilityForm(buildDefaultAvailabilityForm());
     setAvailabilityStep(0);
     setAvailabilityDialogError(null);
+    setAvailabilityTimeRangeError(null);
   }
 
   function closeAvailabilityDialog() {
@@ -391,6 +475,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
     setAvailabilityForm(buildDefaultAvailabilityForm());
     setAvailabilityStep(0);
     setAvailabilityDialogError(null);
+    setAvailabilityTimeRangeError(null);
     setIsAvailabilityDialogOpen(true);
   }
 
@@ -398,6 +483,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
     setAvailabilityForm(buildAvailabilityFormFromRule(rule));
     setAvailabilityStep(0);
     setAvailabilityDialogError(null);
+    setAvailabilityTimeRangeError(null);
     setIsAvailabilityDialogOpen(true);
   }
 
@@ -405,6 +491,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
     setAvailabilityForm(buildAvailabilityFormFromBlock(block));
     setAvailabilityStep(0);
     setAvailabilityDialogError(null);
+    setAvailabilityTimeRangeError(null);
     setIsAvailabilityDialogOpen(true);
   }
 
@@ -441,6 +528,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
 
   function saveAvailability() {
     setAvailabilityDialogError(null);
+    setAvailabilityTimeRangeError(null);
 
     if (availabilityForm.mode === "repeat" && availabilityForm.weekdays.length === 0) {
       setAvailabilityStep(2);
@@ -562,7 +650,10 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
     return null;
   }
 
-  function validateAvailabilityScheduleStep(): string | null {
+  function validateAvailabilityScheduleStep(): {
+    message: string;
+    target: "date" | "time";
+  } | null {
     if (availabilityForm.mode === "one-off") {
       if (isEditingLegacyBlock) {
         const dateError = validateDateRange(
@@ -571,7 +662,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
           true
         );
         if (dateError) {
-          return dateError;
+          return { message: dateError, target: "date" };
         }
       } else {
         const dateError = validateDateRange(
@@ -580,7 +671,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
           true
         );
         if (dateError) {
-          return dateError;
+          return { message: dateError, target: "date" };
         }
       }
     } else {
@@ -590,28 +681,42 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
         !availabilityForm.noEndDate
       );
       if (dateError) {
-        return dateError;
+        return { message: dateError, target: "date" };
       }
     }
 
-    return validateTimeRange(availabilityForm.startTimeLocal, availabilityForm.endTimeLocal);
+    const timeError = validateTimeRange(
+      availabilityForm.startTimeLocal,
+      availabilityForm.endTimeLocal
+    );
+
+    return timeError ? { message: timeError, target: "time" } : null;
   }
 
   function continueAvailabilityDialog() {
     if (availabilityStep === 0) {
       setAvailabilityDialogError(null);
+      setAvailabilityTimeRangeError(null);
       setAvailabilityStep(1);
       return;
     }
 
     if (availabilityStep === 1) {
-      const message = validateAvailabilityScheduleStep();
-      if (message) {
-        setAvailabilityDialogError(message);
+      const validationError = validateAvailabilityScheduleStep();
+      if (validationError) {
+        if (validationError.target === "time") {
+          setAvailabilityDialogError(null);
+          setAvailabilityTimeRangeError(validationError.message);
+          return;
+        }
+
+        setAvailabilityTimeRangeError(null);
+        setAvailabilityDialogError(validationError.message);
         return;
       }
 
       setAvailabilityDialogError(null);
+      setAvailabilityTimeRangeError(null);
       setAvailabilityStep(2);
       return;
     }
@@ -619,10 +724,12 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
     if (availabilityForm.mode === "repeat" && availabilityStep === 2) {
       if (availabilityForm.weekdays.length === 0) {
         setAvailabilityDialogError("Choose at least one weekday for this repeating availability.");
+        setAvailabilityTimeRangeError(null);
         return;
       }
 
       setAvailabilityDialogError(null);
+      setAvailabilityTimeRangeError(null);
       setAvailabilityStep(3);
     }
   }
@@ -657,6 +764,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                   noEndDate: false
                 }));
                 setAvailabilityDialogError(null);
+                setAvailabilityTimeRangeError(null);
               }}
               disabled={isPending}
             >
@@ -694,6 +802,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                       : current.startDate
                 }));
                 setAvailabilityDialogError(null);
+                setAvailabilityTimeRangeError(null);
               }}
               disabled={isPending || isEditingLegacyBlock}
             >
@@ -756,6 +865,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                           : current.weekdays
                   }));
                   setAvailabilityDialogError(null);
+                  setAvailabilityTimeRangeError(null);
                 }}
                 disabled={isPending}
               />
@@ -774,6 +884,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                     endDate: event.target.value
                   }));
                   setAvailabilityDialogError(null);
+                  setAvailabilityTimeRangeError(null);
                 }}
                 disabled={isPending || isEditingLegacyBlock}
               />
@@ -793,6 +904,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                     startTimeLocal: event.target.value
                   }));
                   setAvailabilityDialogError(null);
+                  setAvailabilityTimeRangeError(null);
                 }}
                 disabled={isPending}
               />
@@ -810,11 +922,18 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                     endTimeLocal: event.target.value
                   }));
                   setAvailabilityDialogError(null);
+                  setAvailabilityTimeRangeError(null);
                 }}
                 disabled={isPending}
               />
             </div>
           </div>
+
+          {availabilityTimeRangeError ? (
+            <p className="rounded-xl border border-[#efc2c2] bg-[#fff1f1] px-4 py-3 text-sm text-[#c62828]">
+              {availabilityTimeRangeError}
+            </p>
+          ) : null}
         </div>
       );
     }
@@ -936,6 +1055,7 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                       startTimeLocal: event.target.value
                     }));
                     setAvailabilityDialogError(null);
+                    setAvailabilityTimeRangeError(null);
                   }}
                   disabled={isPending}
                 />
@@ -953,11 +1073,18 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
                       endTimeLocal: event.target.value
                     }));
                     setAvailabilityDialogError(null);
+                    setAvailabilityTimeRangeError(null);
                   }}
                   disabled={isPending}
                 />
               </div>
             </div>
+
+            {availabilityTimeRangeError ? (
+              <p className="rounded-xl border border-[#efc2c2] bg-[#fff1f1] px-4 py-3 text-sm text-[#c62828]">
+                {availabilityTimeRangeError}
+              </p>
+            ) : null}
           </div>
         </div>
       );
@@ -1131,31 +1258,27 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
         </Alert>
       ) : null}
 
-      <section className="space-y-5 rounded-3xl border border-[#d4dce4] bg-white p-6">
+      <section className="space-y-5 rounded-2xl border border-[#d4dce4] bg-white p-5 shadow-sm md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6d8798]">
-              Tutoring Availability
-            </p>
-            <h2 className="text-2xl font-semibold text-[#1c4966]">Published availability</h2>
+          <div className="space-y-1.5">
+            <h2 className="text-xl font-semibold text-[#082f49]">Your availability</h2>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              Manage one-off and repeating availability in one place, then decide whether learners
-              can request bookings directly or message you first.
+              Manage one-off and repeating availability in one place.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={openCreateAvailabilityDialog} disabled={isPending}>
+            <Button
+              type="button"
+              onClick={openCreateAvailabilityDialog}
+              disabled={isPending}
+              className="h-11 rounded-xl bg-[#ff5722] px-5 font-semibold text-white shadow-[0_10px_22px_rgba(255,87,34,0.24)] hover:bg-[#e64a19]"
+            >
               <Plus className="h-4 w-4" />
               Add Availability
             </Button>
           </div>
         </div>
-
-        <p className="text-sm text-muted-foreground">
-          Use <span className="font-medium text-[#1c4966]">Add Availability</span> to create
-          one-off windows or repeating availability learners can see on your profile.
-        </p>
 
         {availabilityItems.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-[#d4dce4] bg-[#f8fafc] px-6 py-10 text-center">
@@ -1166,78 +1289,120 @@ export function AvailabilityEditorPage({ initialData }: AvailabilityEditorPagePr
             </p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-3xl border border-[#d4dce4] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)]">
-            {availabilityItems.map((item, index) => (
-              <div
-                key={item.key}
-                className={cn(
-                  "flex flex-wrap items-start justify-between gap-4 px-5 py-5",
-                  index > 0 && "border-t border-[#dfe7ef]"
-                )}
-              >
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#6d8798]">
-                      {item.label}
-                    </p>
-                    {getBookingModeBadge(item.bookingMode)}
-                    {item.bookedLessonCount > 0 ? (
-                      <Badge variant="secondary">
-                        {item.bookedLessonCount} booked lesson{item.bookedLessonCount === 1 ? "" : "s"}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className="text-base font-semibold text-[#1c4966]">{item.title}</p>
-                  <p className="text-sm text-muted-foreground">{item.subtitle}</p>
-                </div>
+          <div className="space-y-3">
+            {availabilityItems.map((item) => {
+              const theme = getAvailabilityItemTheme(item);
+              const Icon = theme.icon === "repeat" ? RefreshCw : CalendarDays;
+              const dateRangeLine = getAvailabilityItemRangeLine(item);
 
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      if (item.rule) {
-                        if (item.editMode === "wizard") {
-                          openEditAvailabilityRuleDialog(item.rule);
+              return (
+                <div
+                  key={item.key}
+                  className="flex flex-col gap-4 rounded-2xl border border-[#dfe7ef] bg-white p-4 shadow-[0_8px_24px_rgba(8,47,73,0.04)] md:flex-row md:items-center md:justify-between"
+                >
+                  <div className="flex min-w-0 gap-4">
+                    <div
+                      className={cn(
+                        "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl",
+                        theme.iconClassName
+                      )}
+                    >
+                      <Icon className="h-6 w-6" aria-hidden="true" />
+                    </div>
+
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-semibold text-[#082f49]">{item.label}</h3>
+                        {getBookingModeBadge(item.bookingMode)}
+                        {item.bookedLessonCount > 0 ? (
+                          <Badge variant="secondary">
+                            {item.bookedLessonCount} booked lesson
+                            {item.bookedLessonCount === 1 ? "" : "s"}
+                          </Badge>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-1 text-sm text-[#395a77]">
+                        <p className="flex items-center gap-2">
+                          <CalendarDays className="h-4 w-4 text-[#6d8798]" aria-hidden="true" />
+                          {getAvailabilityItemDateLine(item)}
+                        </p>
+                        <p className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-[#6d8798]" aria-hidden="true" />
+                          {getAvailabilityItemTimeLine(item)}
+                        </p>
+                        {dateRangeLine ? (
+                          <p className="flex items-center gap-2">
+                            <CalendarDays className="h-4 w-4 text-[#6d8798]" aria-hidden="true" />
+                            {dateRangeLine}
+                          </p>
+                        ) : null}
+                        <p className="flex items-center gap-2">
+                          <UserRound className="h-4 w-4 text-[#6d8798]" aria-hidden="true" />
+                          {getAvailabilityContactLine(item.bookingMode)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2 self-start md:self-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 rounded-xl border-[#c8d6e2] bg-white px-4 text-[#0F9F8F] hover:bg-[#e6f4f1] hover:text-[#0b7f73]"
+                      onClick={() => {
+                        if (item.rule) {
+                          if (item.editMode === "wizard") {
+                            openEditAvailabilityRuleDialog(item.rule);
+                            return;
+                          }
+
+                          openEditRuleDialog(item.rule);
                           return;
                         }
 
-                        openEditRuleDialog(item.rule);
-                        return;
-                      }
+                        if (item.block) {
+                          openEditAvailabilityBlockDialog(item.block);
+                        }
+                      }}
+                      disabled={isPending}
+                    >
+                      <Pencil className="h-4 w-4" />
+                      Edit
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10 rounded-xl border-[#efc2c2] bg-white px-4 text-[#d93b3b] hover:bg-[#fff5f5] hover:text-[#b32727]"
+                      onClick={() => {
+                        if (item.rule) {
+                          setAvailabilityToDelete({ kind: "rule", rule: item.rule });
+                          return;
+                        }
 
-                      if (item.block) {
-                        openEditAvailabilityBlockDialog(item.block);
-                      }
-                    }}
-                    disabled={isPending}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="border-[#efc2c2] text-[#a63c3c] hover:bg-[#fff5f5]"
-                    onClick={() => {
-                      if (item.rule) {
-                        setAvailabilityToDelete({ kind: "rule", rule: item.rule });
-                        return;
-                      }
-
-                      if (item.block) {
-                        setAvailabilityToDelete({ kind: "block", block: item.block });
-                      }
-                    }}
-                    disabled={isPending}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Delete
-                  </Button>
+                        if (item.block) {
+                          setAvailabilityToDelete({ kind: "block", block: item.block });
+                        }
+                      }}
+                      disabled={isPending}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Delete
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
+
+        <div className="flex items-start gap-3 rounded-xl border border-[#b7e3dc] bg-[#e6f4f1] px-4 py-3 text-[#1c4966]">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#0F9F8F]" aria-hidden="true" />
+          <p className="text-sm font-medium">
+            Tip: Keep your availability up to date so students can find and book the best times
+            with you.
+          </p>
+        </div>
       </section>
 
       <Dialog

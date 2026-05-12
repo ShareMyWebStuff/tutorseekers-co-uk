@@ -39,6 +39,8 @@ type ExistingReferenceRow = DbRow & {
   referenceId: number | string | null;
 };
 
+const REFERENCE_RESEND_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
 const referenceIdSchema = z.object({
   referenceId: z.preprocess(
     (value) => {
@@ -74,7 +76,11 @@ const saveReferenceRequestSchema = referenceRequestSchema.extend({
 
 function issuePathToRequestField(path: ReadonlyArray<PropertyKey>): keyof z.infer<typeof referenceRequestSchema> | null {
   const first = path[0];
-  return first === "title" || first === "firstName" || first === "lastName" || first === "email"
+  return first === "title" ||
+    first === "firstName" ||
+    first === "lastName" ||
+    first === "email" ||
+    first === "relationship"
     ? first
     : null;
 }
@@ -238,7 +244,10 @@ export async function saveReferenceRequestForSession(
   }
 
   try {
+    let emailChanged = false;
     if (parsed.data.referenceId) {
+      const normalizedEmail = normalizeEmail(parsed.data.email);
+      emailChanged = existingRequest?.email !== normalizedEmail;
       await execute(
         `
           UPDATE user_reference_requested
@@ -247,9 +256,10 @@ export async function saveReferenceRequestForSession(
             firstname = ?,
             lastname = ?,
             email = ?,
-            status = 'N',
-            lastSent = NULL,
-            sentCount = 0,
+            relationship = ?,
+            status = CASE WHEN LOWER(email) <> ? THEN 'N' ELSE status END,
+            lastSent = CASE WHEN LOWER(email) <> ? THEN NULL ELSE lastSent END,
+            sentCount = CASE WHEN LOWER(email) <> ? THEN 0 ELSE sentCount END,
             verifiedBy = NULL
           WHERE userId = ?
             AND referenceId = ?
@@ -258,7 +268,11 @@ export async function saveReferenceRequestForSession(
           parsed.data.title,
           parsed.data.firstName,
           parsed.data.lastName,
-          normalizeEmail(parsed.data.email),
+          normalizedEmail,
+          parsed.data.relationship,
+          normalizedEmail,
+          normalizedEmail,
+          normalizedEmail,
           sessionUserId,
           parsed.data.referenceId
         ]
@@ -277,18 +291,20 @@ export async function saveReferenceRequestForSession(
             firstname,
             lastname,
             email,
+            relationship,
             status,
             lastSent,
             sentCount,
             verifiedBy
-          ) VALUES (?, ?, ?, ?, ?, 'N', NULL, 0, NULL)
+          ) VALUES (?, ?, ?, ?, ?, ?, 'N', NULL, 0, NULL)
         `,
         [
           sessionUserId,
           parsed.data.title,
           parsed.data.firstName,
           parsed.data.lastName,
-          normalizeEmail(parsed.data.email)
+          normalizeEmail(parsed.data.email),
+          parsed.data.relationship
         ]
       );
     }
@@ -299,7 +315,9 @@ export async function saveReferenceRequestForSession(
       ok: true,
       progress: await revalidateReferencePaths(sessionUserId),
       message: parsed.data.referenceId
-        ? "Referee details updated. Send the request again when you are ready."
+        ? emailChanged
+          ? "Referee email updated. You can send the request again when you are ready."
+          : "Referee details updated."
         : "Referee details saved."
     };
   } catch (error) {
@@ -404,6 +422,16 @@ export async function sendReferenceRequestForSession(
       progress: await getReferenceProgress(sessionUserId),
       message: "This reference has already been completed."
     };
+  }
+
+  if (existingRequest.sentCount > 0 && existingRequest.lastSentAt) {
+    const lastSentTime = new Date(existingRequest.lastSentAt).getTime();
+    if (!Number.isNaN(lastSentTime) && Date.now() - lastSentTime < REFERENCE_RESEND_COOLDOWN_MS) {
+      return {
+        ok: false,
+        message: "You can resend this reference request once per day."
+      };
+    }
   }
 
   const publicContext = await getPublicReferenceRequestContext(parsed.data.referenceId);

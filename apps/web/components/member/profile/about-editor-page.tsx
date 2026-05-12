@@ -19,6 +19,11 @@ type AboutEditorPageProps = {
   showAdminErrors: boolean;
   showTeachingSections?: boolean;
   aboutYouPlaceholder?: string;
+  wideLayout?: boolean;
+  tutorLayout?: boolean;
+  parentStudentLayout?: boolean;
+  backHref?: string;
+  backLabel?: string;
 };
 
 type BackButtonState = {
@@ -34,12 +39,18 @@ export function AboutEditorPage({
   adminErrors,
   showAdminErrors,
   showTeachingSections,
-  aboutYouPlaceholder
+  aboutYouPlaceholder,
+  wideLayout,
+  tutorLayout,
+  parentStudentLayout,
+  backHref,
+  backLabel
 }: AboutEditorPageProps) {
   const router = useRouter();
   const profileRoute = useMemo(() => memberProfileRoute(userId), [userId]);
+  const backRoute = backHref ?? profileRoute;
   const backActionRef = useRef<() => void>(() => {
-    router.push(profileRoute);
+    router.push(backRoute);
   });
   const [isBackDisabled, setIsBackDisabled] = useState(false);
 
@@ -51,7 +62,7 @@ export function AboutEditorPage({
   return (
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
-        <div className="mx-auto w-full max-w-[920px]">
+        <div className={wideLayout ? "w-full" : "mx-auto w-full max-w-[920px]"}>
           <Button
             type="button"
             variant="outline"
@@ -60,17 +71,17 @@ export function AboutEditorPage({
             disabled={isBackDisabled}
           >
             <FaArrowLeft className="h-4 w-4" />
-            Back to Profile
+            {backLabel ?? "Back to Profile"}
           </Button>
         </div>
 
-        <Card className="mx-auto w-full max-w-[920px] border-[#d4dce4] bg-card shadow-sm">
-          <CardHeader className="space-y-2 text-center">
-            <CardTitle className="text-2xl text-[#1c4966] md:text-3xl">{title}</CardTitle>
-            <p className="text-sm text-muted-foreground">{description}</p>
-          </CardHeader>
+        {parentStudentLayout || tutorLayout ? (
+          <div className="w-full">
+            <header className={tutorLayout ? "sr-only" : "space-y-2"}>
+              <h1 className="text-3xl font-semibold text-[#102F45] md:text-4xl">{title}</h1>
+              <p className="text-sm text-[#31536A]">{description}</p>
+            </header>
 
-          <CardContent>
             <AboutEditForm
               userId={userId}
               initialValues={initialValues}
@@ -78,10 +89,39 @@ export function AboutEditorPage({
               showAdminErrors={showAdminErrors}
               showTeachingSections={showTeachingSections}
               aboutYouPlaceholder={aboutYouPlaceholder}
+              backHref={backHref}
+              parentStudentLayout={parentStudentLayout}
+              tutorLayout={tutorLayout}
               onBackButtonStateChange={handleBackButtonStateChange}
             />
-          </CardContent>
-        </Card>
+          </div>
+        ) : (
+          <Card
+            className={
+              wideLayout
+                ? "w-full border-[#d4dce4] bg-card shadow-sm"
+                : "mx-auto w-full max-w-[920px] border-[#d4dce4] bg-card shadow-sm"
+            }
+          >
+            <CardHeader className="space-y-2 text-center">
+              <CardTitle className="text-2xl text-[#1c4966] md:text-3xl">{title}</CardTitle>
+              <p className="text-sm text-muted-foreground">{description}</p>
+            </CardHeader>
+
+            <CardContent>
+              <AboutEditForm
+                userId={userId}
+                initialValues={initialValues}
+                adminErrors={adminErrors}
+                showAdminErrors={showAdminErrors}
+                showTeachingSections={showTeachingSections}
+                aboutYouPlaceholder={aboutYouPlaceholder}
+                backHref={backHref}
+                onBackButtonStateChange={handleBackButtonStateChange}
+              />
+            </CardContent>
+          </Card>
+        )}
       </section>
     </main>
   );

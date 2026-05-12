@@ -26,17 +26,33 @@ export type TutorProfileModerationReasonCode =
   | "unprofessional_tone"
   | "other";
 
+export type TutorProfileModerationHighlight = {
+  quote: string;
+  reason: string;
+  suggestion?: string;
+};
+
 export type TutorProfileModerationDecision = {
   section: TutorProfileModerationSection;
   decision: "approved" | "rejected";
   reasonCode: TutorProfileModerationReasonCode;
   message: string;
+  highlights: TutorProfileModerationHighlight[];
   confidence: number;
 };
 
 export type TutorProfileModerationInput = {
   section: TutorProfileModerationSection;
   text: string;
+};
+
+export type TutorProfileRewriteInput = {
+  section: TutorProfileModerationSection;
+  text: string;
+  feedback?: {
+    message: string;
+    highlights: TutorProfileModerationHighlight[];
+  };
 };
 
 export type TutorProfileModerationBatchResult =
@@ -50,6 +66,16 @@ export type TutorProfileModerationBatchResult =
       reason: string;
     };
 
+export type TutorProfileRewriteResult =
+  | {
+      status: "completed";
+      rewrittenText: string;
+    }
+  | {
+      status: "skipped" | "failed";
+      reason: string;
+    };
+
 const rawModerationResponseSchema = z.object({
   results: z.array(
     z.object({
@@ -57,9 +83,24 @@ const rawModerationResponseSchema = z.object({
       decision: z.enum(["approved", "rejected"]),
       reasonCode: z.string().trim().min(1).max(64),
       message: z.string().trim().max(500).default(""),
+      highlights: z
+        .array(
+          z.object({
+            quote: z.string().trim().min(1).max(500),
+            reason: z.string().trim().min(1).max(500),
+            suggestion: z.string().trim().max(500).optional()
+          })
+        )
+        .max(4)
+        .default([]),
       confidence: z.number().min(0).max(1)
     })
   )
+});
+
+const rawRewriteResponseSchema = z.object({
+  section: tutorProfileModerationSectionSchema,
+  rewrittenText: z.string().trim().min(1).max(5000)
 });
 
 const clientCache = new Map<string, BedrockRuntimeClient>();
@@ -174,7 +215,46 @@ function normalizeDecisionMessage(
     return trimmed.length > 0 ? trimmed : "Approved.";
   }
 
+  if (section !== "profileTitle" && trimmed.length > 0) {
+    return trimmed;
+  }
+
   return getDefaultRejectedMessage(section, reasonCode);
+}
+
+function normalizeHighlights(
+  decision: "approved" | "rejected",
+  rawHighlights: Array<{
+    quote: string;
+    reason: string;
+    suggestion?: string;
+  }>
+): TutorProfileModerationHighlight[] {
+  if (decision === "approved") {
+    return [];
+  }
+
+  return rawHighlights
+    .map((highlight) => {
+      const quote = normalizeWhitespace(highlight.quote);
+      const reason = normalizeWhitespace(highlight.reason);
+      const suggestion =
+        typeof highlight.suggestion === "string"
+          ? normalizeWhitespace(highlight.suggestion)
+          : "";
+
+      if (quote.length === 0 || reason.length === 0) {
+        return null;
+      }
+
+      return {
+        quote,
+        reason,
+        ...(suggestion.length > 0 ? { suggestion } : {})
+      };
+    })
+    .filter((highlight): highlight is TutorProfileModerationHighlight => highlight !== null)
+    .slice(0, 4);
 }
 
 function buildSystemPrompt(): string {
@@ -200,10 +280,14 @@ return [
   "- about: a concise summary about the tutor, the learners they help, and their strengths.",
   "- teachingExperience: tutoring or teaching experience, roles, subjects, schools, qualifications in practice, and years taught.",
   "- teachingMethods: how lessons are structured, adapted, explained, practised, and reviewed.",
+  "For rejected profileTitle, about, teachingExperience, or teachingMethods sections, include highlights that help the tutor understand what to change when a specific phrase caused the rejection.",
+  "Each highlight must quote a short exact phrase or sentence from the submitted text and explain why it failed the section rules.",
+  "When the issue is wrong_section, suggest the better section if there is one.",
+  "Do not include highlights for approved sections.",
   "Be reasonably tolerant of natural writing style, short fragments, and plain English.",
   "Return JSON only with no markdown fences and no extra commentary.",
   "JSON schema:",
-  "{\"results\":[{\"section\":\"profileTitle|about|teachingExperience|teachingMethods\",\"decision\":\"approved|rejected\",\"reasonCode\":\"approved|unsafe_content|spam_or_nonsense|wrong_section|title_too_long|unprofessional_tone\",\"message\":\"short plain-English explanation\",\"confidence\":0.0}]}",
+  "{\"results\":[{\"section\":\"profileTitle|about|teachingExperience|teachingMethods\",\"decision\":\"approved|rejected\",\"reasonCode\":\"approved|unsafe_content|spam_or_nonsense|wrong_section|title_too_long|unprofessional_tone\",\"message\":\"short plain-English explanation\",\"highlights\":[{\"quote\":\"short exact quote from submitted text\",\"reason\":\"why this phrase caused the rejection\",\"suggestion\":\"optional short suggestion\"}],\"confidence\":0.0}]}",
   "Examples for profileTitle:",
   "- \"Karate Tutor\" => approved",
   "- \"Karate tutor - I teach self defense in a friendly environment\" => approved",
@@ -229,6 +313,47 @@ function buildUserPrompt(inputs: TutorProfileModerationInput[]): string {
   );
 }
 
+function getSectionInstruction(section: TutorProfileRewriteInput["section"]): string {
+  switch (section) {
+    case "profileTitle":
+      return "Rewrite this as a short tutor profile headline. Keep it professional, specific, concise, and suitable for families. Do not include contact details, prices, discounts, guarantees, or full-sentence promotional wording.";
+    case "about":
+      return "Rewrite this as an About me section: a concise summary about the tutor, the learners they help, and their strengths.";
+    case "teachingExperience":
+      return "Rewrite this as a My teaching experience section: focus on tutoring or teaching experience, roles, subjects, schools, qualifications in practice, age groups, and years taught if stated.";
+    case "teachingMethods":
+      return "Rewrite this as a How I teach section: focus on how lessons are structured, adapted, explained, practised, and reviewed.";
+  }
+}
+
+function buildRewriteSystemPrompt(): string {
+  return [
+    "You help tutors rewrite TutorSeekers profile sections so they fit the correct section rules.",
+    "Use UK English. Use first person for body sections, but keep profileTitle as a short headline rather than a first-person sentence.",
+    "Preserve the tutor's factual meaning, voice, subjects, qualifications, and experience where relevant.",
+    "Do not invent qualifications, years of experience, awards, guarantees, outcomes, prices, contact details, or claims.",
+    "If information belongs in another section, omit or reframe it so the rewritten text fits the requested section.",
+    "Keep the result professional, friendly, clear, and suitable for families.",
+    "Return JSON only with no markdown fences and no extra commentary.",
+    "JSON schema:",
+    "{\"section\":\"profileTitle|about|teachingExperience|teachingMethods\",\"rewrittenText\":\"rewritten section text only\"}"
+  ].join("\n");
+}
+
+function buildRewriteUserPrompt(input: TutorProfileRewriteInput): string {
+  return JSON.stringify(
+    {
+      task: "Rewrite tutor profile section",
+      section: input.section,
+      instruction: getSectionInstruction(input.section),
+      originalText: input.text,
+      rejectionFeedback: input.feedback ?? null
+    },
+    null,
+    2
+  );
+}
+
 function normalizeCompletedResults(
   inputs: TutorProfileModerationInput[],
   parsed: z.infer<typeof rawModerationResponseSchema>
@@ -243,6 +368,7 @@ function normalizeCompletedResults(
         decision: "rejected",
         reasonCode: "other",
         message: getDefaultRejectedMessage(input.section, "other"),
+        highlights: [],
         confidence: 0
       };
     }
@@ -259,6 +385,7 @@ function normalizeCompletedResults(
         reasonCode,
         rawResult.message
       ),
+      highlights: normalizeHighlights(rawResult.decision, rawResult.highlights),
       confidence: Number.isFinite(rawResult.confidence)
         ? Math.max(0, Math.min(1, rawResult.confidence))
         : 0
@@ -317,6 +444,59 @@ export async function moderateTutorProfileContent(
       status: "failed",
       reason: error instanceof Error ? error.message : "Unknown Bedrock moderation error.",
       results: []
+    };
+  }
+}
+
+export async function rewriteTutorProfileContent(
+  input: TutorProfileRewriteInput
+): Promise<TutorProfileRewriteResult> {
+  try {
+    const env = getBedrockModerationEnv();
+    if (!env.enabled || !env.region || !env.modelId) {
+      return {
+        status: "skipped",
+        reason: "Bedrock moderation is not configured."
+      };
+    }
+
+    const client = getClient(env.region);
+    const response = await client.send(
+      new ConverseCommand({
+        modelId: env.modelId,
+        system: [{ text: buildRewriteSystemPrompt() }],
+        messages: [
+          {
+            role: "user",
+            content: [{ text: buildRewriteUserPrompt(input) }]
+          }
+        ],
+        inferenceConfig: {
+          maxTokens: 900,
+          temperature: 0.2
+        }
+      })
+    );
+
+    const rawText = stripCodeFence(extractResponseText(response));
+    const parsed = rawRewriteResponseSchema.parse(JSON.parse(rawText));
+
+    if (parsed.section !== input.section) {
+      return {
+        status: "failed",
+        reason: "The rewrite response did not match the requested section."
+      };
+    }
+
+    return {
+      status: "completed",
+      rewrittenText: parsed.rewrittenText
+    };
+  } catch (error) {
+    console.error("[moderation] tutor profile rewrite failed", error);
+    return {
+      status: "failed",
+      reason: error instanceof Error ? error.message : "Unknown Bedrock rewrite error."
     };
   }
 }

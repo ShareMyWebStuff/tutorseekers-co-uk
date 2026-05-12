@@ -9,6 +9,7 @@ import {
 } from "@/src/lib/uploads/presign";
 import {
   mediaCategory,
+  mediaType,
   type MediaCategoryId
 } from "@/lib/member/media-constants";
 import {
@@ -61,6 +62,15 @@ export async function createMediaUploadSignedUrl(
 export async function createMediaDownloadSignedUrl(
   input: MediaObjectPathInput & { expiresInSeconds?: number }
 ): Promise<string> {
+  if (
+    input.mediaCatId === mediaCategory.PROFILE_PHOTO &&
+    input.mediaTypeId === mediaType.PROFILE_PHOTO &&
+    input.fileSuffix === "seed"
+  ) {
+    const variant = String((input.userId % 10) + 1).padStart(2, "0");
+    return `/seed-profile-photos/${variant}.png`;
+  }
+
   const bucket = resolveMediaBucketName(input.mediaCatId);
   const key = buildMediaObjectKey(input);
   return getPresignedGetUrl(bucket, key, input.expiresInSeconds ?? 900);

@@ -57,14 +57,21 @@ export default async function ProfileAvailabilityPage({
   const activityCenterHref = memberActivityCenterRoute(sessionMember.userId);
   const returnTo = readSearchParamValue(resolvedSearchParams.returnTo);
   const showActivityCenterBackLink = returnTo === activityCenterHref;
+  const showProfileTipsBackLink = returnTo === "/member/profile-visits/profile-tips";
 
   return (
     <EditPageShell
       userId={sessionMember.userId}
       title="Tutoring Availability"
-      description="Manage your recurring teaching hours and one-off extra availability."
-      backHref={showActivityCenterBackLink ? activityCenterHref : undefined}
-      backLabel={showActivityCenterBackLink ? "Back to Activity Centre" : undefined}
+      description="Add the times you are available for tutoring. Choose whether students can request a booking or message you first."
+      backHref={showActivityCenterBackLink || showProfileTipsBackLink ? returnTo : undefined}
+      backLabel={
+        showActivityCenterBackLink
+          ? "Back to Activity Centre"
+          : showProfileTipsBackLink
+            ? "Back to Profile Tips"
+            : undefined
+      }
     >
       <AvailabilityEditorPage initialData={editorData} />
     </EditPageShell>

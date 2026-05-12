@@ -8,7 +8,7 @@
         "start": "node ./scripts/run-next.mjs start",
         "lint": "eslint .",
         "typecheck": "tsc --noEmit",
-        "test:media": "tsc --module commonjs --target es2022 --outDir .tmp-media-tests ./lib/member/media-utils.test.ts ./lib/member/media-constants.ts ./lib/member/media-validation.ts ./lib/member/media-storage-key.ts && node --test ./.tmp-media-tests/media-utils.test.js && node -e \"require('node:fs').rmSync('.tmp-media-tests', { recursive: true, force: true })\""
+        "test:media": "tsc --module commonjs --target es2022 --outDir .tmp-media-tests ./lib/member/media-utils.test.ts ./lib/member/media-constants.ts ./lib/member/media-validation.ts ./lib/member/media-storage-key.ts ./lib/member/dbs-certificate-utils.ts && node --test ./.tmp-media-tests/media-utils.test.js && node -e \"require('node:fs').rmSync('.tmp-media-tests', { recursive: true, force: true })\""
     },
     "dependencies": {
         "@acme/db": "0.0.0",

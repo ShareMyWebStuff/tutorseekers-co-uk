@@ -32,6 +32,10 @@ export function memberActivityCenterRoute(userId: number | string): string {
   return `/member/${encodeURIComponent(stringifyUserId(userId))}/activity-center`;
 }
 
+export function memberPersonalInfoRoute(userId: number | string): string {
+  return `/member/${encodeURIComponent(stringifyUserId(userId))}/personal-info`;
+}
+
 export function memberVerificationRoute(userId: number | string): string {
   return `/member/${encodeURIComponent(stringifyUserId(userId))}/verification`;
 }

@@ -173,13 +173,19 @@ function TutorNoCommissionSection() {
                   <span className="text-muted-foreground">Lesson fee</span>
                   <span className="font-semibold text-foreground">£50.00</span>
                 </div>
-                <div className="flex items-center justify-between gap-4 border-b border-[#F05A28]/30 pb-5">
+                <div className="flex items-center justify-between gap-4">
                   <span className="text-muted-foreground">Platform commission (30%)</span>
                   <span className="font-semibold text-[#F05A28]">- £15.00</span>
                 </div>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="font-semibold text-[#F05A28]">You receive</span>
-                  <span className="text-xl font-semibold text-[#F05A28]">£35.00</span>
+                  <span className="text-muted-foreground">Stripe fees</span>
+                  <span className="font-semibold text-foreground">£0.00</span>
+                </div>
+                <div className="rounded-xl bg-[#FFF0E8] px-4 py-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="font-semibold text-[#F05A28]">You receive</span>
+                    <span className="text-xl font-semibold text-[#F05A28]">£35.00</span>
+                  </div>
                 </div>
               </div>
             </CardContent>

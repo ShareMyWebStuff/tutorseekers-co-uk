@@ -31,6 +31,8 @@ type DeleteLanguageInput = {
   languageId: number;
 };
 
+type UpdateLanguageInput = LanguageDraftValues;
+
 const deleteLanguageSchema = z.object({
   languageId: z.number().int().positive()
 });
@@ -174,6 +176,76 @@ export async function deleteUserLanguageForSession(
     return {
       ok: false,
       message: "Unable to delete language right now. Please try again."
+    };
+  }
+
+  const languages = await getUserLanguagesForMember(sessionUserId);
+  return {
+    ok: true,
+    languages
+  };
+}
+
+export async function updateUserLanguageForSession(
+  payload: UpdateLanguageInput
+): Promise<LanguageMutationResult> {
+  const sessionUserId = await ensureSessionUserId();
+  if (!sessionUserId) {
+    return {
+      ok: false,
+      message: "You must be signed in to update languages."
+    };
+  }
+
+  const parsed = addLanguageDraftSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Please select language and proficiency values.",
+      fieldErrors: mapZodIssuesToFieldErrors(parsed.error.issues)
+    };
+  }
+
+  const existingRows = await query<ExistsRow>(
+    `
+      SELECT 1 AS hasLanguage
+      FROM user_language
+      WHERE userId = ? AND languageId = ?
+      LIMIT 1
+    `,
+    [sessionUserId, parsed.data.languageId]
+  );
+
+  if (existingRows.length === 0) {
+    return {
+      ok: false,
+      message: "That language is no longer on your profile."
+    };
+  }
+
+  try {
+    await execute(
+      `
+        UPDATE user_language
+        SET
+          spokenProficiencyId = ?,
+          writtenProficiencyId = ?,
+          native = ?
+        WHERE userId = ? AND languageId = ?
+      `,
+      [
+        parsed.data.spokenProficiencyId,
+        parsed.data.writtenProficiencyId,
+        parsed.data.native === "yes" ? 1 : 0,
+        sessionUserId,
+        parsed.data.languageId
+      ]
+    );
+  } catch (error) {
+    console.error("[languages] failed to update language", error);
+    return {
+      ok: false,
+      message: "Unable to update language right now. Please try again."
     };
   }
 

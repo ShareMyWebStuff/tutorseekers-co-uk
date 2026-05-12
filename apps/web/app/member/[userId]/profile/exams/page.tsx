@@ -19,7 +19,7 @@ import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type ProfileExamsPageProps = {
   params: Promise<{ userId: string }>;
-  searchParams: Promise<{ certificateId?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 const EMPTY_INITIAL_DATA: ExamsEditorInitialData = {
@@ -33,12 +33,27 @@ const EMPTY_INITIAL_DATA: ExamsEditorInitialData = {
   exams: [{ examId: null, subject: "", grade: "" }]
 };
 
+function readSearchParamValue(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    const first = value.find((item) => typeof item === "string" && item.trim().length > 0);
+    return first ? first.trim() : null;
+  }
+
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+
+  return null;
+}
+
 export default async function ProfileExamsPage({
   params,
   searchParams
 }: ProfileExamsPageProps) {
   const { userId: rawUserId } = await params;
-  const { certificateId: rawCertificateId } = await searchParams;
+  const resolvedSearchParams = await searchParams;
+  const rawCertificateId = readSearchParamValue(resolvedSearchParams.certificateId);
+  const returnTo = readSearchParamValue(resolvedSearchParams.returnTo);
 
   const sessionMember = await getSessionMemberContext();
   if (!sessionMember) {
@@ -57,7 +72,13 @@ export default async function ProfileExamsPage({
 
   const certificateId = sanitizePositiveInteger(rawCertificateId);
   if (!certificateId) {
-    return <ExamsEditorPage userId={sessionMember.userId} initialData={EMPTY_INITIAL_DATA} />;
+    return (
+      <ExamsEditorPage
+        userId={sessionMember.userId}
+        initialData={EMPTY_INITIAL_DATA}
+        returnTo={returnTo}
+      />
+    );
   }
 
   const editorData = await getQualificationEditorData(sessionMember.userId, certificateId);
@@ -81,7 +102,7 @@ export default async function ProfileExamsPage({
             ? editorData.exams
             : [{ examId: null, subject: "", grade: "" }]
       }}
+      returnTo={returnTo}
     />
   );
 }
-

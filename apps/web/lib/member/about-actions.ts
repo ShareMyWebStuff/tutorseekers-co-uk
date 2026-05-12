@@ -8,10 +8,15 @@ import { getMemberRoleFlags } from "@/lib/member/account-type";
 import {
   aboutFormSchema,
   type AboutFormErrors,
+  type AboutFormRejection,
   type AboutFormField,
   type AboutFormValues
 } from "@/lib/member/about-schema";
-import { moderateTutorProfileContent } from "@/lib/moderation/tutor-profile-moderation";
+import {
+  moderateTutorProfileContent,
+  rewriteTutorProfileContent,
+  type TutorProfileModerationDecision
+} from "@/lib/moderation/tutor-profile-moderation";
 import { memberProfileRoute, memberProfileSectionRoute } from "@/lib/member/profile-routes";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
@@ -35,6 +40,16 @@ type DiscardAboutChangesResult =
       message: string;
     };
 
+type SuggestAboutRewriteResult =
+  | {
+      ok: true;
+      rewrittenText: string;
+    }
+  | {
+      ok: false;
+      message: string;
+    };
+
 type ProcedureNotFoundError = Error & {
   code?: string;
 };
@@ -49,6 +64,25 @@ const SAVE_PROCEDURE_CANDIDATES = [
   "sp_user_about_save",
   "spUserAboutSave"
 ] as const;
+
+const aboutRewriteSchema = z.object({
+  field: z.enum(["aboutYou", "experience", "methods"]),
+  text: z.string().trim().min(1, "Enter some text before requesting a rewrite.").max(5000),
+  feedback: z
+    .object({
+      message: z.string().trim().max(500),
+      highlights: z
+        .array(
+          z.object({
+            quote: z.string().trim().max(500),
+            reason: z.string().trim().max(500),
+            suggestion: z.string().trim().max(500).optional()
+          })
+        )
+        .max(4)
+    })
+    .optional()
+});
 
 function issuePathToFieldName(path: ReadonlyArray<PropertyKey>): AboutFormField | null {
   const first = path[0];
@@ -70,6 +104,19 @@ function mapZodIssuesToFieldErrors(issues: z.ZodIssue[]): AboutFormErrors {
   return fieldErrors;
 }
 
+function moderationDecisionToRejection(
+  result: TutorProfileModerationDecision
+): AboutFormRejection {
+  return {
+    message: result.message,
+    highlights: result.highlights.map((highlight) => ({
+      quote: highlight.quote,
+      reason: highlight.reason,
+      suggestion: highlight.suggestion
+    }))
+  };
+}
+
 function isProcedureNotFoundError(error: unknown): boolean {
   if (!(error instanceof Error)) {
     return false;
@@ -89,6 +136,20 @@ function valuesMatch(left: AboutFormValues, right: AboutFormValues): boolean {
     left.experience === right.experience &&
     left.methods === right.methods
   );
+}
+
+function aboutFieldToModerationSection(
+  field: AboutFormField
+): "about" | "teachingExperience" | "teachingMethods" {
+  if (field === "experience") {
+    return "teachingExperience";
+  }
+
+  if (field === "methods") {
+    return "teachingMethods";
+  }
+
+  return "about";
 }
 
 async function getApprovedAboutValues(userId: number): Promise<AboutFormValues> {
@@ -122,6 +183,27 @@ async function callSaveProcedure(
     values.experience,
     values.methods
   ]);
+}
+
+async function saveAboutForAdminReview(userId: number, values: AboutFormValues): Promise<void> {
+  let lastError: unknown = null;
+
+  for (const procedureName of SAVE_PROCEDURE_CANDIDATES) {
+    try {
+      await callSaveProcedure(procedureName, userId, values);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (isProcedureNotFoundError(error)) {
+        continue;
+      }
+
+      throw error;
+    }
+  }
+
+  console.error("[about] save procedure not found for admin review", lastError);
+  throw new Error("Unable to save your changes for admin review right now.");
 }
 
 async function saveAboutWithoutVerification(userId: number, values: AboutFormValues): Promise<void> {
@@ -182,6 +264,97 @@ export async function discardAboutChanges(): Promise<DiscardAboutChangesResult> 
     return {
       ok: false,
       message: "Unable to discard your changes right now. Please try again."
+    };
+  }
+}
+
+export async function suggestAboutRewrite(rawInput: unknown): Promise<SuggestAboutRewriteResult> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    return {
+      ok: false,
+      message: "You must be signed in to request a rewrite."
+    };
+  }
+
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  if (roleFlags.isParentOrStudent) {
+    return {
+      ok: false,
+      message: "Rewrite suggestions are only available for tutor profiles."
+    };
+  }
+
+  const parsed = aboutRewriteSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Enter some text before requesting a rewrite."
+    };
+  }
+
+  const result = await rewriteTutorProfileContent({
+    section: aboutFieldToModerationSection(parsed.data.field),
+    text: parsed.data.text,
+    feedback: parsed.data.feedback
+  });
+
+  if (result.status !== "completed") {
+    return {
+      ok: false,
+      message:
+        "Unable to suggest a rewrite right now. You can edit the section yourself or send it to admin review."
+    };
+  }
+
+  return {
+    ok: true,
+    rewrittenText: result.rewrittenText
+  };
+}
+
+export async function submitAboutForAdminReview(
+  rawInput: AboutFormValues
+): Promise<SaveAboutResult> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    return {
+      ok: false,
+      message: "You must be signed in to send your profile for review."
+    };
+  }
+
+  const parsed = aboutFormSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Please correct the highlighted fields.",
+      fieldErrors: mapZodIssuesToFieldErrors(parsed.error.issues)
+    };
+  }
+
+  const values = parsed.data;
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+
+  try {
+    if (roleFlags.isParentOrStudent) {
+      await saveAboutWithoutVerification(sessionMember.userId, values);
+    } else {
+      await saveAboutForAdminReview(sessionMember.userId, values);
+    }
+
+    revalidatePath(memberProfileRoute(sessionMember.userId));
+    revalidatePath(memberProfileSectionRoute(sessionMember.userId, "about"));
+
+    return {
+      ok: true,
+      values
+    };
+  } catch (error) {
+    console.error("[about] failed to submit for admin review", error);
+    return {
+      ok: false,
+      message: "Unable to send your changes for admin review right now. Please try again."
     };
   }
 }
@@ -279,17 +452,17 @@ export async function saveAboutValues(
       }
 
       if (result.section === "about") {
-        fieldErrors.aboutYou = result.message;
+        fieldErrors.aboutYou = moderationDecisionToRejection(result);
         continue;
       }
 
       if (result.section === "teachingExperience") {
-        fieldErrors.experience = result.message;
+        fieldErrors.experience = moderationDecisionToRejection(result);
         continue;
       }
 
       if (result.section === "teachingMethods") {
-        fieldErrors.methods = result.message;
+        fieldErrors.methods = moderationDecisionToRejection(result);
       }
     }
 

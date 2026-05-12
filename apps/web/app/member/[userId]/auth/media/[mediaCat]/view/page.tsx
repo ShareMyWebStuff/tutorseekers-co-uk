@@ -3,8 +3,10 @@ export const dynamic = "force-dynamic";
 
 import { notFound, redirect } from "next/navigation";
 
+import { DbsCertificateViewClient } from "@/components/member/profile/dbs-certificate-view-client";
 import { MediaAuthViewClient } from "@/components/member/profile/media-auth-view-client";
 import { getAuthMediaPageCopy } from "@/lib/member/auth-media-page-copy";
+import { getTutorDbsCertificates } from "@/lib/member/dbs-certificate-service";
 import { AUTH_MEDIA_CAT_SEGMENTS, mediaCategory } from "@/lib/member/media-constants";
 import { requireTutorVerificationRouteAccess } from "@/lib/member/media-route-guard";
 import {
@@ -33,6 +35,17 @@ export default async function MemberAuthMediaViewPage({
 
   if (mediaCatId === mediaCategory.REFERENCES) {
     redirect(memberVerificationReferencesRoute(userId));
+  }
+
+  if (mediaCatId === mediaCategory.DBS) {
+    const certificates = await getTutorDbsCertificates(userId);
+    return (
+      <DbsCertificateViewClient
+        certificates={certificates}
+        addRoute={memberAuthMediaAddRoute(userId, "dbs")}
+        backHref={memberVerificationRoute(userId)}
+      />
+    );
   }
 
   const pageCopy = getAuthMediaPageCopy(mediaCatId);

@@ -155,11 +155,48 @@ export const profileOverviewParentStudentFormSchema = z.object({
   countryId: countryIdSchema
 });
 
+export const personalInfoFormSchema = profileOverviewFormSchema.pick({
+  preferredName: true,
+  title: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
+  mobile: true,
+  address1: true,
+  address2: true,
+  town: true,
+  county: true,
+  postcode: true,
+  countryId: true
+});
+
 export type ProfileOverviewFormValues = z.infer<typeof profileOverviewFormSchema>;
 export type ProfileOverviewParentStudentFormValues = z.infer<
   typeof profileOverviewParentStudentFormSchema
 >;
+export type PersonalInfoFormValues = z.infer<typeof personalInfoFormSchema>;
 export type ProfileOverviewFormField = keyof ProfileOverviewFormValues;
 export type ProfileOverviewFormErrors = Partial<
   Record<ProfileOverviewFormField, string>
 >;
+export type PersonalInfoFormField = keyof PersonalInfoFormValues;
+export type PersonalInfoFormErrors = Partial<Record<PersonalInfoFormField, string>>;
+
+export function toPersonalInfoFormValues(
+  values: ProfileOverviewFormValues
+): PersonalInfoFormValues {
+  return {
+    preferredName: values.preferredName,
+    title: values.title,
+    firstName: values.firstName,
+    lastName: values.lastName,
+    phone: values.phone,
+    mobile: values.mobile,
+    address1: values.address1,
+    address2: values.address2,
+    town: values.town,
+    county: values.county,
+    postcode: values.postcode,
+    countryId: values.countryId
+  };
+}

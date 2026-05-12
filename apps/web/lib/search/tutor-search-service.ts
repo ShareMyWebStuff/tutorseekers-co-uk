@@ -123,6 +123,7 @@ export type TutorSearchCardData = {
   locationLabel: string;
   isNew: boolean;
   isFavourite: boolean;
+  canFavourite: boolean;
   rating: number;
   reviewCount: number;
   lastOnlineLabel: string;
@@ -926,6 +927,7 @@ export async function getTutorSearchPageData(
         locationLabel: buildLocationLabel(row),
         isNew: (toNumber(row.memberDays) ?? 999) < 30,
         isFavourite: favouriteTutorUserIds.has(userId),
+        canFavourite: sessionMember?.userId !== userId,
         rating: toNumber(row.avgRating) ?? 0,
         reviewCount: toPositiveInteger(row.noRatings) ?? 0,
         lastOnlineLabel: formatLastOnlineLabel(row.lastOnlineMinutes),

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-export const ABOUT_YOU_MAX = 2000;
-export const EXPERIENCE_MAX = 2000;
-export const METHODS_MAX = 2000;
+export const ABOUT_YOU_MAX = 5000;
+export const EXPERIENCE_MAX = 5000;
+export const METHODS_MAX = 5000;
 
 export function trimToEmpty(value: unknown): string {
   if (typeof value !== "string") {
@@ -41,4 +41,17 @@ export type AboutFormValues = z.infer<typeof aboutFormSchema>;
 
 export type AboutFormField = keyof AboutFormValues;
 
-export type AboutFormErrors = Partial<Record<AboutFormField, string>>;
+export type AboutFormRejectionHighlight = {
+  quote: string;
+  reason: string;
+  suggestion?: string;
+};
+
+export type AboutFormRejection = {
+  message: string;
+  highlights: AboutFormRejectionHighlight[];
+};
+
+export type AboutFormError = string | AboutFormRejection;
+
+export type AboutFormErrors = Partial<Record<AboutFormField, AboutFormError>>;

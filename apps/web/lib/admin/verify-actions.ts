@@ -18,7 +18,8 @@ import {
   referenceTitleOptions,
   referenceYesNoOptions
 } from "@/lib/member/reference-schema";
-import { createMediaDownloadSignedUrl } from "@/lib/member/media-storage";
+import { createMediaDownloadSignedUrl, resolveMediaBucketName } from "@/lib/member/media-storage";
+import { getPresignedGetUrl } from "@/src/lib/uploads/presign";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import type {
   AdminActionResult,
@@ -72,6 +73,22 @@ type MediaRow = DbRow & {
   issCountry?: unknown;
   dbsNo?: unknown;
   issueExpiryDt?: unknown;
+};
+
+type DbsCertificateReviewRow = DbRow & {
+  certificateId?: unknown;
+  tutorId?: unknown;
+  dbsNo?: unknown;
+  issueDate?: unknown;
+  expiryDate?: unknown;
+  status?: unknown;
+  submittedAt?: unknown;
+  fileId?: unknown;
+  storageKey?: unknown;
+  originalFilename?: unknown;
+  mimeType?: unknown;
+  fileSize?: unknown;
+  pageNumber?: unknown;
 };
 
 type AboutRow = DbRow & {
@@ -216,13 +233,9 @@ const aboutRejectSchema = z
     }
   );
 
-const groupItemSchema = z.object({
-  mediaId: z.number().int().positive(),
-  userId: z.number().int().positive()
-});
-
 const dbsGroupAcceptSchema = z.object({
-  items: z.array(groupItemSchema).min(1)
+  certificateId: z.number().int().positive(),
+  tutorId: z.number().int().positive()
 });
 
 const dbsGroupRejectSchema = dbsGroupAcceptSchema.extend({
@@ -554,6 +567,20 @@ async function hasPendingProfileMedia(userId: number, mediaCatId: number): Promi
 }
 
 async function hasPendingAuthMedia(userId: number, mediaCatId: number): Promise<boolean> {
+  if (mediaCatId === mediaCategory.DBS) {
+    const rows = await query<CountRow>(
+      `
+        SELECT COUNT(*) AS total
+        FROM tutor_dbs_certificates
+        WHERE tutor_id = ?
+          AND status = 'pending_review'
+      `,
+      [userId]
+    );
+
+    return toCount(rows[0]?.total) > 0;
+  }
+
   const rows = await query<CountRow>(
     `
       SELECT COUNT(*) AS total
@@ -565,6 +592,20 @@ async function hasPendingAuthMedia(userId: number, mediaCatId: number): Promise<
         AND mar.comment IS NULL
     `,
     [userId, mediaCatId]
+  );
+
+  return toCount(rows[0]?.total) > 0;
+}
+
+async function hasApprovedDbsCertificate(userId: number): Promise<boolean> {
+  const rows = await query<CountRow>(
+    `
+      SELECT COUNT(*) AS total
+      FROM tutor_dbs_certificates
+      WHERE tutor_id = ?
+        AND status = 'approved'
+    `,
+    [userId]
   );
 
   return toCount(rows[0]?.total) > 0;
@@ -803,7 +844,11 @@ export async function getValidateChangesCountsAction(): Promise<ValidateChangesC
           WHERE rr.verifiedBy IS NULL
             AND rj.referenceId IS NULL
         ) AS verifyAccReferenceCnt,
-        SUM(CASE WHEN uv.dbs = true THEN 1 ELSE 0 END) AS verifyDbsCnt,
+        (
+          SELECT COUNT(*)
+          FROM tutor_dbs_certificates dbs_cert
+          WHERE dbs_cert.status = 'pending_review'
+        ) AS verifyDbsCnt,
         (
           SELECT COUNT(DISTINCT mp.userId)
           FROM user_media_profile mp
@@ -1186,65 +1231,84 @@ export async function getVerifyAboutItemsAction(): Promise<AdminVerifyAboutItem[
 }
 
 export async function getVerifyDbsGroupsAction(): Promise<AdminVerifyDbsGroup[]> {
-  const rows = await query<MediaRow>(
+  const rows = await query<DbsCertificateReviewRow>(
     `
       SELECT
-        ma.mediaId,
-        ma.userId,
-        ma.mediaCatId,
-        ma.mediaTypeId,
-        ma.slotNo,
-        ma.fileSuffix,
-        ma.issCtryId,
-        gc.country AS issCountry,
-        ma.dbsNo,
-        ma.issueExpiryDt,
-        ma.status,
-        ma.verifiedBy,
-        mar.comment,
-        mar.rejectedBy
-      FROM user_media_auth ma
-      LEFT JOIN user_media_auth_rejection mar ON ma.mediaId = mar.mediaId
-      LEFT JOIN geo_countries gc ON ma.issCtryId = gc.countryId
-      INNER JOIN user_verifications uv ON uv.userId = ma.userId
-      WHERE ma.mediaCatId = ?
-        AND ma.status = 'U'
-        AND uv.dbs = true
-      ORDER BY ma.dbsNo ASC, ma.userId ASC, ma.mediaId ASC
+        cert.id AS certificateId,
+        cert.tutor_id AS tutorId,
+        cert.dbs_number AS dbsNo,
+        cert.issue_date AS issueDate,
+        DATE_ADD(cert.issue_date, INTERVAL 12 MONTH) AS expiryDate,
+        cert.status,
+        cert.created_at AS submittedAt,
+        files.id AS fileId,
+        files.storage_key AS storageKey,
+        files.original_filename AS originalFilename,
+        files.mime_type AS mimeType,
+        files.file_size AS fileSize,
+        files.page_number AS pageNumber
+      FROM tutor_dbs_certificates cert
+      INNER JOIN tutor_dbs_certificate_files files ON files.dbs_certificate_id = cert.id
+      WHERE cert.status = 'pending_review'
+      ORDER BY cert.issue_date DESC, cert.created_at ASC, cert.id ASC, files.page_number ASC, files.id ASC
     `,
-    [mediaCategory.DBS]
+    []
   );
 
-  const mediaItems = await mapRowsToMediaItems(rows);
   const groups = new Map<string, AdminVerifyDbsGroup>();
 
-  for (const item of mediaItems) {
-    const groupKey = item.dbsNo ? `dbs:${item.dbsNo}` : `user:${item.userId}`;
+  for (const row of rows) {
+    const certificateId = toPositiveInteger(row.certificateId);
+    const tutorId = toPositiveInteger(row.tutorId);
+    const fileId = toPositiveInteger(row.fileId);
+    if (!certificateId || !tutorId || !fileId) {
+      continue;
+    }
+
+    const storageKey = toNullableText(row.storageKey);
+    let previewUrl: string | null = null;
+    if (storageKey) {
+      try {
+        previewUrl = await getPresignedGetUrl(
+          resolveMediaBucketName(mediaCategory.DBS),
+          storageKey,
+          900
+        );
+      } catch {
+        previewUrl = null;
+      }
+    }
+
+    const groupKey = String(certificateId);
     const existing = groups.get(groupKey);
+    const fileItem = {
+      fileId,
+      originalFilename: toText(row.originalFilename),
+      mimeType: toText(row.mimeType),
+      fileSize: toCount(row.fileSize),
+      pageNumber: toPositiveInteger(row.pageNumber),
+      previewUrl
+    };
+
     if (!existing) {
       groups.set(groupKey, {
-        groupKey,
-        dbsNo: item.dbsNo,
-        userIds: [item.userId],
-        issueExpiryDt: item.issueExpiryDt,
-        items: [item]
+        certificateId,
+        tutorId,
+        dbsNo: toText(row.dbsNo),
+        userIds: [tutorId],
+        issueDate: toNullableDate(row.issueDate),
+        expiryDate: toNullableDate(row.expiryDate),
+        status: toText(row.status),
+        submittedAt: toNullableDate(row.submittedAt),
+        items: [fileItem]
       });
       continue;
     }
 
-    existing.items.push(item);
-    if (!existing.userIds.includes(item.userId)) {
-      existing.userIds.push(item.userId);
-    }
-
-    if (!existing.issueExpiryDt && item.issueExpiryDt) {
-      existing.issueExpiryDt = item.issueExpiryDt;
-    }
+    existing.items.push(fileItem);
   }
 
-  return [...groups.values()].filter((group) =>
-    group.items.every((item) => item.comment === null)
-  );
+  return [...groups.values()];
 }
 
 export async function getVerifyPhotoVsIdItemsAction(): Promise<AdminVerifyPhotoVsIdItem[]> {
@@ -1908,27 +1972,21 @@ export async function acceptVerifyDbsGroupAction(input: unknown): Promise<AdminA
   }
 
   return withActionSafety(async (adminUserId) => {
-    for (const item of parsed.data.items) {
-      await execute(
-        `
-          UPDATE user_media_auth
-          SET status = 'V',
-              verifiedBy = ?
-          WHERE mediaId = ?
-            AND userId = ?
-            AND mediaCatId = ?
-        `,
-        [adminUserId, item.mediaId, item.userId, mediaCategory.DBS]
-      );
+    await execute(
+      `
+        UPDATE tutor_dbs_certificates
+        SET status = 'approved',
+            reviewed_at = NOW(),
+            reviewed_by = ?,
+            rejection_reason = NULL
+        WHERE id = ?
+          AND tutor_id = ?
+      `,
+      [adminUserId, parsed.data.certificateId, parsed.data.tutorId]
+    );
 
-      await execute("DELETE FROM user_media_auth_rejection WHERE mediaId = ?", [item.mediaId]);
-    }
-
-    const uniqueUserIds = [...new Set(parsed.data.items.map((item) => item.userId))];
-    for (const userId of uniqueUserIds) {
-      await refreshAuthMediaFlag(userId, mediaCategory.DBS);
-      await syncAuthVerificationStatus(userId, mediaCategory.DBS, true);
-    }
+    await refreshAuthMediaFlag(parsed.data.tutorId, mediaCategory.DBS);
+    await syncAuthVerificationStatus(parsed.data.tutorId, mediaCategory.DBS, true);
   });
 }
 
@@ -1939,37 +1997,25 @@ export async function rejectVerifyDbsGroupAction(input: unknown): Promise<AdminA
   }
 
   return withActionSafety(async (adminUserId) => {
-    for (const item of parsed.data.items) {
-      await execute(
-        `
-          INSERT INTO user_media_auth_rejection (mediaId, userId, comment, rejectedBy)
-          VALUES (?, ?, ?, ?)
-          ON DUPLICATE KEY UPDATE
-            userId = VALUES(userId),
-            comment = VALUES(comment),
-            rejectedBy = VALUES(rejectedBy)
-        `,
-        [item.mediaId, item.userId, parsed.data.reason, adminUserId]
-      );
+    await execute(
+      `
+        UPDATE tutor_dbs_certificates
+        SET status = 'rejected',
+            reviewed_at = NOW(),
+            reviewed_by = ?,
+            rejection_reason = ?
+        WHERE id = ?
+          AND tutor_id = ?
+      `,
+      [adminUserId, parsed.data.reason, parsed.data.certificateId, parsed.data.tutorId]
+    );
 
-      await execute(
-        `
-          UPDATE user_media_auth
-          SET status = 'E',
-              verifiedBy = NULL
-          WHERE mediaId = ?
-            AND userId = ?
-            AND mediaCatId = ?
-        `,
-        [item.mediaId, item.userId, mediaCategory.DBS]
-      );
-    }
-
-    const uniqueUserIds = [...new Set(parsed.data.items.map((item) => item.userId))];
-    for (const userId of uniqueUserIds) {
-      await refreshAuthMediaFlag(userId, mediaCategory.DBS);
-      await syncAuthVerificationStatus(userId, mediaCategory.DBS, false);
-    }
+    await refreshAuthMediaFlag(parsed.data.tutorId, mediaCategory.DBS);
+    await syncAuthVerificationStatus(
+      parsed.data.tutorId,
+      mediaCategory.DBS,
+      await hasApprovedDbsCertificate(parsed.data.tutorId)
+    );
   });
 }
 

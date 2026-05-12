@@ -50,11 +50,33 @@ async function requireTutorSessionMember(): Promise<{ userId: number }> {
   return { userId: sessionMember.userId };
 }
 
+async function requireProfileMediaSessionMember(params: {
+  mediaCatId?: MediaCategoryId;
+  mediaTypeId?: MediaTypeId;
+}): Promise<{ userId: number }> {
+  const sessionMember = await getSessionMemberContext();
+  if (!sessionMember) {
+    throw new Error("You must be signed in.");
+  }
+
+  const roleFlags = getMemberRoleFlags(sessionMember.accountType);
+  const isProfilePhotoRequest =
+    (params.mediaCatId === undefined || params.mediaCatId === mediaCategory.PROFILE_PHOTO) &&
+    (params.mediaTypeId === undefined || params.mediaTypeId === mediaType.PROFILE_PHOTO) &&
+    (params.mediaCatId === mediaCategory.PROFILE_PHOTO || params.mediaTypeId === mediaType.PROFILE_PHOTO);
+
+  if (!roleFlags.isTutor && !isProfilePhotoRequest) {
+    throw new Error("Tutor access is required.");
+  }
+
+  return { userId: sessionMember.userId };
+}
+
 export async function mediaProfileGet(
   mediaTypeId: MediaTypeId,
   mediaCatId?: MediaCategoryId
 ): Promise<MediaProfileRecord[]> {
-  const { userId } = await requireTutorSessionMember();
+  const { userId } = await requireProfileMediaSessionMember({ mediaCatId, mediaTypeId });
   return getMediaProfileRows(userId, mediaTypeId, mediaCatId);
 }
 
@@ -73,7 +95,7 @@ export async function mediaPhotoDelete(
   mediaCatId: MediaCategoryId
 ): Promise<MediaMutationResult> {
   try {
-    const { userId } = await requireTutorSessionMember();
+    const { userId } = await requireProfileMediaSessionMember({ mediaCatId });
     const normalizedMediaId = sanitizePositiveInteger(mediaId);
     if (!normalizedMediaId) {
       return { ok: false, message: "Invalid media id." };
@@ -153,7 +175,7 @@ export async function mediaPhotoSetActive(
   mediaTypeId: MediaTypeId
 ): Promise<MediaMutationResult> {
   try {
-    const { userId } = await requireTutorSessionMember();
+    const { userId } = await requireProfileMediaSessionMember({ mediaTypeId });
     const normalizedMediaId = mediaId === null ? null : sanitizePositiveInteger(mediaId);
     if (mediaId !== null && !normalizedMediaId) {
       return { ok: false, message: "Invalid media id." };
@@ -180,6 +202,7 @@ export async function mediaRequestUpload(params: {
   fileSuffix: string;
   contentType: string;
   issCtryId?: number | null;
+  passportNo?: string | null;
   dbsNo?: string | null;
   issueExpiryDt?: string | null;
 }): Promise<MediaUploadMutationResult> {
@@ -195,11 +218,18 @@ export async function mediaRequestUpload(params: {
   }
 
   try {
-    const { userId } = await requireTutorSessionMember();
+    const { userId } = await requireProfileMediaSessionMember({
+      mediaCatId: params.mediaCatId,
+      mediaTypeId: params.mediaTypeId
+    });
     const normalizedCountryId = sanitizePositiveInteger(params.issCtryId ?? null);
     const normalizedDbsNo =
       typeof params.dbsNo === "string" && params.dbsNo.trim().length > 0
         ? params.dbsNo.trim()
+        : null;
+    const normalizedPassportNo =
+      typeof params.passportNo === "string" && params.passportNo.trim().length > 0
+        ? params.passportNo.trim().toUpperCase()
         : null;
     const normalizedExpiry =
       typeof params.issueExpiryDt === "string" && params.issueExpiryDt.trim().length > 0
@@ -216,6 +246,19 @@ export async function mediaRequestUpload(params: {
     }
 
     if (params.mediaCatId === mediaCategory.PROOF_OF_ID) {
+      if (params.mediaTypeId === mediaType.ID_PASSPORT) {
+        if (!normalizedPassportNo) {
+          return { ok: false, message: "Passport number is required" };
+        }
+
+        if (!/^[A-Z0-9]{6,10}$/.test(normalizedPassportNo)) {
+          return {
+            ok: false,
+            message: "Enter a valid passport number (6-10 letters or numbers, no spaces)"
+          };
+        }
+      }
+
       if (!normalizedExpiry || !isFutureIsoDate(normalizedExpiry)) {
         return { ok: false, message: "Expiry date must be a valid future date." };
       }

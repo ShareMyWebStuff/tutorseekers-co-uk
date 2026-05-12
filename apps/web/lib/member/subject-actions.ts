@@ -203,40 +203,47 @@ export async function addUserSubjectsForSession(
   const newLevelIds = levelIds.filter((levelId) => !existingLevelIds.has(levelId));
   const skippedLevelIds = levelIds.filter((levelId) => existingLevelIds.has(levelId));
 
-  if (newLevelIds.length === 0) {
-    return {
-      ok: false,
-      message:
-        skippedLevelIds.length === 1
-          ? "That subject and level is already in your list."
-          : "Those subject levels are already in your list."
-    };
-  }
-
-  const insertValues = newLevelIds.map(() => "(?, ?, ?, ?, ?)").join(", ");
-  const insertParams: Array<number> = [];
-  for (const levelId of newLevelIds) {
-    insertParams.push(sessionUserId, subjectId, levelId, inPersonRate, onlineRate);
-  }
-
   try {
-    await execute(
-      `
-        INSERT INTO user_subject (
-          userId,
-          subjectId,
-          subLevelId,
-          inPerson,
-          online
-        ) VALUES ${insertValues}
-      `,
-      insertParams
-    );
+    if (skippedLevelIds.length > 0) {
+      const updatePlaceholders = skippedLevelIds.map(() => "?").join(", ");
+      await execute(
+        `
+          UPDATE user_subject
+          SET inPerson = ?,
+              online = ?
+          WHERE userId = ?
+            AND subjectId = ?
+            AND subLevelId IN (${updatePlaceholders})
+        `,
+        [inPersonRate, onlineRate, sessionUserId, subjectId, ...skippedLevelIds]
+      );
+    }
+
+    if (newLevelIds.length > 0) {
+      const insertValues = newLevelIds.map(() => "(?, ?, ?, ?, ?)").join(", ");
+      const insertParams: Array<number> = [];
+      for (const levelId of newLevelIds) {
+        insertParams.push(sessionUserId, subjectId, levelId, inPersonRate, onlineRate);
+      }
+
+      await execute(
+        `
+          INSERT INTO user_subject (
+            userId,
+            subjectId,
+            subLevelId,
+            inPerson,
+            online
+          ) VALUES ${insertValues}
+        `,
+        insertParams
+      );
+    }
   } catch (error) {
     console.error("[subjects] failed to add subjects", error);
     return {
       ok: false,
-      message: "Unable to add subject levels right now. Please try again."
+      message: "Unable to save subject levels right now. Please try again."
     };
   }
 
@@ -246,9 +253,11 @@ export async function addUserSubjectsForSession(
     subjects,
     skippedLevelIds,
     message:
-      skippedLevelIds.length > 0
-        ? "Some selected levels were already in your list and were skipped."
-        : undefined
+      skippedLevelIds.length > 0 && newLevelIds.length > 0
+        ? "Some existing levels were updated and new levels were added."
+        : skippedLevelIds.length > 0
+          ? "Subject updated successfully."
+          : undefined
   };
 }
 

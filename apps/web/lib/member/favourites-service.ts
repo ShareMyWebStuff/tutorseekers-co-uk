@@ -7,7 +7,7 @@ import { mediaCategory, mediaType } from "@/lib/member/media-constants";
 import { createMediaDownloadSignedUrl } from "@/lib/member/media-storage";
 import { membersTutorProfileRoute } from "@/lib/member/profile-routes";
 
-const MEMBER_FAVOURITES_PAGE_SIZE = 20;
+const MEMBER_FAVOURITES_PAGE_SIZE = 10;
 
 type FavouriteTargetRow = DbRow & {
   userId?: unknown;
@@ -23,8 +23,21 @@ type FavouriteTutorRow = DbRow & {
   accountType?: unknown;
   preferredName?: unknown;
   profileTitle?: unknown;
+  town?: unknown;
+  county?: unknown;
+  avgRating?: unknown;
+  noRatings?: unknown;
+  dbsVerified?: unknown;
+  tutorsHome?: unknown;
+  tutorTravels?: unknown;
+  tutorOnline?: unknown;
+  teacher?: unknown;
+  subjectSummary?: unknown;
+  levelSummary?: unknown;
+  minHourlyRate?: unknown;
   photoMediaId?: unknown;
   photoFileSuffix?: unknown;
+  createDate?: unknown;
 };
 
 type FavouriteExistsRow = DbRow & {
@@ -36,6 +49,18 @@ export type MemberFavouriteListItem = {
   preferredName: string;
   accountTypeLabel: string | null;
   profileTitle: string | null;
+  locationLabel: string | null;
+  favouriteDateLabel: string | null;
+  rating: number | null;
+  reviewCount: number | null;
+  dbsChecked: boolean;
+  offersInPerson: boolean;
+  offersOnline: boolean;
+  isTeacher: boolean;
+  willTravel: boolean;
+  subjectSummary: string | null;
+  levelSummary: string | null;
+  minHourlyRate: number | null;
   profilePhotoUrl: string | null;
   profileHref: string;
 };
@@ -83,6 +108,72 @@ function toText(value: unknown): string {
 function toNullableText(value: unknown): string | null {
   const text = toText(value);
   return text.length > 0 ? text : null;
+}
+
+function toNullableNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string" && value.trim().length > 0) {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
+}
+
+function toBoolean(value: unknown): boolean {
+  if (typeof value === "boolean") {
+    return value;
+  }
+
+  const numeric = toNullableNumber(value);
+  if (numeric !== null) {
+    return numeric === 2;
+  }
+
+  if (typeof value === "number") {
+    return false;
+  }
+
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    return normalized === "true" || normalized === "yes";
+  }
+
+  return false;
+}
+
+function hasTravelDistance(value: unknown): boolean {
+  const numeric = toNullableNumber(value);
+  return numeric !== null && numeric > 0;
+}
+
+function formatDateLabel(value: unknown): string | null {
+  const date =
+    value instanceof Date
+      ? value
+      : typeof value === "string" && value.trim().length > 0
+        ? new Date(value)
+        : null;
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  }).format(date);
+}
+
+function formatLocationLabel(row: FavouriteTutorRow): string | null {
+  const town = toText(row.town);
+  const county = toText(row.county);
+  const location = [town, county].filter((part) => part.length > 0).join(", ");
+  return location.length > 0 ? location : null;
 }
 
 async function buildProfilePhotoUrl(
@@ -212,28 +303,53 @@ export async function getMemberFavouritesPageData(
         u.accountType,
         ud.preferredName,
         ud.profileTitle,
+        ud.town,
+        ud.county,
+        ud.avgRating,
+        ud.noRatings,
+        ud.dbsVerified,
+        ud.tutorsHome,
+        ud.tutorTravels,
+        ud.tutorOnline,
+        ud.teacher,
+        subject_summary.subjectSummary,
+        subject_summary.levelSummary,
+        subject_summary.minHourlyRate,
         photo.mediaId AS photoMediaId,
-        photo.fileSuffix AS photoFileSuffix
+        photo.fileSuffix AS photoFileSuffix,
+        uf.createDate
       FROM user_favourites uf
       INNER JOIN user u
         ON u.userId = ${isTutorView ? "uf.userId" : "uf.favouriteUserId"}
       LEFT JOIN user_details ud
         ON ud.userId = u.userId
+      LEFT JOIN (
+        SELECT
+          us.userId,
+          GROUP_CONCAT(DISTINCT ss.subject ORDER BY ss.subject SEPARATOR ', ') AS subjectSummary,
+          GROUP_CONCAT(DISTINCT sl.levelItem ORDER BY sl.orderAsc SEPARATOR ', ') AS levelSummary,
+          NULLIF(
+            LEAST(
+              COALESCE(MIN(us.inPerson), 999.99),
+              COALESCE(MIN(us.online), 999.99)
+            ),
+            999.99
+          ) AS minHourlyRate
+        FROM user_subject us
+        INNER JOIN sub_subject ss
+          ON ss.subjectId = us.subjectId
+        INNER JOIN sub_level_item sl
+          ON sl.subLevelId = us.subLevelId
+        GROUP BY us.userId
+      ) subject_summary
+        ON subject_summary.userId = u.userId
       LEFT JOIN user_media_profile photo
-        ON photo.mediaId = (
-          SELECT profile_photo.mediaId
-          FROM user_media_profile profile_photo
-          WHERE profile_photo.userId = u.userId
-            AND profile_photo.mediaCatId = ${mediaCategory.PROFILE_PHOTO}
-            AND profile_photo.mediaTypeId = ${mediaType.PROFILE_PHOTO}
-            AND profile_photo.status = 'V'
-            AND profile_photo.verifiedBy IS NOT NULL
-          ORDER BY
-            CASE WHEN profile_photo.mediaId = ud.photoMediaId THEN 0 ELSE 1 END,
-            profile_photo.slotNo DESC,
-            profile_photo.mediaId DESC
-          LIMIT 1
-        )
+        ON photo.mediaId = ud.photoMediaId
+        AND photo.userId = u.userId
+        AND photo.mediaCatId = ${mediaCategory.PROFILE_PHOTO}
+        AND photo.mediaTypeId = ${mediaType.PROFILE_PHOTO}
+        AND photo.status = 'V'
+        AND photo.verifiedBy IS NOT NULL
       WHERE ${isTutorView ? "uf.favouriteUserId" : "uf.userId"} = ?
         AND u.accountType ${isTutorView ? "IN ('P', 'S')" : "= 'T'"}
       ORDER BY uf.createDate DESC, u.userId DESC
@@ -258,6 +374,18 @@ export async function getMemberFavouritesPageData(
         preferredName,
         accountTypeLabel: isTutorView ? getMemberAccountTypeLabel(row.accountType) : null,
         profileTitle: toNullableText(row.profileTitle),
+        locationLabel: formatLocationLabel(row),
+        favouriteDateLabel: formatDateLabel(row.createDate),
+        rating: toNullableNumber(row.avgRating),
+        reviewCount: toPositiveInteger(row.noRatings),
+        dbsChecked: toBoolean(row.dbsVerified),
+        offersInPerson: toBoolean(row.tutorsHome),
+        offersOnline: toBoolean(row.tutorOnline),
+        isTeacher: toBoolean(row.teacher),
+        willTravel: hasTravelDistance(row.tutorTravels),
+        subjectSummary: toNullableText(row.subjectSummary),
+        levelSummary: toNullableText(row.levelSummary),
+        minHourlyRate: toNullableNumber(row.minHourlyRate),
         profilePhotoUrl: await buildProfilePhotoUrl(
           favouriteUserId,
           toPositiveInteger(row.photoMediaId),

@@ -73,9 +73,9 @@ type PlainStatRowProps = {
 
 function PlainStatRow({ label, value }: PlainStatRowProps) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1.5">
+    <div className="grid w-full grid-cols-[minmax(0,1fr)_96px] items-center gap-3 py-1.5">
       <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
-      <span className="text-sm font-medium text-foreground">{value}</span>
+      <span className="justify-self-end text-right text-sm font-medium text-foreground">{value}</span>
     </div>
   );
 }
@@ -88,12 +88,12 @@ type IconStatRowProps = {
 
 function IconStatRow({ label, value, icon: Icon }: IconStatRowProps) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1.5">
-      <div className="flex items-center gap-2">
+    <div className="grid w-full grid-cols-[minmax(0,1fr)_96px] items-center gap-3 py-1.5">
+      <div className="flex min-w-0 items-center gap-2">
         <Icon className="h-4 w-4 text-muted-foreground" />
         <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
       </div>
-      <span className="text-sm font-medium text-foreground">{value}</span>
+      <span className="justify-self-end text-right text-sm font-medium text-foreground">{value}</span>
     </div>
   );
 }
@@ -136,25 +136,33 @@ export function ProfileHeaderCard({
   );
 
   return (
-    <Card className="border-[#d4dce4] bg-card shadow-sm">
-      <CardHeader className="space-y-3 px-6 pb-0">
-        {showEditButton ? (
-          <div className="flex items-center justify-end">
+    <Card className="min-w-0 overflow-hidden border-[#d4dce4] bg-card shadow-sm">
+      <CardHeader className="px-6 pb-0">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {profileTitle ? (
+            <div className="min-w-0 break-words text-base font-medium text-[#1c4966] md:text-lg">{profileTitle}</div>
+          ) : (
+            <div />
+          )}
+
+          {showEditButton ? (
             <Button asChild size="sm">
               <Link href={memberProfileSectionRoute(userId, "overview")}>Edit</Link>
             </Button>
-          </div>
-        ) : null}
-
-        {profileTitle ? (
-          <div className="text-base font-medium text-[#1c4966] md:text-lg">{profileTitle}</div>
-        ) : null}
+          ) : null}
+        </div>
       </CardHeader>
 
       <CardContent className="p-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-16">
+        <div
+          className={
+            showTutorSummary
+              ? "grid grid-cols-1 gap-8 lg:grid-cols-[minmax(240px,0.9fr)_minmax(0,1.7fr)] lg:gap-12"
+              : "grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-16"
+          }
+        >
           <section className="space-y-4">
-            <div className="flex items-start gap-4">
+            <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row">
               <div className="relative">
                 <div className="relative h-32 w-32 overflow-hidden rounded-2xl border-2 border-[#d4dce4] bg-[#eef4fa] shadow-sm md:h-40 md:w-40">
                   {profilePhotoUrl ? (
@@ -182,45 +190,34 @@ export function ProfileHeaderCard({
                     <FaCamera className="h-4 w-4" />
                   </Link>
                 ) : null}
+
+                {showVideoButton ? (
+                  <Link
+                    href={membersProfileMediaProfileViewRoute(userId, "video")}
+                    aria-label="Open tutor introduction video"
+                    className="absolute -bottom-12 left-1/2 inline-flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-xl border border-[#c9d9e6] bg-white text-[#1FA7A0] shadow-sm transition-colors hover:bg-[#eef4fa]"
+                  >
+                    <Video className="h-4 w-4" />
+                  </Link>
+                ) : null}
               </div>
 
               <div className="min-w-0 space-y-2">
                 <h1 className="text-lg font-medium text-[#1c4966] md:text-xl">
                   {preferredName}
                 </h1>
-                <p className="text-sm text-muted-foreground">{statusText}</p>
+                <p className="break-words text-sm text-muted-foreground">{statusText}</p>
               </div>
             </div>
 
-            {showReviewSummary || showVideoButton ? (
+            {showReviewSummary ? (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-3">
                   {showReviewSummary && reviewCount > 0 ? (
                     <StarRating rating={rating} reviewCount={reviewCount} />
                   ) : null}
-
-                  {showVideoButton ? (
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="icon"
-                      className={showReviewSummary ? "ml-auto shrink-0" : "shrink-0"}
-                    >
-                      <Link
-                        href={membersProfileMediaProfileViewRoute(userId, "video")}
-                        aria-label="Open tutor introduction video"
-                      >
-                        <Video className="h-4 w-4" />
-                      </Link>
-                    </Button>
-                  ) : null}
                 </div>
 
-                {showReviewSummary ? (
-                  <p className="text-sm text-muted-foreground">
-                    {reviewCount} review{reviewCount === 1 ? "" : "s"}
-                  </p>
-                ) : null}
               </div>
             ) : null}
 
@@ -254,41 +251,39 @@ export function ProfileHeaderCard({
 
           </section>
 
-          <section className="space-y-4">
-            {showTutorSummary ? (
-              <>
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-[#1c4966]">Tutoring</h3>
-                  <div className="space-y-0">
-                    <IconStatRow label="Home" value={home} icon={Home} />
-                    <Separator />
-                    <IconStatRow label="Travel" value={travel} icon={Car} />
-                    <Separator />
-                    <IconStatRow label="Online" value={online} icon={Monitor} />
-                  </div>
+          {showTutorSummary ? (
+            <section className="grid w-full gap-8 lg:grid-cols-2 lg:gap-12">
+              <div className="w-full space-y-2">
+                <h3 className="text-sm font-semibold text-[#1c4966]">Tutoring</h3>
+                <div className="space-y-0">
+                  <IconStatRow label="Home" value={home} icon={Home} />
+                  <Separator />
+                  <IconStatRow label="Travel" value={travel} icon={Car} />
+                  <Separator />
+                  <IconStatRow label="Online" value={online} icon={Monitor} />
                 </div>
+              </div>
 
-                <Separator />
-
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-[#1c4966]">Qualifications</h3>
-                  <div className="space-y-0">
-                    <IconStatRow label="Teacher" value={teacher} icon={GraduationCap} />
-                    <Separator />
-                    <IconStatRow label="In Education" value={inEducation} icon={GraduationCap} />
-                    <Separator />
-                    <IconStatRow label="Degree" value={degree} icon={GraduationCap} />
-                    <Separator />
-                    <IconStatRow label="DBS" value={dbs} icon={BadgeCheck} />
-                    <Separator />
-                    <IconStatRow label="DBS Verified" value={dbsVerified} icon={BadgeCheck} />
-                  </div>
+              <div className="w-full space-y-2">
+                <h3 className="text-sm font-semibold text-[#1c4966]">Qualifications</h3>
+                <div className="space-y-0">
+                  <IconStatRow label="Teacher" value={teacher} icon={GraduationCap} />
+                  <Separator />
+                  <IconStatRow label="Student" value={inEducation} icon={GraduationCap} />
+                  <Separator />
+                  <IconStatRow label="Degree" value={degree} icon={GraduationCap} />
+                  <Separator />
+                  <IconStatRow label="DBS" value={dbs} icon={BadgeCheck} />
+                  <Separator />
+                  <IconStatRow label="DBS Verified" value={dbsVerified} icon={BadgeCheck} />
                 </div>
-              </>
-            ) : (
+              </div>
+            </section>
+          ) : (
+            <section className="space-y-4">
               profileSummary
-            )}
-          </section>
+            </section>
+          )}
         </div>
       </CardContent>
     </Card>
