@@ -151,8 +151,13 @@ export const env = {
   },
   email: {
     provider: emailProvider,
-    from: process.env.EMAIL_FROM?.trim() || process.env.SES_FROM?.trim() || "support@tutorseekers.co.uk",
-    resendApiKey: optional("RESEND_API_KEY")
+    from:
+      process.env.EMAIL_FROM?.trim() ||
+      process.env.RESEND_FROM_EMAIL?.trim() ||
+      process.env.SES_FROM?.trim() ||
+      "support@tutorseekers.co.uk",
+    resendApiKey: optional("RESEND_API_KEY"),
+    devRecipient: optional("DEV_EMAIL_RECIPIENT")
   },
   uploads: {
     allowDevMockAuth:

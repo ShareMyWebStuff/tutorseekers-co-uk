@@ -26,7 +26,7 @@ import {
   MAX_REFERENCE_REQUESTS,
   referenceRequestSchema,
   referenceResponseSchema,
-  referenceTitleOptions
+  referenceResponseTitleOptions
 } from "@/lib/member/reference-schema";
 import {
   memberActivityCenterRoute,
@@ -127,7 +127,7 @@ function normalizeEmail(value: string): string {
 }
 
 function toReferenceTitleCode(title: string): number {
-  const index = referenceTitleOptions.findIndex((option) => option === title);
+  const index = referenceResponseTitleOptions.findIndex((option) => option === title);
   return index >= 0 ? index + 1 : 1;
 }
 
@@ -244,10 +244,17 @@ export async function saveReferenceRequestForSession(
   }
 
   try {
-    let emailChanged = false;
+    let detailsChanged = false;
+    let wasPreviouslySent = false;
     if (parsed.data.referenceId) {
       const normalizedEmail = normalizeEmail(parsed.data.email);
-      emailChanged = existingRequest?.email !== normalizedEmail;
+      detailsChanged =
+        existingRequest?.title !== parsed.data.title ||
+        existingRequest?.firstName !== parsed.data.firstName ||
+        existingRequest?.lastName !== parsed.data.lastName ||
+        existingRequest?.email !== normalizedEmail ||
+        existingRequest?.relationship !== parsed.data.relationship;
+      wasPreviouslySent = (existingRequest?.sentCount ?? 0) > 0;
       await execute(
         `
           UPDATE user_reference_requested
@@ -257,9 +264,7 @@ export async function saveReferenceRequestForSession(
             lastname = ?,
             email = ?,
             relationship = ?,
-            status = CASE WHEN LOWER(email) <> ? THEN 'N' ELSE status END,
-            lastSent = CASE WHEN LOWER(email) <> ? THEN NULL ELSE lastSent END,
-            sentCount = CASE WHEN LOWER(email) <> ? THEN 0 ELSE sentCount END,
+            lastSent = CASE WHEN ? = 1 THEN NULL ELSE lastSent END,
             verifiedBy = NULL
           WHERE userId = ?
             AND referenceId = ?
@@ -270,9 +275,7 @@ export async function saveReferenceRequestForSession(
           parsed.data.lastName,
           normalizedEmail,
           parsed.data.relationship,
-          normalizedEmail,
-          normalizedEmail,
-          normalizedEmail,
+          detailsChanged ? 1 : 0,
           sessionUserId,
           parsed.data.referenceId
         ]
@@ -315,8 +318,8 @@ export async function saveReferenceRequestForSession(
       ok: true,
       progress: await revalidateReferencePaths(sessionUserId),
       message: parsed.data.referenceId
-        ? emailChanged
-          ? "Referee email updated. You can send the request again when you are ready."
+        ? detailsChanged && wasPreviouslySent
+          ? "Referee details updated. You can resend the request now."
           : "Referee details updated."
         : "Referee details saved."
     };

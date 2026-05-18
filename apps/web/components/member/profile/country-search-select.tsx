@@ -114,7 +114,7 @@ export function CountrySearchSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
-        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
       >
         <span className={cn("truncate", !selectedCountry && "text-muted-foreground")}>
           {selectedCountry?.country ?? placeholder}
@@ -125,7 +125,7 @@ export function CountrySearchSelect({
       </button>
 
       {isOpen ? (
-        <div className="absolute z-50 mt-1 w-full rounded-md border border-input bg-popover text-popover-foreground shadow-md">
+        <div className="absolute z-50 mt-1 w-full rounded-md border border-input bg-white text-popover-foreground shadow-md">
           <div className="border-b border-border p-2">
             <input
               ref={inputRef}
@@ -133,7 +133,7 @@ export function CountrySearchSelect({
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search countries"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 

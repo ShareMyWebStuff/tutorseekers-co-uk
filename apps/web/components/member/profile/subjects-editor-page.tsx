@@ -138,7 +138,7 @@ export function SubjectsEditorPage({
         ? subjectOptions
         : subjectOptions.filter((option) => option.subject.toLowerCase().includes(query));
 
-    return candidates.slice(0, 40);
+    return candidates;
   }, [subjectInput, subjectOptions]);
   const showSubjectSuggestions = isSubjectSuggestionsOpen && subjectSuggestions.length > 0;
   const subjectGroups = useMemo(() => groupSubjects(subjects), [subjects]);
@@ -555,7 +555,7 @@ export function SubjectsEditorPage({
               ) : null}
 
               <p className="text-xs text-[#52677A]">
-                Can't find your subject? <span className="font-semibold text-[#2F80ED]">Add your own.</span>
+                Can&apos;t find your subject? <span className="font-semibold text-[#2F80ED]">Add your own.</span>
               </p>
               {isSubjectSuggestionsOpen && subjectSuggestions.length === 0 ? (
                 <p className="text-xs text-muted-foreground">No subjects found.</p>

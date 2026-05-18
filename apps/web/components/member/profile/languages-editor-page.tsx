@@ -55,32 +55,6 @@ function toNativeLabel(isNative: boolean): string {
   return isNative ? "Yes" : "No";
 }
 
-function getLanguageFlag(language: string): string {
-  const normalized = language.trim().toLowerCase();
-  const flags: Record<string, string> = {
-    arabic: "🇸🇦",
-    bengali: "🇧🇩",
-    chinese: "🇨🇳",
-    dutch: "🇳🇱",
-    english: "🇬🇧",
-    french: "🇫🇷",
-    german: "🇩🇪",
-    greek: "🇬🇷",
-    hindi: "🇮🇳",
-    italian: "🇮🇹",
-    japanese: "🇯🇵",
-    polish: "🇵🇱",
-    portuguese: "🇵🇹",
-    punjabi: "🇮🇳",
-    russian: "🇷🇺",
-    spanish: "🇪🇸",
-    urdu: "🇵🇰",
-    welsh: "🏴"
-  };
-
-  return flags[normalized] ?? "🌐";
-}
-
 function FieldLabel({
   children,
   htmlFor
@@ -393,12 +367,7 @@ export function LanguagesEditorPage({
                   languages.map((language) => (
                     <tr key={language.languageId} className="border-t border-[#e5edf5]">
                       <td className="px-4 py-3 font-medium text-[#1c4966]">
-                        <span className="inline-flex items-center gap-3">
-                          <span className="text-lg" aria-hidden="true">
-                            {getLanguageFlag(language.language)}
-                          </span>
-                          {language.language}
-                        </span>
+                        {language.language}
                       </td>
                       <td className="px-4 py-3 text-[#1c4966]">{toNativeLabel(language.native)}</td>
                       <td className="px-4 py-3 text-[#1c4966]">{language.spokenProficiency}</td>

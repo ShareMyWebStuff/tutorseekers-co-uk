@@ -1,65 +1,88 @@
-import { Body, Button, Container, Head, Heading, Html, Preview, Text } from "@react-email/components";
 import * as React from "react";
+
+import {
+  defaultEmailAssets,
+  EmailButton,
+  EmailLayout,
+  FallbackLink,
+  Heading,
+  InfoBox,
+  Section,
+  styles,
+  SupportText,
+  Text
+} from "@/emails/email-components";
 
 type ReferenceRequestEmailProps = {
   refereeName: string;
   tutorName: string;
   responseUrl: string;
   appName?: string;
+  logoUrl?: string;
+  heroImageUrl?: string;
+  supportUrl?: string;
 };
+
+const defaultProps = {
+  appName: "TutorSeekers",
+  logoUrl: defaultEmailAssets.logoUrl,
+  heroImageUrl: defaultEmailAssets.heroImageUrl,
+  supportUrl: defaultEmailAssets.supportUrl
+} as const;
 
 export function ReferenceRequestEmail({
   refereeName,
   tutorName,
   responseUrl,
-  appName = "TutorSeekers"
+  appName = defaultProps.appName,
+  logoUrl = defaultProps.logoUrl,
+  heroImageUrl = defaultProps.heroImageUrl,
+  supportUrl = defaultProps.supportUrl
 }: ReferenceRequestEmailProps) {
+  const trimmedRefereeName = refereeName.trim();
+  const greeting = trimmedRefereeName ? `Hi ${trimmedRefereeName},` : "Hi there,";
+
   return (
-    <Html>
-      <Head />
-      <Preview>{tutorName} has requested a reference through {appName}</Preview>
-      <Body style={body}>
-        <Container style={container}>
-          <Heading style={heading}>Reference request</Heading>
-          <Text style={text}>Hi {refereeName},</Text>
-          <Text style={text}>
-            {tutorName} has asked whether you could provide a reference through {appName}.
-          </Text>
-          <Text style={text}>
-            If you are happy to help, please use the secure link below to complete the short reference form.
-          </Text>
-          <Button href={responseUrl} style={button}>
-            Complete reference
-          </Button>
-          <Text style={meta}>If the button does not work, paste this URL into your browser:</Text>
-          <Text style={linkText}>{responseUrl}</Text>
-          <Text style={meta}>This link will expire automatically for security reasons.</Text>
-        </Container>
-      </Body>
-    </Html>
+    <EmailLayout
+      preview={`${tutorName} has listed you as a referee as part of their ${appName} profile.`}
+      appName={appName}
+      logoUrl={logoUrl}
+      heroImageUrl={heroImageUrl}
+    >
+      <Heading style={styles.headline}>Reference request for {tutorName}</Heading>
+      <Text style={styles.paragraph}>{greeting}</Text>
+      <Text style={styles.paragraph}>
+        {tutorName} has listed you as a referee as part of their {appName} profile.
+      </Text>
+      <Text style={styles.paragraph}>
+        We ask referees to help us understand a tutor&apos;s professionalism, reliability,
+        suitability, and experience working with students.
+      </Text>
+
+      <InfoBox title="How your response is used" tone="success">
+        Your response will be reviewed by TutorSeekers. Your contact details are used only to
+        verify the reference if needed and will not be displayed publicly.
+      </InfoBox>
+
+      <Section style={styles.featureCard}>
+        <Text style={styles.cardTitle}>What the form asks about</Text>
+        <Text style={styles.cardText}>
+          We will ask how you know {tutorName}, how long you have known them, and whether you can
+          comment on their suitability, professionalism, reliability, and safeguarding confidence.
+          The form should take around 3-5 minutes to complete.
+        </Text>
+      </Section>
+
+      <EmailButton href={responseUrl}>Complete reference</EmailButton>
+
+      <FallbackLink label="Secure reference link" url={responseUrl} />
+
+      <SupportText supportUrl={supportUrl} linkLabel="contact support">
+        If you do not know this tutor or believe this request was sent in error, you can ignore this
+        email or
+      </SupportText>
+    </EmailLayout>
   );
 }
-
-const body = { backgroundColor: "#f6f9fc", fontFamily: "Arial, sans-serif" };
-const container = {
-  backgroundColor: "#ffffff",
-  margin: "24px auto",
-  padding: "24px",
-  borderRadius: "8px",
-  maxWidth: "560px"
-};
-const heading = { fontSize: "24px", margin: "0 0 16px", color: "#1c4966" };
-const text = { fontSize: "14px", lineHeight: "22px", color: "#1f2937" };
-const button = {
-  backgroundColor: "#1c4966",
-  color: "#e7e9ec",
-  padding: "12px 18px",
-  borderRadius: "6px",
-  textDecoration: "none",
-  display: "inline-block",
-  margin: "14px 0"
-};
-const meta = { fontSize: "12px", color: "#6b7280", marginTop: "8px" };
-const linkText = { fontSize: "12px", color: "#1d4ed8", wordBreak: "break-all" as const };
 
 export default ReferenceRequestEmail;

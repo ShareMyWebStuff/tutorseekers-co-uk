@@ -1,11 +1,12 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ElementType, ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 type SectionCardProps = {
   title: string;
+  titleIcon?: ElementType<{ className?: string; "aria-hidden"?: boolean }>;
   titleBadge?: ReactNode;
   titleAction?: ReactNode;
   actionHref?: string;
@@ -15,6 +16,7 @@ type SectionCardProps = {
 
 export function SectionCard({
   title,
+  titleIcon: TitleIcon,
   titleBadge,
   titleAction,
   actionHref,
@@ -26,6 +28,9 @@ export function SectionCard({
       <CardHeader className="pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
+            {TitleIcon ? (
+              <TitleIcon className="h-5 w-5 shrink-0 text-[#0F766E]" aria-hidden={true} />
+            ) : null}
             <CardTitle className="min-w-0 text-xl text-[#1c4966]">{title}</CardTitle>
             {titleBadge}
           </div>

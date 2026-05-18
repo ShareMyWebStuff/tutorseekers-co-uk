@@ -36,6 +36,7 @@ type PublicTutorHeaderProps = {
     | {
         tutorUserId: number;
         preferredName: string;
+        messageDisabled?: boolean;
       }
     | null;
   favourite:
@@ -211,10 +212,6 @@ export function PublicTutorHeader({ header, contact, favourite }: PublicTutorHea
                   <p className="text-sm text-muted-foreground">No reviews yet</p>
                 )}
               </div>
-
-              <p className="text-sm text-muted-foreground">
-                {header.reviewCount} review{header.reviewCount === 1 ? "" : "s"}
-              </p>
             </div>
 
             <div className="space-y-2">
@@ -271,30 +268,40 @@ export function PublicTutorHeader({ header, contact, favourite }: PublicTutorHea
                     </p>
                   </div>
 
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button className="w-full justify-between">
-                        <span className="inline-flex items-center gap-2">
-                          <MessageSquareText className="h-4 w-4" />
-                          Message {contact.preferredName}
-                        </span>
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-2xl border-[#d4dce4] bg-white">
-                      <DialogHeader>
-                        <DialogTitle className="text-[#1c4966]">Message {contact.preferredName}</DialogTitle>
-                        <DialogDescription>
-                          Introduce the student, the subject and level, and what kind of help you want.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <TutorMessageForm
-                        tutorUserId={contact.tutorUserId}
-                        preferredName={contact.preferredName}
-                        showIntroPanel={false}
-                      />
-                    </DialogContent>
-                  </Dialog>
+                  {contact.messageDisabled ? (
+                    <Button className="w-full justify-between" disabled>
+                      <span className="inline-flex items-center gap-2">
+                        <MessageSquareText className="h-4 w-4" />
+                        Message {contact.preferredName}
+                      </span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button className="w-full justify-between">
+                          <span className="inline-flex items-center gap-2">
+                            <MessageSquareText className="h-4 w-4" />
+                            Message {contact.preferredName}
+                          </span>
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-2xl border-[#d4dce4] bg-white">
+                        <DialogHeader>
+                          <DialogTitle className="text-[#1c4966]">Message {contact.preferredName}</DialogTitle>
+                          <DialogDescription>
+                            Introduce the student, the subject and level, and what kind of help you want.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <TutorMessageForm
+                          tutorUserId={contact.tutorUserId}
+                          preferredName={contact.preferredName}
+                          showIntroPanel={false}
+                        />
+                      </DialogContent>
+                    </Dialog>
+                  )}
                 </div>
               </div>
             ) : null}

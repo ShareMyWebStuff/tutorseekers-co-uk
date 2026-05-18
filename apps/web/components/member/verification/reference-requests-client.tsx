@@ -37,6 +37,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
@@ -74,6 +75,16 @@ function getEmptyFormValues(): ReferenceFormValues {
   };
 }
 
+function areReferenceFormValuesEqual(first: ReferenceFormValues, second: ReferenceFormValues): boolean {
+  return (
+    first.title === second.title &&
+    first.firstName === second.firstName &&
+    first.lastName === second.lastName &&
+    first.email === second.email &&
+    first.relationship === second.relationship
+  );
+}
+
 function getInitials(request: MemberReferenceRequest): string {
   const first = request.firstName.charAt(0);
   const last = request.lastName.charAt(0);
@@ -107,6 +118,8 @@ function getStatusPresentation(
       tone: "secondary",
       note: request.lastSent
         ? `Last sent on ${request.lastSent}.`
+        : request.sentCount > 0
+          ? "The details have changed since the last email. Resend the request when you are ready."
         : "The request has been sent and is waiting for a reply."
     };
   }
@@ -144,11 +157,21 @@ function getResendCooldownMessage(request: MemberReferenceRequest): string | nul
   return `You can resend after ${availableLabel}.`;
 }
 
+function getReferenceSentLabel(request: MemberReferenceRequest): string {
+  if (request.lastSent) {
+    return `Last sent ${request.lastSent}`;
+  }
+
+  return request.sentCount > 0 ? "Ready to resend" : "Not yet sent";
+}
+
 export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsClientProps) {
   const [progress, setProgress] = useState(initialProgress);
   const [values, setValues] = useState<ReferenceFormValues>(getEmptyFormValues());
+  const [initialValues, setInitialValues] = useState<ReferenceFormValues>(getEmptyFormValues());
   const [editingReferenceId, setEditingReferenceId] = useState<number | null>(null);
   const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<MemberReferenceRequest | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ReferenceRequestFieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<"default" | "success" | "destructive">("default");
@@ -156,9 +179,12 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
 
   const canCreateNewRequest =
     editingReferenceId !== null || progress.requests.length < MAX_REFERENCE_REQUESTS;
+  const isFormDirty = !areReferenceFormValuesEqual(values, initialValues);
 
   function resetForm() {
-    setValues(getEmptyFormValues());
+    const emptyValues = getEmptyFormValues();
+    setValues(emptyValues);
+    setInitialValues(emptyValues);
     setEditingReferenceId(null);
     setFieldErrors({});
   }
@@ -209,9 +235,20 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
   }
 
   function onDeleteClick(referenceId: number) {
-    if (!window.confirm("Delete this referee request?")) {
+    const target = progress.requests.find((request) => request.referenceId === referenceId) ?? null;
+    if (!target) {
       return;
     }
+
+    setDeleteTarget(target);
+  }
+
+  function onConfirmDeleteClick() {
+    if (!deleteTarget) {
+      return;
+    }
+
+    const referenceId = deleteTarget.referenceId;
 
     setFieldErrors({});
     startTransition(() => {
@@ -226,6 +263,7 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
         setProgress(result.progress);
         setMessage(result.message ?? "Reference request deleted.");
         setMessageTone("success");
+        setDeleteTarget(null);
 
         if (editingReferenceId === referenceId) {
           resetForm();
@@ -235,14 +273,17 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
   }
 
   function onEditClick(request: MemberReferenceRequest) {
-    setEditingReferenceId(request.referenceId);
-    setValues({
+    const requestValues = {
       title: request.title || referenceTitleOptions[0],
       firstName: request.firstName,
       lastName: request.lastName,
       email: request.email,
       relationship: request.relationship
-    });
+    };
+
+    setEditingReferenceId(request.referenceId);
+    setValues(requestValues);
+    setInitialValues(requestValues);
     setFieldErrors({});
     setMessage(null);
     setIsFormDialogOpen(true);
@@ -393,7 +434,7 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
                           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#52677A]">
                             <span className="inline-flex items-center gap-2">
                               <Calendar className="h-4 w-4" aria-hidden="true" />
-                              {request.lastSent ? `Last sent ${request.lastSent}` : "Not yet sent"}
+                              {getReferenceSentLabel(request)}
                             </span>
                             <span className="inline-flex items-center gap-2">
                               <Send className="h-4 w-4" aria-hidden="true" />
@@ -453,7 +494,7 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
         <div className="rounded-xl border border-[#B7D7F0] bg-[#F0F8FF] p-5">
           <div className="flex items-center gap-3">
             <HelpCircle className="h-6 w-6 text-[#2E8AD1]" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-[#102F45]">Who can I ask for a reference?</h2>
+            <h2 className="text-base font-semibold text-[#102F45]">Who can I ask to be a referee?</h2>
           </div>
           <p className="mt-3 text-sm text-[#52677A]">
             We recommend people who can speak to your tutoring, reliability, and safeguarding approach.
@@ -569,10 +610,6 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
                 </SelectContent>
               </Select>
               {fieldErrors.relationship ? <FieldErrorText message={fieldErrors.relationship} /> : null}
-              <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#2563EB]">
-                <HelpCircle className="h-4 w-4" aria-hidden="true" />
-                Who can I ask for a reference?
-              </p>
             </div>
 
             {!canCreateNewRequest ? (
@@ -599,7 +636,7 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
               <Button
                 type="button"
                 onClick={onSaveClick}
-                disabled={isPending || !canCreateNewRequest}
+                disabled={isPending || !canCreateNewRequest || !isFormDirty}
                 className="w-full"
               >
                 {editingReferenceId ? "Save changes" : "Save referee"}
@@ -620,6 +657,43 @@ export function ReferenceRequestsClient({ initialProgress }: ReferenceRequestsCl
               Your data is secure and never shared.
             </p>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteTarget !== null} onOpenChange={(open) => (!open ? setDeleteTarget(null) : null)}>
+        <DialogContent className="border-[#D9E2EC] bg-white">
+          <DialogHeader>
+            <DialogTitle className="text-[#102F45]">Delete referee request?</DialogTitle>
+            <DialogDescription className="text-sm leading-6 text-[#52677A]">
+              Are you sure you want to delete the request for{" "}
+              {deleteTarget ? `${deleteTarget.title} ${deleteTarget.fullName}` : "this referee"}?
+            </DialogDescription>
+          </DialogHeader>
+
+          <p className="text-sm leading-6 text-[#52677A]">
+            This will remove their saved details and any sent request link. You can add them again
+            later if you need to.
+          </p>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+              disabled={isPending}
+              className="border-[#C8D6E2] bg-white text-[#102F45]"
+            >
+              Keep request
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={onConfirmDeleteClick}
+              disabled={isPending}
+            >
+              {isPending ? "Deleting..." : "Delete request"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

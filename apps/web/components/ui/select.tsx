@@ -166,7 +166,17 @@ function SelectScrollDownButton({ className, ...props }: React.ComponentProps<ty
   );
 }
 
-function SelectContent({ className, children, position = "popper", ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+type SelectContentProps = React.ComponentProps<typeof SelectPrimitive.Content> & {
+  viewportClassName?: string;
+};
+
+function SelectContent({
+  className,
+  children,
+  position = "popper",
+  viewportClassName,
+  ...props
+}: SelectContentProps) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -180,7 +190,9 @@ function SelectContent({ className, children, position = "popper", ...props }: R
         {...props}
       >
         <SelectScrollUpButton />
-        <SelectPrimitive.Viewport className="p-1">{children}</SelectPrimitive.Viewport>
+        <SelectPrimitive.Viewport className={cn("p-1", viewportClassName)}>
+          {children}
+        </SelectPrimitive.Viewport>
         <SelectScrollDownButton />
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>

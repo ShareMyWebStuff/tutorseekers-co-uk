@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+const CURRENT_YEAR = new Date().getFullYear();
+const EARLIEST_CERTIFICATE_YEAR = CURRENT_YEAR - 60;
+
 export const qualificationExamSchema = z.object({
   subject: z
     .string()
@@ -29,8 +32,8 @@ export const qualificationSaveSchema = z.object({
   certificateYear: z.coerce
     .number()
     .int("Certificate year must be a valid year.")
-    .min(1900, "Certificate year must be a valid year.")
-    .max(3000, "Certificate year must be a valid year."),
+    .min(EARLIEST_CERTIFICATE_YEAR, "Year awarded must be this year or one of the previous 60 years.")
+    .max(CURRENT_YEAR, "Year awarded must be this year or one of the previous 60 years."),
   exams: z.array(qualificationExamSchema).min(1, "At least one exam is required.")
 });
 

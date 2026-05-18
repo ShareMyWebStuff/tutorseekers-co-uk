@@ -3,18 +3,17 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clock, MapPin, UserRound } from "lucide-react";
+import { CalendarDays, Clock, GraduationCap, MapPin, ShieldCheck, Star, UserRound } from "lucide-react";
 import { FaArrowLeft } from "react-icons/fa";
 
 import { AboutSectionCard } from "@/components/member/profile/about-section-card";
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { LanguagesSectionCard } from "@/components/member/profile/languages-section-card";
+import { ProfileReviewsList } from "@/components/member/profile/profile-reviews-list";
 import { SectionCard } from "@/components/member/profile/section-card";
-import { StarRating } from "@/components/member/profile/star-rating";
 import { SubjectsSectionCard } from "@/components/member/profile/subjects-section-card";
 import { PublicTutorAvailabilityCard } from "@/components/member/public-profile/public-tutor-availability-card";
 import { PublicTutorHeader } from "@/components/member/public-profile/public-tutor-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getWeekStartDate } from "@/lib/member/availability-rules";
 import {
@@ -226,10 +225,22 @@ export default async function PublicProfilePage({
   const tutorProfileData = await getPublicTutorProfileData(memberUserId, selectedAvailabilityDate);
   if (tutorProfileData) {
     const showActionCard = sessionMember !== null && sessionMember.userId !== tutorProfileData.tutorUserId;
+    const showDisabledContactCard =
+      sessionMember?.userId === tutorProfileData.tutorUserId &&
+      typeof returnTo === "string" &&
+      /^\/member\/\d+\/profile(?:\/[a-z-]+)?(?:\?.*)?$/.test(returnTo);
     const currentAvailabilityWeekStartDate = getWeekStartDate(
       getCurrentDateInTimeZone(tutorProfileData.availability.timeZone)
     );
     let initialIsFavourite = false;
+    const publicReviews = tutorProfileData.reviews.map((review) => ({
+      reviewer: review.reviewer,
+      date: formatReviewDate(review.reviewDate),
+      rating: review.rating,
+      comment: review.review
+    }));
+    const hasPublicQualifications = tutorProfileData.qualifications.length > 0;
+    const hasPublicLanguages = tutorProfileData.languages.length > 0;
 
     if (showActionCard && sessionMember) {
       const [isFavourite] = await Promise.all([
@@ -264,10 +275,11 @@ export default async function PublicProfilePage({
           <PublicTutorHeader
             header={tutorProfileData.header}
             contact={
-              showActionCard
+              showActionCard || showDisabledContactCard
                 ? {
                     tutorUserId: tutorProfileData.tutorUserId,
-                    preferredName: tutorProfileData.header.preferredName
+                    preferredName: tutorProfileData.header.preferredName,
+                    messageDisabled: showDisabledContactCard
                   }
                 : null
             }
@@ -283,7 +295,7 @@ export default async function PublicProfilePage({
           />
 
           <div className="space-y-6">
-            <SectionCard title="About You">
+            <SectionCard title="About You" titleIcon={UserRound}>
               {tutorProfileData.about.isEmpty ? (
                 <EmptyState message="This tutor has not published an about section yet." />
               ) : (
@@ -318,83 +330,79 @@ export default async function PublicProfilePage({
               showRequestBookingButton={showActionCard}
             />
 
-            {tutorProfileData.qualifications.length > 0 ? (
-              <SectionCard title="Qualifications">
-                <div className="space-y-3">
-                  {tutorProfileData.qualifications.map((qualification) => (
-                    <div
-                      key={`${qualification.certificateId ?? "qualification"}-${qualification.institute}-${qualification.certificateYear}`}
-                      className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-base font-semibold text-[#1c4966]">
-                              {qualification.institute}
-                            </p>
-                            <Badge variant="success">Verified</Badge>
-                          </div>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {qualification.level} - {qualification.certificateYear}
-                          </p>
-                        </div>
-                      </div>
-
-                      {qualification.exams.length > 0 ? (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {qualification.exams.map((exam) => (
-                            <span
-                              key={`${qualification.certificateId ?? qualification.institute}-${exam.subject}-${exam.grade}`}
-                              className="rounded-full border border-[#d4dce4] bg-white px-3 py-1 text-sm text-[#1c4966]"
-                            >
-                              {exam.subject}: {exam.grade}
-                            </span>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              </SectionCard>
-            ) : null}
-
             <SubjectsSectionCard
               userId={tutorProfileData.tutorUserId}
               subjects={tutorProfileData.subjects}
               showEditButton={false}
             />
 
-            <LanguagesSectionCard
-              userId={tutorProfileData.tutorUserId}
-              languages={tutorProfileData.languages}
-              showEditButton={false}
-            />
+            <div
+              className={
+                hasPublicQualifications && hasPublicLanguages
+                  ? "grid items-stretch gap-6 lg:grid-cols-2"
+                  : "space-y-6"
+              }
+            >
+              {hasPublicQualifications ? (
+                <SectionCard title="Qualifications" titleIcon={GraduationCap}>
+                  <div className="space-y-3">
+                    {tutorProfileData.qualifications.map((qualification) => (
+                      <div
+                        key={`${qualification.certificateId ?? "qualification"}-${qualification.institute}-${qualification.certificateYear}`}
+                        className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="text-base font-semibold text-[#1c4966]">
+                              {qualification.institute}
+                            </p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {qualification.level} - {qualification.certificateYear}
+                            </p>
+                          </div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-2.5 py-1 text-sm font-semibold text-white">
+                            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                            Verified
+                          </span>
+                        </div>
 
-            <SectionCard title="Reviews">
+                        {qualification.exams.length > 0 ? (
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            {qualification.exams.map((exam) => (
+                              <span
+                                key={`${qualification.certificateId ?? qualification.institute}-${exam.subject}-${exam.grade}`}
+                                className="rounded-full border border-[#d4dce4] bg-white px-3 py-1 text-sm text-[#1c4966]"
+                              >
+                                {exam.subject}: {exam.grade}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </SectionCard>
+              ) : null}
+
+              {hasPublicLanguages ? (
+                <LanguagesSectionCard
+                  userId={tutorProfileData.tutorUserId}
+                  languages={tutorProfileData.languages}
+                  showEditButton={false}
+                />
+              ) : null}
+            </div>
+
+            <SectionCard title="Reviews" titleIcon={Star}>
               {tutorProfileData.reviews.length === 0 ? (
                 <EmptyState message="This tutor does not have any reviews yet." />
               ) : (
-                <div className="space-y-4">
-                  {tutorProfileData.reviews.map((review) => (
-                    <div
-                      key={`${review.reviewerId}-${review.reviewDate}`}
-                      className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="font-semibold text-[#1c4966]">{review.reviewer}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatReviewDate(review.reviewDate)}
-                          </p>
-                        </div>
-                        <StarRating rating={review.rating} reviewCount={1} />
-                      </div>
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
-                        {review.review}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                <ProfileReviewsList
+                  userId={tutorProfileData.tutorUserId}
+                  initialReviews={publicReviews.slice(0, 4)}
+                  totalReviewCount={publicReviews.length}
+                  allReviews={publicReviews}
+                />
               )}
             </SectionCard>
           </div>

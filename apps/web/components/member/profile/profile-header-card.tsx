@@ -140,7 +140,12 @@ export function ProfileHeaderCard({
       <CardHeader className="px-6 pb-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {profileTitle ? (
-            <div className="min-w-0 break-words text-base font-medium text-[#1c4966] md:text-lg">{profileTitle}</div>
+            <div className="flex min-w-0 items-center gap-2">
+              <BadgeCheck className="h-5 w-5 shrink-0 text-[#0F766E]" aria-hidden="true" />
+              <div className="min-w-0 break-words text-base font-medium text-[#1c4966] md:text-lg">
+                {profileTitle}
+              </div>
+            </div>
           ) : (
             <div />
           )}
@@ -162,8 +167,8 @@ export function ProfileHeaderCard({
           }
         >
           <section className="space-y-4">
-            <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row">
-              <div className="relative">
+            <div className="flex min-w-0 items-start gap-4">
+              <div className="relative shrink-0">
                 <div className="relative h-32 w-32 overflow-hidden rounded-2xl border-2 border-[#d4dce4] bg-[#eef4fa] shadow-sm md:h-40 md:w-40">
                   {profilePhotoUrl ? (
                     <img
@@ -191,15 +196,6 @@ export function ProfileHeaderCard({
                   </Link>
                 ) : null}
 
-                {showVideoButton ? (
-                  <Link
-                    href={membersProfileMediaProfileViewRoute(userId, "video")}
-                    aria-label="Open tutor introduction video"
-                    className="absolute -bottom-12 left-1/2 inline-flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-xl border border-[#c9d9e6] bg-white text-[#1FA7A0] shadow-sm transition-colors hover:bg-[#eef4fa]"
-                  >
-                    <Video className="h-4 w-4" />
-                  </Link>
-                ) : null}
               </div>
 
               <div className="min-w-0 space-y-2">
@@ -207,6 +203,15 @@ export function ProfileHeaderCard({
                   {preferredName}
                 </h1>
                 <p className="break-words text-sm text-muted-foreground">{statusText}</p>
+                {showVideoButton ? (
+                  <Link
+                    href={membersProfileMediaProfileViewRoute(userId, "video")}
+                    aria-label="Open tutor introduction video"
+                    className="mt-1 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#c9d9e6] bg-white text-[#1FA7A0] shadow-sm transition-colors hover:bg-[#eef4fa]"
+                  >
+                    <Video className="h-4 w-4" />
+                  </Link>
+                ) : null}
               </div>
             </div>
 
@@ -281,7 +286,7 @@ export function ProfileHeaderCard({
             </section>
           ) : (
             <section className="space-y-4">
-              profileSummary
+              {profileSummary}
             </section>
           )}
         </div>

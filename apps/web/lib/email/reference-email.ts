@@ -13,7 +13,7 @@ export async function sendReferenceRequestEmail(params: {
 }): Promise<void> {
   await sendTemplateEmail({
     to: params.to,
-    subject: `${params.tutorName} has requested a TutorSeekers reference`,
+    subject: `Reference request for ${params.tutorName}`,
     react: React.createElement(ReferenceRequestEmail, {
       refereeName: params.refereeName,
       tutorName: params.tutorName,

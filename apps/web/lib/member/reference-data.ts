@@ -2,6 +2,7 @@ import "server-only";
 
 import { execute, query, type DbRow } from "@acme/db";
 
+import { syncTutorAccountVerifiedFlag } from "@/lib/member/account-verification-status";
 import type {
   MemberReferenceRequest,
   PublicReferenceRequestContext,
@@ -313,6 +314,7 @@ export async function syncReferenceVerificationState(userId: number): Promise<vo
     progress.hasEnoughResponses ? 1 : 0,
     userId
   ]);
+  await syncTutorAccountVerifiedFlag(userId);
 }
 
 export async function getReferenceRequestForUser(

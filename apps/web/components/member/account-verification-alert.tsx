@@ -15,7 +15,7 @@ export async function AccountVerificationAlert() {
   const summary = await getMemberVerificationSummary(sessionMember.userId);
   const href = memberVerificationRoute(sessionMember.userId);
 
-  if (summary.overallVerificationComplete) {
+  if (summary.accountVerified || summary.overallVerificationComplete) {
     return null;
   }
 

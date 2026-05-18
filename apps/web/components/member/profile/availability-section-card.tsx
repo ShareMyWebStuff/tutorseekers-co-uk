@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
+import { CalendarDays } from "lucide-react";
 
 import { SectionCard } from "@/components/member/profile/section-card";
 import { WeeklyAvailabilityGrid } from "@/components/member/weekly-availability-grid";
@@ -64,6 +65,7 @@ export function AvailabilitySectionCard({
   return (
     <SectionCard
       title="Tutoring Availability"
+      titleIcon={CalendarDays}
       actionLabel="Manage"
       actionHref={memberProfileSectionRoute(userId, "availability")}
     >
@@ -77,6 +79,7 @@ export function AvailabilitySectionCard({
         <WeeklyAvailabilityGrid
           availability={currentAvailability}
           emptyMessage="No tutoring availability has been set up for this week."
+          maxVisibleHoursBeforeScroll={5}
           navigation={{
             onPrevious: () => loadAvailabilityWeek(addDaysToDateOnly(currentAvailability.weekStartDate, -7)),
             onNext: () => loadAvailabilityWeek(addDaysToDateOnly(currentAvailability.weekStartDate, 7)),

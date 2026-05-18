@@ -1,3 +1,5 @@
+import { Languages } from "lucide-react";
+
 import { SectionCard } from "@/components/member/profile/section-card";
 import type { UserLanguage } from "@/lib/member/language-data";
 import { memberProfileSectionRoute } from "@/lib/member/profile-routes";
@@ -24,6 +26,7 @@ export function LanguagesSectionCard({
   return (
     <SectionCard
       title="Languages"
+      titleIcon={Languages}
       actionLabel={showEditButton ? "Edit" : undefined}
       actionHref={showEditButton ? memberProfileSectionRoute(userId, "languages") : undefined}
     >

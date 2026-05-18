@@ -10,6 +10,7 @@ import {
   step2Schema,
   step3Schema,
   step4Schema,
+  step5EmailSchema,
   type SignupWizardValues
 } from "@/lib/auth/signup-schema";
 
@@ -39,6 +40,18 @@ type CompleteOAuthSignupInput = Omit<
 > & {
   accountType: "P" | "S" | "T";
 };
+
+type CompleteEmailPasswordSignupInput = CompleteOAuthSignupInput &
+  Pick<SignupWizardValues, "email" | "password" | "repeatPassword">;
+
+export type CreateEmailPasswordSignupResult =
+  | {
+      ok: true;
+    }
+  | {
+      ok: false;
+      message: string;
+    };
 
 type SessionUser = {
   id?: string;
@@ -73,6 +86,34 @@ const completeOAuthSignupSchema = signupBaseSchema
     noOtherAccountsConfirmed: true,
     termsConfirmed: true,
     agreedAccountChecks: true
+  })
+  .extend({
+    accountType: step2Schema.shape.accountType
+  });
+
+const completeEmailPasswordSignupSchema = signupBaseSchema
+  .pick({
+    accountType: true,
+    title: true,
+    gender: true,
+    preferredName: true,
+    firstName: true,
+    lastName: true,
+    addressLine1: true,
+    addressLine2: true,
+    town: true,
+    county: true,
+    postcode: true,
+    country: true,
+    safeguardingConfirmed: true,
+    over18Confirmed: true,
+    rightToWorkConfirmed: true,
+    noOtherAccountsConfirmed: true,
+    termsConfirmed: true,
+    agreedAccountChecks: true,
+    email: true,
+    password: true,
+    repeatPassword: true
   })
   .extend({
     accountType: step2Schema.shape.accountType
@@ -142,6 +183,27 @@ function parseCompleteOAuthSignupInput(input: unknown): CompleteOAuthSignupInput
     const stepResult = schema.safeParse(normalized);
     if (!stepResult.success) {
       throw new Error(stepResult.error.issues[0]?.message || "Invalid OAuth signup payload.");
+    }
+  }
+
+  return normalized;
+}
+
+function parseCompleteEmailPasswordSignupInput(input: unknown): CompleteEmailPasswordSignupInput {
+  const parsed = completeEmailPasswordSignupSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new Error("Invalid signup payload.");
+  }
+
+  const normalized: CompleteEmailPasswordSignupInput = {
+    ...parsed.data,
+    agreedAccountChecks: computeAgreedAccountChecks(parsed.data)
+  };
+
+  for (const schema of [step2Schema, step3Schema, step4Schema, step5EmailSchema]) {
+    const stepResult = schema.safeParse(normalized);
+    if (!stepResult.success) {
+      throw new Error(stepResult.error.issues[0]?.message || "Invalid signup payload.");
     }
   }
 
@@ -237,4 +299,67 @@ export async function completeOAuthSignup(input: unknown): Promise<void> {
 
   const userId = await resolveNumericUserId(sessionUser);
   await callSignupUpsertProcedure(userId, payload);
+}
+
+function toSignupErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    const lowered = error.message.toLowerCase();
+    if (lowered.includes("user already exists") || lowered.includes("already exists")) {
+      return "User already exists";
+    }
+
+    return error.message;
+  }
+
+  return "Unable to create account.";
+}
+
+function normalizeSignupCallbackUrl(value: unknown): string {
+  if (typeof value === "string" && value.trim().startsWith("/")) {
+    return value.trim();
+  }
+
+  return "/auth/sign-in?verified=true";
+}
+
+export async function createEmailPasswordSignup(
+  input: unknown,
+  callbackURL?: unknown
+): Promise<CreateEmailPasswordSignupResult> {
+  try {
+    const payload = parseCompleteEmailPasswordSignupInput(input);
+    const displayName = getDisplayName(payload);
+    const signupResult = await auth.api.signUpEmail({
+      headers: await headers(),
+      body: {
+        email: payload.email,
+        password: payload.password,
+        name: displayName,
+        accountType: payload.accountType,
+        agreedAccountChecks: payload.agreedAccountChecks,
+        callbackURL: normalizeSignupCallbackUrl(callbackURL)
+      }
+    });
+
+    const authUserId = (signupResult.user as { id?: unknown }).id;
+    if (typeof authUserId !== "string" || authUserId.trim().length === 0) {
+      throw new Error("Unable to resolve created account.");
+    }
+
+    await execute(
+      "UPDATE `user` SET name = ?, accountType = ?, agreedAccountChecks = ?, updatedAt = CURRENT_TIMESTAMP(3) WHERE id = ?",
+      [displayName, payload.accountType, payload.agreedAccountChecks ? 1 : 0, authUserId]
+    );
+
+    const userId = await resolveNumericUserId({ id: authUserId });
+    await callSignupUpsertProcedure(userId, payload);
+
+    return { ok: true };
+  } catch (error) {
+    console.error("[signup] failed to create email/password account", error);
+    return {
+      ok: false,
+      message: toSignupErrorMessage(error)
+    };
+  }
 }

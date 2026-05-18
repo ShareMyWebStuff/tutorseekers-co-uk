@@ -11,15 +11,16 @@ import {
   CalendarDays,
   Camera,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Eye,
-  GraduationCap,
-  Languages,
+  Gauge,
   Lightbulb,
   MapPin,
   MinusCircle,
   PencilLine,
   Rocket,
+  Star,
   UserRound,
   Video,
   type LucideIcon
@@ -30,6 +31,7 @@ import { AvailabilitySectionCard } from "@/components/member/profile/availabilit
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { LanguagesSectionCard } from "@/components/member/profile/languages-section-card";
 import { ProfileHeaderCard } from "@/components/member/profile/profile-header-card";
+import { ProfileReviewsList } from "@/components/member/profile/profile-reviews-list";
 import { QualificationsSectionCard } from "@/components/member/profile/qualifications-section-card";
 import { SectionCard } from "@/components/member/profile/section-card";
 import { StarRating } from "@/components/member/profile/star-rating";
@@ -50,6 +52,7 @@ import {
   getProfileSectionVisibility,
   parseAccountType
 } from "@/lib/member/profile-ui";
+import { getReviewsFromProcedureResult } from "@/lib/member/review-data";
 import {
   getProfileHeaderData,
   getVerifiedActiveProfilePhotoUrl
@@ -109,8 +112,39 @@ function getHeaderStatValue(stats: Array<{ label: string; value: string }>, labe
   return stats.find((stat) => stat.label.trim().toLowerCase() === normalizedLabel)?.value ?? "-";
 }
 
+function formatReviewDate(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(parsed);
+}
+
 function getProfileAboutText(aboutData: ReturnType<typeof getAboutFromProcedureResult>): string {
   return aboutData.values.aboutYou.trim();
+}
+
+function ProfileCardHeading({
+  icon: Icon,
+  children,
+  className = ""
+}: {
+  icon: LucideIcon;
+  children: string;
+  className?: string;
+}) {
+  return (
+    <div className={`flex min-w-0 items-center gap-2 ${className}`}>
+      <Icon className="h-5 w-5 shrink-0 text-[#0F766E]" aria-hidden="true" />
+      <h2 className="min-w-0 text-lg font-semibold text-[#102F45]">{children}</h2>
+    </div>
+  );
 }
 
 function ParentStudentHeaderCard({
@@ -223,7 +257,7 @@ function ParentStudentAboutCard({
             <UserRound className="h-6 w-6" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-lg font-semibold text-[#102F45]">About You</h2>
+            <ProfileCardHeading icon={UserRound}>About You</ProfileCardHeading>
             <p className="mt-1 text-sm text-[#31536A]">
               Tell tutors a little more about what you are looking for.
             </p>
@@ -330,7 +364,7 @@ function ProfileStrengthCard({
 }) {
   return (
     <div className="rounded-xl border border-[#D9E2EC] bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-[#102F45]">Profile strength</h2>
+      <ProfileCardHeading icon={Gauge}>Profile strength</ProfileCardHeading>
       <div className="mt-5 flex items-center gap-5">
         <div
           className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full"
@@ -366,7 +400,7 @@ function ProfileChecklistCard({ items, publicProfileHref }: {
 }) {
   return (
     <div className="rounded-xl border border-[#D9E2EC] bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-[#102F45]">Profile checklist</h2>
+      <ProfileCardHeading icon={ClipboardCheck}>Profile checklist</ProfileCardHeading>
       <div className="mt-5 divide-y divide-[#E6EDF4] border-t border-[#E6EDF4]">
         {items.map((item) => {
           const Icon = item.complete ? CheckCircle2 : item.optional ? MinusCircle : AlertCircle;
@@ -418,7 +452,7 @@ function QuickWinsCard({ items }: {
           <Rocket className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <h2 className="text-lg font-semibold text-[#102F45]">Quick wins</h2>
+          <ProfileCardHeading icon={Rocket}>Quick wins</ProfileCardHeading>
           <p className="mt-1 text-sm text-[#52677A]">
             Complete these key steps to start getting more enquiries.
           </p>
@@ -468,8 +502,7 @@ function TutorSupportCard({
         isTeal ? "border-[#B7E3DC] bg-[#E6F4F1]" : "border-[#D9D3F7] bg-[#F1EEFF]"
       }`}
     >
-      <Icon className={`h-8 w-8 ${isTeal ? "text-[#0F9F8F]" : "text-[#5B45D6]"}`} aria-hidden="true" />
-      <h2 className="mt-4 text-lg font-semibold text-[#102F45]">{title}</h2>
+      <ProfileCardHeading icon={Icon}>{title}</ProfileCardHeading>
       <p className="mt-2 text-sm leading-6 text-[#31536A]">{text}</p>
       <Link href={href} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#0F9F8F]">
         {linkLabel}
@@ -505,6 +538,12 @@ export default async function MemberProfileHubPage({
   const profileLanguages = getLanguagesFromProcedureResult(profileProcedureResult);
   const profileSubjects = getSubjectsFromProcedureResult(profileProcedureResult);
   const profileHeader = getProfileHeaderData(profileProcedureResult);
+  const profileReviews = getReviewsFromProcedureResult(profileProcedureResult).map((review) => ({
+    reviewer: review.reviewer,
+    date: formatReviewDate(review.reviewDate),
+    rating: review.rating,
+    comment: review.review
+  }));
   const [profilePhotoUrl, rejectedProfileMedia, availabilitySummary, profileTipsData] = await Promise.all([
     getVerifiedActiveProfilePhotoUrl(profileProcedureResult, sessionMember.userId),
     getRejectedProfileMediaSummaries(sessionMember.userId),
@@ -532,7 +571,10 @@ export default async function MemberProfileHubPage({
       : null;
 
   const visibility = getProfileSectionVisibility(accountType);
-  const profile = getMockMemberProfileData(sessionMember.userId, accountType);
+  const profile = {
+    ...getMockMemberProfileData(sessionMember.userId, accountType),
+    reviews: profileReviews
+  };
   const returnTo = readSearchParamValue(resolvedSearchParams.returnTo);
   const isFavouritesReturn = returnTo?.startsWith(FAVOURITES_RETURN_TO) ?? false;
   const allowedReturnTo =
@@ -715,6 +757,7 @@ export default async function MemberProfileHubPage({
               ) : (
                 <SectionCard
                   title="Tutoring Availability"
+                  titleIcon={CalendarDays}
                   actionLabel="Add"
                   actionHref={availabilityHref}
                 >
@@ -737,14 +780,14 @@ export default async function MemberProfileHubPage({
               ) : null}
 
               {visibility.showReviews ? (
-                <SectionCard title="Reviews">
+                <SectionCard title="Reviews" titleIcon={Star}>
                   {profile.reviews.length === 0 ? (
                     <div className="rounded-lg border border-dashed border-[#c8d6e2] bg-[#F8FBFE] p-4">
-                      <p className="text-sm text-[#52677A]">You don't have any reviews yet.</p>
+                      <p className="text-sm text-[#52677A]">You don&apos;t have any reviews yet.</p>
                       <div className="mt-4 rounded-lg border border-[#c8d6e2] bg-white p-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex items-start gap-3">
-                            <StarRating rating={0} reviewCount={0} />
+                            <StarRating rating={0} reviewCount={0} showCount={false} />
                             <div>
                               <p className="text-sm font-semibold text-[#102F45]">
                                 Ask your first student for a review
@@ -761,23 +804,11 @@ export default async function MemberProfileHubPage({
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-4">
-                      {profile.reviews.map((review) => (
-                        <div
-                          key={`${review.reviewer}-${review.date}`}
-                          className="rounded-lg border border-[#d4dce4] bg-[#f8fafc] p-4"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="font-semibold text-[#1c4966]">{review.reviewer}</p>
-                            <p className="text-xs text-muted-foreground">{review.date}</p>
-                          </div>
-                          <div className="mt-2">
-                            <StarRating rating={review.rating} reviewCount={1} />
-                          </div>
-                          <p className="mt-3 text-sm text-[#1c4966]">{review.comment}</p>
-                        </div>
-                      ))}
-                    </div>
+                    <ProfileReviewsList
+                      userId={sessionMember.userId}
+                      initialReviews={profile.reviews.slice(0, 4)}
+                      totalReviewCount={profile.reviews.length}
+                    />
                   )}
                 </SectionCard>
               ) : null}
@@ -931,27 +962,15 @@ export default async function MemberProfileHubPage({
           ) : null}
 
           {visibility.showReviews ? (
-            <SectionCard title="Reviews">
+            <SectionCard title="Reviews" titleIcon={Star}>
               {profile.reviews.length === 0 ? (
                 <EmptyState message="Tutor currently has no reviews." />
               ) : (
-                <div className="space-y-4">
-                  {profile.reviews.map((review) => (
-                    <div
-                      key={`${review.reviewer}-${review.date}`}
-                      className="rounded-lg border border-[#d4dce4] bg-[#f8fafc] p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold text-[#1c4966]">{review.reviewer}</p>
-                        <p className="text-xs text-muted-foreground">{review.date}</p>
-                      </div>
-                      <div className="mt-2">
-                        <StarRating rating={review.rating} reviewCount={1} />
-                      </div>
-                      <p className="mt-3 text-sm text-[#1c4966]">{review.comment}</p>
-                    </div>
-                  ))}
-                </div>
+                <ProfileReviewsList
+                  userId={sessionMember.userId}
+                  initialReviews={profile.reviews.slice(0, 4)}
+                  totalReviewCount={profile.reviews.length}
+                />
               )}
             </SectionCard>
           ) : null}

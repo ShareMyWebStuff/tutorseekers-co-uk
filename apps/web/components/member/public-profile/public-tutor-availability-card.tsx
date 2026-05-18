@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
+import { CalendarDays } from "lucide-react";
 
 import { SectionCard } from "@/components/member/profile/section-card";
 import { BookingRequestDialog } from "@/components/member/public-profile/booking-request-dialog";
@@ -83,6 +84,7 @@ export function PublicTutorAvailabilityCard({
   return (
     <SectionCard
       title="Tutoring Availability"
+      titleIcon={CalendarDays}
       titleAction={
         showRequestBookingButton ? (
           <BookingRequestDialog

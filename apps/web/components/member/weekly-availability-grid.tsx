@@ -20,6 +20,7 @@ type PositionedAvailabilityWindow = TutorWeeklyAvailabilityWindow & {
 type WeeklyAvailabilityGridProps = {
   availability: TutorWeeklyAvailabilityView;
   emptyMessage: string;
+  maxVisibleHoursBeforeScroll?: number;
   navigation?: {
     previousHref?: string;
     nextHref?: string;
@@ -149,13 +150,14 @@ function getPositionedWindows(
 export function WeeklyAvailabilityGrid({
   availability,
   emptyMessage,
+  maxVisibleHoursBeforeScroll = MAX_VISIBLE_HOURS_BEFORE_SCROLL,
   navigation
 }: WeeklyAvailabilityGridProps) {
   const gridRange = getGridRange(availability);
   const gridHeight = gridRange
     ? ((gridRange.endMinutes - gridRange.startMinutes) / 60) * HOUR_ROW_HEIGHT
     : 0;
-  const maxScrollableHeight = MAX_VISIBLE_HOURS_BEFORE_SCROLL * HOUR_ROW_HEIGHT;
+  const maxScrollableHeight = maxVisibleHoursBeforeScroll * HOUR_ROW_HEIGHT;
   const shouldScrollAvailability = gridHeight > maxScrollableHeight;
   const availabilityBodyHeight = shouldScrollAvailability ? maxScrollableHeight : gridHeight;
 

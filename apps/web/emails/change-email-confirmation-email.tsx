@@ -1,64 +1,90 @@
-import { Body, Button, Container, Head, Heading, Html, Preview, Text } from "@react-email/components";
 import * as React from "react";
+
+import {
+  defaultEmailAssets,
+  EmailButton,
+  EmailLayout,
+  FallbackLink,
+  Heading,
+  InfoBox,
+  Section,
+  styles,
+  SupportText,
+  Text
+} from "@/emails/email-components";
 
 type ChangeEmailConfirmationEmailProps = {
   userName: string;
   newEmail: string;
   confirmUrl: string;
   appName?: string;
+  logoUrl?: string;
+  heroImageUrl?: string;
+  supportUrl?: string;
 };
+
+const defaultProps = {
+  appName: "TutorSeekers",
+  logoUrl: defaultEmailAssets.logoUrl,
+  heroImageUrl: defaultEmailAssets.heroImageUrl,
+  supportUrl: defaultEmailAssets.supportUrl
+} as const;
 
 export function ChangeEmailConfirmationEmail({
   userName,
   newEmail,
   confirmUrl,
-  appName = "TutorSeekers"
+  appName = defaultProps.appName,
+  logoUrl = defaultProps.logoUrl,
+  heroImageUrl = defaultProps.heroImageUrl,
+  supportUrl = defaultProps.supportUrl
 }: ChangeEmailConfirmationEmailProps) {
+  const trimmedName = userName.trim();
+  const greeting = trimmedName ? `Hi ${trimmedName},` : "Hi there,";
+
   return (
-    <Html>
-      <Head />
-      <Preview>Confirm your {appName} email change</Preview>
-      <Body style={body}>
-        <Container style={container}>
-          <Heading style={heading}>Confirm your email change</Heading>
-          <Text style={text}>Hi {userName},</Text>
-          <Text style={text}>
-            We received a request to change your TutorSeekers email address to {newEmail}.
+    <EmailLayout
+      preview={`Confirm your ${appName} email address change.`}
+      appName={appName}
+      logoUrl={logoUrl}
+      heroImageUrl={heroImageUrl}
+      footerText="This is an automated security message from TutorSeekers. Please do not reply directly to this email."
+    >
+      <Heading style={styles.headline}>Confirm your email change</Heading>
+      <Text style={styles.paragraph}>{greeting}</Text>
+      <Text style={styles.paragraph}>
+        We received a request to change your {appName} email address to {newEmail}. Please confirm
+        the change below so we know this request came from you.
+      </Text>
+
+      <InfoBox title="What happens next?" tone="security">
+        After you confirm this change, we will send a verification email to your new address. Your
+        account email will not be updated until the new address has been verified.
+      </InfoBox>
+
+      <EmailButton href={confirmUrl}>Confirm email change</EmailButton>
+
+      <Section style={fallbackSection}>
+        <Text style={styles.sectionEyebrow}>Need a fallback?</Text>
+        <Section style={styles.featureCard}>
+          <Text style={styles.cardTitle}>If the button does not open</Text>
+          <Text style={styles.cardText}>
+            Copy and paste the link below into your browser to confirm the email change manually.
           </Text>
-          <Text style={text}>
-            If this was you, confirm the change below and we will send a verification email to your new address.
-          </Text>
-          <Button href={confirmUrl} style={button}>
-            Confirm email change
-          </Button>
-          <Text style={meta}>If you did not request this, you can safely ignore this email.</Text>
-          <Text style={linkText}>{confirmUrl}</Text>
-        </Container>
-      </Body>
-    </Html>
+        </Section>
+      </Section>
+
+      <FallbackLink label="Email change confirmation link" url={confirmUrl} />
+
+      <SupportText supportUrl={supportUrl}>
+        If you did not request this, you can safely ignore this email. Need help?
+      </SupportText>
+    </EmailLayout>
   );
 }
 
-const body = { backgroundColor: "#f6f9fc", fontFamily: "Arial, sans-serif" };
-const container = {
-  backgroundColor: "#ffffff",
-  margin: "24px auto",
-  padding: "24px",
-  borderRadius: "8px",
-  maxWidth: "560px"
+const fallbackSection = {
+  paddingTop: "8px"
 };
-const heading = { fontSize: "24px", margin: "0 0 16px", color: "#1c4966" };
-const text = { fontSize: "14px", lineHeight: "22px", color: "#1f2937" };
-const button = {
-  backgroundColor: "#1c4966",
-  color: "#e7e9ec",
-  padding: "12px 18px",
-  borderRadius: "6px",
-  textDecoration: "none",
-  display: "inline-block",
-  margin: "14px 0"
-};
-const meta = { fontSize: "12px", color: "#6b7280", marginTop: "8px" };
-const linkText = { fontSize: "12px", color: "#1d4ed8", wordBreak: "break-all" as const };
 
 export default ChangeEmailConfirmationEmail;

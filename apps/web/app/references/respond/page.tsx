@@ -24,14 +24,14 @@ function parseReferenceId(rawReferenceId: string | undefined): number | null {
 
 function StatusCard({ title, message }: { title: string; message: string }) {
   return (
-    <main className="flex-1 py-10">
+    <main className="flex-1 bg-[#F5F8FB] py-6">
       <section className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
-        <Card className="border-[#d4dce4] bg-card shadow-sm">
+        <Card className="border-[#C9D7E5] bg-white shadow-[0_10px_24px_rgba(11,42,58,0.08)]">
           <CardHeader>
-            <CardTitle className="text-2xl text-[#1c4966]">{title}</CardTitle>
+            <CardTitle className="text-2xl text-[#102F45]">{title}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground">{message}</p>
+            <p className="text-sm leading-6 text-[#31536A]">{message}</p>
           </CardContent>
         </Card>
       </section>
@@ -81,13 +81,10 @@ export default async function ReferencesRespondPage({ searchParams }: References
   }
 
   return (
-    <main className="flex-1 py-10">
+    <main className="flex-1 bg-[#F5F8FB] py-6">
       <section className="mx-auto w-full max-w-[1280px] px-4 md:px-6">
-        <Card className="border-[#d4dce4] bg-card shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-2xl text-[#1c4966]">TutorSeekers reference request</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Card className="rounded-xl border-[#C9D7E5] bg-white shadow-[0_10px_24px_rgba(11,42,58,0.08)]">
+          <CardContent className="p-7 md:p-9">
             <PublicReferenceResponseForm
               referenceId={publicContext.referenceId}
               token={token}

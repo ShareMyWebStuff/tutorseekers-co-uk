@@ -4,6 +4,7 @@ import { execute, query, type DbRow } from "@acme/db";
 import { z } from "zod";
 
 import { getMemberRoleFlags } from "@/lib/member/account-type";
+import { syncTutorAccountVerifiedFlag } from "@/lib/member/account-verification-status";
 import {
   mediaCategory,
   mediaType,
@@ -13,10 +14,15 @@ import {
 import { syncReferenceVerificationState } from "@/lib/member/reference-data";
 import {
   referenceHowLongOptions,
-  referenceRatingOptions,
+  referenceLessonRecommendationOptions,
+  referenceOverallRecommendationOptions,
+  referenceReliabilityOptions,
   referenceRelationshipOptions,
-  referenceTitleOptions,
-  referenceYesNoOptions
+  referenceResponseTitleOptions,
+  referenceSafeguardingConfidenceOptions,
+  referenceTeachingObservationOptions,
+  referenceTimekeepingOptions,
+  referenceTrustworthinessOptions
 } from "@/lib/member/reference-schema";
 import { createMediaDownloadSignedUrl, resolveMediaBucketName } from "@/lib/member/media-storage";
 import { getPresignedGetUrl } from "@/src/lib/uploads/presign";
@@ -407,7 +413,7 @@ function mapReferenceTitleLabel(value: unknown): string {
     return "";
   }
 
-  return referenceTitleOptions[normalizedValue - 1] ?? "";
+  return referenceResponseTitleOptions[normalizedValue - 1] ?? "";
 }
 
 async function requireAdminActionUserId(): Promise<number> {
@@ -523,6 +529,7 @@ async function setAccountVerificationStatus(
     value ? 1 : 0,
     userId
   ]);
+  await syncTutorAccountVerifiedFlag(userId);
 }
 
 async function setPhotoIdentityVerificationStatus(values: {
@@ -547,6 +554,7 @@ async function setPhotoIdentityVerificationStatus(values: {
       values.userId
     ]
   );
+  await syncTutorAccountVerifiedFlag(values.userId);
 }
 
 async function hasPendingProfileMedia(userId: number, mediaCatId: number): Promise<boolean> {
@@ -1557,13 +1565,13 @@ export async function getVerifyReferenceItemsAction(): Promise<AdminVerifyRefere
         phone: toText(row.phone),
         relationshipLabel: mapChoiceLabel(referenceRelationshipOptions, row.relationship),
         howLongLabel: mapChoiceLabel(referenceHowLongOptions, row.howLong),
-        trustworthyLabel: mapChoiceLabel(referenceRatingOptions, row.trustworthy),
-        reliableLabel: mapChoiceLabel(referenceRatingOptions, row.reliable),
-        timekeepingLabel: mapChoiceLabel(referenceRatingOptions, row.timekeeping),
-        taughtBeforeLabel: mapChoiceLabel(referenceYesNoOptions, row.taughtBefore),
-        lessonsLabel: mapChoiceLabel(referenceYesNoOptions, row.lessons),
-        favourableLabel: mapChoiceLabel(referenceRatingOptions, row.favourable),
-        safeguardingLabel: mapChoiceLabel(referenceYesNoOptions, row.safeguarding),
+        trustworthyLabel: mapChoiceLabel(referenceTrustworthinessOptions, row.trustworthy),
+        reliableLabel: mapChoiceLabel(referenceReliabilityOptions, row.reliable),
+        timekeepingLabel: mapChoiceLabel(referenceTimekeepingOptions, row.timekeeping),
+        taughtBeforeLabel: mapChoiceLabel(referenceTeachingObservationOptions, row.taughtBefore),
+        lessonsLabel: mapChoiceLabel(referenceLessonRecommendationOptions, row.lessons),
+        favourableLabel: mapChoiceLabel(referenceOverallRecommendationOptions, row.favourable),
+        safeguardingLabel: mapChoiceLabel(referenceSafeguardingConfidenceOptions, row.safeguarding),
         comment: toText(row.comment),
         submittedDate: toNullableDate(row.submittedDate)
       };

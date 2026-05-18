@@ -17,6 +17,7 @@ type AuthMediaStatusRow = DbRow & {
 };
 
 type AccountVerificationStatusRow = DbRow & {
+  verified: number | boolean | string | null;
   idVerified: number | boolean | string | null;
   photoVerified: number | boolean | string | null;
   idPhotoVerified: number | boolean | string | null;
@@ -70,6 +71,7 @@ export type MemberVerificationSummary = {
   addressComplete: boolean;
   dbsComplete: boolean;
   referencesComplete: boolean;
+  accountVerified: boolean;
   coreVerificationComplete: boolean;
   overallVerificationComplete: boolean;
 };
@@ -368,7 +370,7 @@ export async function getMemberVerificationSummary(userId: number): Promise<Memb
     ),
     query<AccountVerificationStatusRow>(
       `
-        SELECT idVerified, photoVerified, idPhotoVerified, addrVerified, dbsVerified, refsVerified
+        SELECT verified, idVerified, photoVerified, idPhotoVerified, addrVerified, dbsVerified, refsVerified
         FROM user_account_verification_status
         WHERE userId = ?
         LIMIT 1
@@ -486,6 +488,7 @@ export async function getMemberVerificationSummary(userId: number): Promise<Memb
   const dbsComplete =
     toBoolean(accountRow?.dbsVerified) || dbs.status === "verified";
   const referencesComplete = references.status === "verified";
+  const accountVerified = toBoolean(accountRow?.verified);
   const coreVerificationComplete =
     photoIdentityComplete && addressComplete && referencesComplete;
   const overallVerificationComplete = coreVerificationComplete && dbsComplete;
@@ -501,6 +504,7 @@ export async function getMemberVerificationSummary(userId: number): Promise<Memb
     addressComplete,
     dbsComplete,
     referencesComplete,
+    accountVerified,
     coreVerificationComplete,
     overallVerificationComplete
   };

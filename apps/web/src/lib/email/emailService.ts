@@ -35,6 +35,18 @@ function getSesClient(): SESClient {
   return sesClient;
 }
 
+function resolveEmailRecipient(input: SendEmailInput): SendEmailInput {
+  if (!env.isLocal || !env.email.devRecipient) {
+    return input;
+  }
+
+  return {
+    ...input,
+    to: env.email.devRecipient,
+    subject: `[LOCAL to ${input.to}] ${input.subject}`
+  };
+}
+
 async function sendWithResend(input: SendEmailInput): Promise<void> {
   const result = await getResendClient().emails.send({
     from: env.email.from,
@@ -77,10 +89,12 @@ async function sendWithSes(input: SendEmailInput): Promise<void> {
 }
 
 export async function sendEmail(input: SendEmailInput): Promise<void> {
+  const resolvedInput = resolveEmailRecipient(input);
+
   if (env.email.provider === "resend") {
-    await sendWithResend(input);
+    await sendWithResend(resolvedInput);
     return;
   }
 
-  await sendWithSes(input);
+  await sendWithSes(resolvedInput);
 }

@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Mail } from "lucide-react";
 import { FaArrowLeft } from "react-icons/fa";
 
 import { MemberResetPasswordRequestForm } from "@/components/member/account-settings/member-reset-password-request-form";
@@ -26,8 +27,12 @@ export default async function MemberResetPasswordPage() {
 
   return (
     <main className="flex-1 py-8 md:py-10">
-      <section className="mx-auto w-full max-w-[1280px] space-y-6 px-4 md:px-6">
-        <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
+      <section className="mx-auto w-full max-w-[980px] space-y-8 px-4 md:px-6">
+        <Button
+          asChild
+          variant="outline"
+          className="h-12 rounded-xl border-[#c8d6e2] bg-white px-5 text-base font-semibold text-[#1c4966] shadow-sm"
+        >
           <Link href={memberActivityCenterRoute(sessionMember.userId)}>
             <FaArrowLeft className="h-4 w-4" />
             Back to Activity Centre
@@ -35,20 +40,31 @@ export default async function MemberResetPasswordPage() {
         </Button>
 
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold text-[#1c4966] md:text-4xl">Reset Password</h1>
-          <p className="max-w-3xl text-sm text-muted-foreground">
-            Send a password reset email to your current TutorSeekers sign-in address.
+          <h1 className="text-4xl font-semibold tracking-normal text-[#102F45] md:text-5xl">
+            Reset your password
+          </h1>
+          <p className="max-w-3xl text-base leading-7 text-[#31536A]">
+            We'll send a secure link to your current TutorSeekers sign-in address so you can reset your password.
           </p>
         </div>
 
-        <Card className="max-w-2xl border-[#d4dce4] bg-white shadow-sm">
-          <CardHeader className="space-y-3">
-            <CardTitle className="text-2xl text-[#1c4966]">Password reset email</CardTitle>
-            <CardDescription>
-              We will email a secure reset link to the address currently attached to your account.
-            </CardDescription>
+        <Card className="overflow-hidden rounded-xl border-[#c8d6e2] bg-white shadow-[0_10px_30px_rgba(8,47,73,0.08)]">
+          <CardHeader className="border-b border-[#dfe7ef] px-7 py-8">
+            <div className="flex items-center gap-7">
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#E6F4F1] text-[#1c4966]">
+                <Mail className="h-8 w-8" aria-hidden="true" />
+              </span>
+              <div className="space-y-2">
+                <CardTitle className="text-3xl font-semibold text-[#102F45]">
+                  Email me a reset link
+                </CardTitle>
+                <CardDescription className="text-base leading-7 text-[#31536A]">
+                  We'll email a secure reset link to the address currently attached to your account.
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="px-7 py-7">
             {accountSettings.hasCredentialAccount ? (
               <MemberResetPasswordRequestForm email={accountSettings.email} />
             ) : (

@@ -1,27 +1,31 @@
-import { FaRegStar, FaStar } from "react-icons/fa";
-
 type StarRatingProps = {
   rating: number;
   reviewCount: number;
+  showCount?: boolean;
 };
 
-export function StarRating({ rating, reviewCount }: StarRatingProps) {
+export function StarRating({ rating, reviewCount, showCount = true }: StarRatingProps) {
   const filledStars = Math.max(0, Math.min(5, Math.round(rating)));
+  const reviewLabel = reviewCount === 1 ? "review" : "reviews";
 
   return (
-    <div className="flex items-center gap-2 text-sm text-[#1c4966]">
-      <div className="flex items-center gap-1 text-[#e6b25c]" aria-hidden="true">
-        {Array.from({ length: 5 }).map((_, index) =>
-          index < filledStars ? (
-            <FaStar key={`star-${index}`} className="h-4 w-4" />
-          ) : (
-            <FaRegStar key={`star-${index}`} className="h-4 w-4" />
-          )
-        )}
-      </div>
+    <div
+      className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#1c4966]"
+      aria-label={`${rating.toFixed(1)} out of 5 from ${reviewCount} ${reviewLabel}`}
+    >
+      <span className="text-base leading-none text-[#e6b25c]" aria-hidden="true">
+        {Array.from({ length: 5 })
+          .map((_, index) => (index < filledStars ? "★" : "☆"))
+          .join("")}
+      </span>
 
-      <span className="font-medium">{`(${rating.toFixed(1)}) Reviews`}</span>
-      {reviewCount > 0 ? <span className="text-muted-foreground">{`${reviewCount} total`}</span> : null}
+      <span>{rating.toFixed(1)}</span>
+      {showCount ? (
+        <>
+          <span className="text-muted-foreground">·</span>
+          <span>{`${reviewCount} ${reviewLabel}`}</span>
+        </>
+      ) : null}
     </div>
   );
 }

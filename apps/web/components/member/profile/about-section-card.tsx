@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { UserRound } from "lucide-react";
 
 import { SectionCard } from "@/components/member/profile/section-card";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +54,7 @@ export function AboutSectionCard({
   return (
     <SectionCard
       title="About You"
+      titleIcon={UserRound}
       titleBadge={statusBadge}
       actionLabel={showEditButton ? "Edit" : undefined}
       actionHref={showEditButton ? memberProfileSectionRoute(userId, "about") : undefined}

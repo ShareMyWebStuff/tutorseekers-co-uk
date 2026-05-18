@@ -10,7 +10,6 @@ import { FormProvider, type FieldPath, type UseFormReturn, useForm } from "react
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { authClient } from "@/lib/auth-client";
 import type { PendingGoogleSignup } from "@/lib/auth/google-auth-flow";
 import {
   buildGoogleAuthStartRoute,
@@ -154,13 +153,6 @@ function validateStep(step: number, values: SignupWizardValues) {
   if (step === 3) return step3Schema.safeParse(values);
   if (step === 4) return step4Schema.safeParse(values);
   return step5EmailSchema.safeParse(values);
-}
-
-function getDisplayName(values: SignupWizardValues): string {
-  if (values.accountType === "T") {
-    return `${values.firstName} ${values.lastName}`.trim();
-  }
-  return values.preferredName.trim();
 }
 
 function applyPendingGooglePrefill(
@@ -423,17 +415,26 @@ export function SignUpWizard({
     persistDraft(5);
 
     startCreateTransition(async () => {
-      const { error: signUpError } = await authClient.signUp.email({
-        email: currentValues.email,
-        password: currentValues.password,
-        name: getDisplayName(currentValues),
-        accountType: currentValues.accountType,
-        agreedAccountChecks: currentValues.agreedAccountChecks,
-        callbackURL: buildSignInRoute(redirectTo, { verified: true })
+      const response = await fetch("/api/auth/email-password-signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          values: currentValues,
+          callbackURL: buildSignInRoute(redirectTo, { verified: true })
+        })
       });
 
-      if (signUpError) {
-        setError(getSignupErrorState(signUpError.message));
+      const result = (await response.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            message?: string;
+          }
+        | null;
+
+      if (!response.ok || !result?.ok) {
+        setError(getSignupErrorState(result?.message));
         return;
       }
 
@@ -544,15 +545,19 @@ export function SignUpWizard({
           </CardContent>
 
           <CardFooter className="justify-between gap-3 border-t border-[#D9E2EC] bg-white p-6 sm:p-7">
-            <Button
-              type="button"
-              variant="outline"
-              className={marketingSecondaryCtaClass}
-              onClick={handleBack}
-              disabled={step === 1 || isGooglePending || isCreatePending}
-            >
-              Back
-            </Button>
+            {step > 1 ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={marketingSecondaryCtaClass}
+                onClick={handleBack}
+                disabled={isGooglePending || isCreatePending}
+              >
+                Back
+              </Button>
+            ) : (
+              <span className="h-11 w-[72px]" aria-hidden="true" />
+            )}
 
             {step < 5 ? (
               <Button

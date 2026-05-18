@@ -1,13 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Check, ClipboardList, Clock, Info, MailCheck } from "lucide-react";
 
 import { buildSignInRoute } from "@/lib/auth-routes";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { marketingCompactPrimaryCtaClass } from "@/lib/marketing/cta-styles";
 
 const RESEND_COOLDOWN_MS = 60_000;
 
@@ -24,10 +25,6 @@ function normalizeEmail(email: string): string {
 
 function buildVerificationSentMessage(email: string): string {
   return `We've sent a verification email to ${email}. Please check your inbox and junk folder.`;
-}
-
-function getStatusTitle(status: string): string {
-  return status.startsWith("We've sent") ? "Email sent" : "Success";
 }
 
 function getCooldownStorageKey(email: string): string {
@@ -191,29 +188,73 @@ export function VerifyEmailClient({
   }
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-2xl border border-[#D9E2EC] bg-white p-6 shadow-[0_16px_48px_rgba(8,24,35,0.12)] sm:p-7">
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#1FA7A0]">Email verification</p>
-      <h1 className="mt-2 text-3xl font-semibold text-foreground">Verify your email</h1>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        Confirm your address to complete account setup.
-      </p>
+    <div className="mx-auto w-full max-w-[560px] rounded-2xl border border-[#D9E2EC] bg-white p-6 shadow-[0_16px_48px_rgba(8,24,35,0.12)] sm:p-7">
+      <div className="flex gap-6">
+        <span className="relative hidden h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#E4F6F1] text-[#00866E] sm:flex">
+          <MailCheck className="h-9 w-9" aria-hidden="true" />
+          <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-4 border-white bg-[#00866E] text-white">
+            <Check className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </span>
 
-      {status ? (
-        <Alert variant="success" className="mt-4">
-          <AlertTitle>{getStatusTitle(status)}</AlertTitle>
-          <AlertDescription>{status}</AlertDescription>
-        </Alert>
-      ) : null}
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold uppercase tracking-[0.28em] text-[#1FA7A0]">
+            Email verification
+          </p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-normal text-[#102F45]">
+            Check your inbox
+          </h1>
+          <p className="mt-4 text-base leading-6 text-[#31465A]">
+            We've sent a verification link to{" "}
+            {normalizedEmail ? (
+              <span className="font-semibold text-[#102F45]">{normalizedEmail}</span>
+            ) : (
+              "your email address"
+            )}
+            .
+          </p>
+          <p className="mt-5 text-base leading-6 text-[#31465A]">
+            Please open the email from TutorSeekers and click the verification link to complete
+            your account setup.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-7 border-t border-[#D9E2EC] pt-6">
+        <div className="flex gap-6">
+          <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#E4F6F1] text-[#00866E] sm:flex">
+            <ClipboardList className="h-7 w-7" aria-hidden="true" />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold text-[#102F45]">What to do next:</h2>
+            <ol className="mt-4 space-y-3 text-sm text-[#102F45]">
+              {[
+                "Open your email inbox.",
+                "Find the email from TutorSeekers.",
+                "Click the verification link."
+              ].map((item, index) => (
+                <li key={item} className="flex items-center gap-3">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#00866E] text-xs font-semibold text-white">
+                    {index + 1}
+                  </span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </div>
 
       {error ? (
-        <Alert variant="destructive" className="mt-4">
+        <Alert variant="destructive" className="mt-6">
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       {!status && initialSource === "signin" ? (
-        <Alert className="mt-4">
+        <Alert className="mt-6">
           <AlertTitle>Email not verified</AlertTitle>
           <AlertDescription>
             Enter your email address below and we will send you a fresh verification link.
@@ -221,37 +262,96 @@ export function VerifyEmailClient({
         </Alert>
       ) : null}
 
-      <form className="mt-6 space-y-3" onSubmit={resendVerification}>
-        <Input
-          name="email"
-          type="email"
-          placeholder="Email"
-          value={emailValue}
-          onChange={(event) => {
-            setEmailValue(event.target.value);
-            if (status) {
-              setStatus(null);
-            }
-          }}
-          required
-        />
-        <Button
-          type="submit"
-          className={`w-full ${marketingCompactPrimaryCtaClass}`}
-          disabled={isWorking || cooldownRemainingSeconds > 0 || normalizedEmail.length === 0}
+      {status && !initialSent ? (
+        <Alert variant="success" className="mt-6">
+          <AlertTitle>Email sent</AlertTitle>
+          <AlertDescription>{status}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="mt-7 border-t border-[#D9E2EC] pt-5">
+        <div className="rounded-xl border border-[#B8D8F0] bg-[#F0F8FF] p-4">
+          <div className="flex gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#DFF1FF] text-[#1685D9]">
+              <Info className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-[#102F45]">Can't find it?</h2>
+              <p className="mt-1 text-sm leading-5 text-[#31465A]">
+                Check your spam or junk folder. The email may take a minute to arrive.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <form
+          className="mt-4 rounded-xl border border-[#D9E2EC] bg-white p-4"
+          onSubmit={resendVerification}
         >
-          {isWorking
-            ? "Sending..."
-            : cooldownRemainingSeconds > 0
-              ? `Resend available in ${cooldownRemainingSeconds}s`
-              : "Resend verification email"}
-        </Button>
-        {cooldownRemainingSeconds > 0 ? (
-          <p className="text-xs text-muted-foreground">
-            To avoid repeat emails, you can request another verification email once the cooldown ends.
-          </p>
-        ) : null}
-      </form>
+          <div className="flex gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#FFF0E8] text-[#F05A28]">
+              <Clock className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              {normalizedEmail.length === 0 ? (
+                <div className="space-y-3">
+                  <h2 className="text-sm font-semibold text-[#102F45]">Resend verification email</h2>
+                  <Input
+                    name="email"
+                    type="email"
+                    placeholder="Email"
+                    value={emailValue}
+                    onChange={(event) => {
+                      setEmailValue(event.target.value);
+                      if (status) {
+                        setStatus(null);
+                      }
+                    }}
+                    required
+                  />
+                </div>
+              ) : cooldownRemainingSeconds > 0 ? (
+                <>
+                  <h2 className="text-sm font-semibold text-[#102F45]">
+                    Resend email available in{" "}
+                    <span className="text-[#F05A28]">{cooldownRemainingSeconds}s</span>
+                  </h2>
+                  <p className="mt-1 text-sm leading-5 text-[#31465A]">
+                    For security, you can request another verification email once the cooldown ends.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-sm font-semibold text-[#102F45]">Need another email?</h2>
+                  <p className="mt-1 text-sm leading-5 text-[#31465A]">
+                    Request a fresh verification link for {normalizedEmail}.
+                  </p>
+                </>
+              )}
+
+              {cooldownRemainingSeconds === 0 ? (
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="mt-3 rounded-lg px-4"
+                  disabled={isWorking || normalizedEmail.length === 0}
+                >
+                  {isWorking ? "Sending..." : "Resend verification email"}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div className="mt-5 border-t border-[#D9E2EC] pt-4">
+        <p className="text-sm text-[#6B7C93]">
+          Still having trouble?{" "}
+          <Link href="/company/contact-us" className="font-semibold text-[#1685D9] hover:underline">
+            Contact our support team.
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

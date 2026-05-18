@@ -4,7 +4,7 @@ import { betterAuth } from "better-auth";
 import { logInfo, logSuccess, toErrorMessage } from "../../../logger.js";
 import type { SeedConfig, SeedDb } from "../types.js";
 
-const DEFAULT_ADMIN_EMAIL = "dave@harmonydata.co.uk";
+const DEFAULT_ADMIN_EMAIL = "admin@harmonydata.co.uk";
 const DEFAULT_ADMIN_NAME = "Dave";
 const ADMIN_ACCOUNT_TYPE = "A";
 const ADMIN_PROFILE_TITLE = "TutorSeekers administrator account.";

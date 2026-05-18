@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { FaArrowLeft, FaPlus, FaTrash } from "react-icons/fa";
 import {
   ArrowRight,
-  CalendarDays,
   CheckCircle2,
   CloudUpload,
   HelpCircle,
@@ -22,19 +22,51 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from "@/components/ui/select";
 import { getFileSuffix } from "@/components/member/profile/media-upload-client-utils";
 
 const MAX_CERTIFICATE_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_CERTIFICATE_TYPES = new Set(["image/jpeg", "image/png", "application/pdf"]);
-const LEVEL_OPTIONS = ["Degree", "A-Level", "GCSE", "BTEC", "PGCE", "Other"];
-const STATUS_OPTIONS = ["Awarded", "Currently studying", "Expected", "In progress"];
+const LEVEL_OPTIONS = [
+  "GCSE",
+  "O-Level",
+  "CSE",
+  "A-Level",
+  "AS-Level",
+  "T Level",
+  "BTEC",
+  "NVQ",
+  "VRQ",
+  "Functional Skills",
+  "Entry Level",
+  "Level 1",
+  "Level 2",
+  "Level 3",
+  "Level 4",
+  "Level 5",
+  "Level 6",
+  "Level 7",
+  "Level 8",
+  "Certificate",
+  "Diploma",
+  "HNC",
+  "HND",
+  "CertHE",
+  "DipHE",
+  "Foundation Degree",
+  "Degree",
+  "Bachelor's Degree",
+  "Master's Degree",
+  "Doctorate",
+  "PGCE",
+  "QTS",
+  "IB Diploma",
+  "Access to HE",
+  "Scottish National 5",
+  "Scottish Higher",
+  "Advanced Higher",
+  "Apprenticeship",
+  "Other"
+];
 
 type QualificationExamDraft = {
   examId: number | null;
@@ -73,12 +105,25 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedFilePreview, setSelectedFilePreview] = useState<string | null>(null);
   const [uploadedMediaId, setUploadedMediaId] = useState<number | null>(initialData.mediaId);
-  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(initialData.previewUrl);
+  const [uploadedPreviewUrl] = useState<string | null>(initialData.previewUrl);
   const [qualificationName, setQualificationName] = useState("");
   const [institute, setInstitute] = useState(initialData.institute);
   const [level, setLevel] = useState(initialData.level);
-  const [qualificationStatus, setQualificationStatus] = useState("");
+  const [isLevelOptionsOpen, setIsLevelOptionsOpen] = useState(false);
+  const [levelOptionsPosition, setLevelOptionsPosition] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const [certificateYear, setCertificateYear] = useState(initialData.certificateYear);
+  const [isYearOptionsOpen, setIsYearOptionsOpen] = useState(false);
+  const [yearOptionsPosition, setYearOptionsPosition] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const [exams, setExams] = useState<QualificationExamDraft[]>(
     initialData.exams.length > 0 ? initialData.exams : [{ examId: null, subject: "", grade: "" }]
   );
@@ -89,9 +134,156 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
   const previewUrl = selectedFilePreview ?? uploadedPreviewUrl;
   const selectedFileLabel = selectedFile?.name ?? (uploadedMediaId ? "Certificate uploaded" : null);
   const yearOptions = useMemo(() => {
-    const startYear = new Date().getFullYear() + 5;
-    return Array.from({ length: 90 }, (_, index) => String(startYear - index));
+    const currentYear = new Date().getFullYear();
+    return Array.from({ length: 61 }, (_, index) => String(currentYear - index));
   }, []);
+  const filteredLevelOptions = useMemo(() => {
+    const searchValue = level.trim().toLowerCase();
+
+    if (!searchValue) {
+      return LEVEL_OPTIONS;
+    }
+
+    return LEVEL_OPTIONS.filter((option) => option.toLowerCase().includes(searchValue));
+  }, [level]);
+  const filteredYearOptions = useMemo(() => {
+    const searchValue = certificateYear.trim();
+
+    if (!searchValue) {
+      return yearOptions;
+    }
+
+    return yearOptions.filter((year) => year.includes(searchValue));
+  }, [certificateYear, yearOptions]);
+  const getOptionsPosition = useCallback((inputId: string) => {
+    if (typeof window === "undefined") {
+      return null;
+    }
+
+    const input = document.getElementById(inputId);
+
+    if (!input) {
+      return null;
+    }
+
+    const rect = input.getBoundingClientRect();
+    const maxVisibleHeight = 320;
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openAbove = spaceBelow < 160 && spaceAbove > spaceBelow;
+    const availableHeight = openAbove ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(120, Math.min(maxVisibleHeight, availableHeight));
+
+    return {
+      left: rect.left,
+      top: openAbove ? Math.max(8, rect.top - maxHeight - 4) : rect.bottom + 4,
+      width: rect.width,
+      maxHeight
+    };
+  }, []);
+  const updateLevelOptionsPosition = useCallback(() => {
+    setLevelOptionsPosition(getOptionsPosition("qualification-level"));
+  }, [getOptionsPosition]);
+  const updateYearOptionsPosition = useCallback(() => {
+    setYearOptionsPosition(getOptionsPosition("qualification-year"));
+  }, [getOptionsPosition]);
+
+  const closeOptions = useCallback(() => {
+    setIsLevelOptionsOpen(false);
+    setIsYearOptionsOpen(false);
+  }, []);
+
+  const openLevelOptions = useCallback(() => {
+    updateLevelOptionsPosition();
+    setIsYearOptionsOpen(false);
+    setIsLevelOptionsOpen(true);
+  }, [updateLevelOptionsPosition]);
+  const openYearOptions = useCallback(() => {
+    updateYearOptionsPosition();
+    setIsLevelOptionsOpen(false);
+    setIsYearOptionsOpen(true);
+  }, [updateYearOptionsPosition]);
+
+  const levelOptionsDropdown =
+    isLevelOptionsOpen && levelOptionsPosition && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            id="qualification-level-options"
+            role="listbox"
+            className="fixed z-[1000] overflow-y-auto rounded-md border border-[#C8D6E2] bg-white py-1 shadow-lg"
+            style={{
+              left: levelOptionsPosition.left,
+              top: levelOptionsPosition.top,
+              width: levelOptionsPosition.width,
+              maxHeight: levelOptionsPosition.maxHeight
+            }}
+          >
+            {filteredLevelOptions.length > 0 ? (
+              filteredLevelOptions.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="option"
+                  aria-selected={level === option}
+                  className="flex h-10 w-full items-center px-3 text-left text-sm text-[#102F45] hover:bg-[#E6F4F1] focus:bg-[#E6F4F1] focus:outline-none"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setLevel(option);
+                    setIsLevelOptionsOpen(false);
+                  }}
+                >
+                  {option}
+                </button>
+              ))
+            ) : (
+              <p className="px-3 py-2 text-sm text-[#52677A]">
+                No matching level. You can enter a custom level.
+              </p>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
+  const yearOptionsDropdown =
+    isYearOptionsOpen && yearOptionsPosition && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            id="qualification-year-options"
+            role="listbox"
+            className="fixed z-[1000] overflow-y-auto rounded-md border border-[#C8D6E2] bg-white py-1 shadow-lg"
+            style={{
+              left: yearOptionsPosition.left,
+              top: yearOptionsPosition.top,
+              width: yearOptionsPosition.width,
+              maxHeight: yearOptionsPosition.maxHeight
+            }}
+          >
+            {filteredYearOptions.length > 0 ? (
+              filteredYearOptions.map((year) => (
+                <button
+                  key={year}
+                  type="button"
+                  role="option"
+                  aria-selected={certificateYear === year}
+                  className="flex h-10 w-full items-center px-3 text-left text-sm text-[#102F45] hover:bg-[#E6F4F1] focus:bg-[#E6F4F1] focus:outline-none"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setCertificateYear(year);
+                    setIsYearOptionsOpen(false);
+                  }}
+                >
+                  {year}
+                </button>
+              ))
+            ) : (
+              <p className="px-3 py-2 text-sm text-[#52677A]">
+                No matching year. Enter a four-digit year.
+              </p>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
 
   useEffect(() => {
     if (!selectedFilePreview) {
@@ -102,6 +294,30 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
       URL.revokeObjectURL(selectedFilePreview);
     };
   }, [selectedFilePreview]);
+
+  useEffect(() => {
+    if (!isLevelOptionsOpen && !isYearOptionsOpen) {
+      return;
+    }
+
+    function updateOpenOptionsPosition() {
+      if (isLevelOptionsOpen) {
+        updateLevelOptionsPosition();
+      }
+
+      if (isYearOptionsOpen) {
+        updateYearOptionsPosition();
+      }
+    }
+
+    window.addEventListener("resize", updateOpenOptionsPosition);
+    window.addEventListener("scroll", updateOpenOptionsPosition, true);
+
+    return () => {
+      window.removeEventListener("resize", updateOpenOptionsPosition);
+      window.removeEventListener("scroll", updateOpenOptionsPosition, true);
+    };
+  }, [isLevelOptionsOpen, isYearOptionsOpen, updateLevelOptionsPosition, updateYearOptionsPosition]);
 
   function onFilePicked(file: File | null): void {
     setErrorMessage(null);
@@ -201,6 +417,10 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
       return "Certificate year is required.";
     }
 
+    if (!yearOptions.includes(yearValue)) {
+      return "Year awarded must be this year or one of the previous 60 years.";
+    }
+
     return null;
   }
 
@@ -297,6 +517,7 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
   }
 
   return (
+    <>
     <main className="flex-1 py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
         <Button
@@ -481,69 +702,48 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
                       />
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="relative space-y-2">
                       <Label htmlFor="qualification-level" className="text-sm font-semibold text-[#102F45]">
                         Level
                       </Label>
-                      <Select value={level || undefined} onValueChange={setLevel}>
-                        <SelectTrigger id="qualification-level" className="h-12 border-[#C8D6E2] text-[#102F45]">
-                          <SelectValue placeholder="Select level" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {LEVEL_OPTIONS.map((option) => (
-                            <SelectItem key={option} value={option}>
-                              {option}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <Input
+                        id="qualification-level"
+                        value={level}
+                        onChange={(event) => {
+                          setLevel(event.target.value);
+                          openLevelOptions();
+                        }}
+                        onFocus={openLevelOptions}
+                        onBlur={closeOptions}
+                        placeholder="Type or choose a level"
+                        className="h-12 border-[#C8D6E2] text-[#102F45]"
+                        role="combobox"
+                        aria-expanded={isLevelOptionsOpen}
+                        aria-controls="qualification-level-options"
+                      />
                     </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="qualification-status" className="text-sm font-semibold text-[#102F45]">
-                        Status
-                      </Label>
-                      <Select value={qualificationStatus || undefined} onValueChange={setQualificationStatus}>
-                        <SelectTrigger id="qualification-status" className="h-12 border-[#C8D6E2] text-[#102F45]">
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {STATUS_OPTIONS.map((option) => (
-                            <SelectItem key={option} value={option}>
-                              {option}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-2">
+                    <div className="relative space-y-2">
                       <Label htmlFor="qualification-year" className="flex items-center gap-2 text-sm font-semibold text-[#102F45]">
-                        Year awarded or expected
+                        Year awarded
                         <Info className="h-4 w-4 text-[#52677A]" aria-hidden="true" />
                       </Label>
-                      <Select value={certificateYear || undefined} onValueChange={setCertificateYear}>
-                        <SelectTrigger id="qualification-year" className="h-12 border-[#C8D6E2] text-[#102F45]">
-                          <SelectValue placeholder="Select year" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {yearOptions.map((year) => (
-                            <SelectItem key={year} value={year}>
-                              {year}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="flex items-start gap-4 rounded-lg border border-[#B7E3DC] bg-[#E6F4F1] p-4">
-                      <CalendarDays className="mt-0.5 h-6 w-6 shrink-0 text-[#1C4966]" aria-hidden="true" />
-                      <div>
-                        <p className="font-semibold text-[#102F45]">Currently studying?</p>
-                        <p className="mt-1 text-sm text-[#31536A]">
-                          Select "Currently studying" above and enter your expected completion year.
-                        </p>
-                      </div>
+                      <Input
+                        id="qualification-year"
+                        value={certificateYear}
+                        onChange={(event) => {
+                          setCertificateYear(event.target.value);
+                          openYearOptions();
+                        }}
+                        onFocus={openYearOptions}
+                        onBlur={closeOptions}
+                        placeholder="Type or choose a year"
+                        inputMode="numeric"
+                        className="h-12 border-[#C8D6E2] text-[#102F45]"
+                        role="combobox"
+                        aria-expanded={isYearOptionsOpen}
+                        aria-controls="qualification-year-options"
+                      />
                     </div>
                   </div>
                 </div>
@@ -707,13 +907,13 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
                     </li>
                   </ul>
                   <p className="mt-6 text-sm leading-6 text-[#52677A]">
-                    We'll ask for the subjects in the next step.
+                    We&apos;ll ask for the subjects in the next step.
                   </p>
                 </>
               ) : (
                 <>
                   <p className="mt-4 text-sm leading-6 text-[#31536A]">
-                    If you're unsure what to upload, any of the following are acceptable:
+                    If you&apos;re unsure what to upload, any of the following are acceptable:
                   </p>
                   <ul className="mt-5 space-y-3 text-sm font-semibold text-[#31536A]">
                     {["Certificate", "Transcript", "Confirmation letter", "Official document"].map((item) => (
@@ -724,7 +924,7 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
                     ))}
                   </ul>
                   <p className="mt-6 text-sm leading-6 text-[#52677A]">
-                    We'll guide you through the next steps.
+                    We&apos;ll guide you through the next steps.
                   </p>
                 </>
               )}
@@ -733,5 +933,8 @@ export function ExamsEditorPage({ userId, initialData, returnTo }: ExamsEditorPa
         </Card>
       </section>
     </main>
+    {levelOptionsDropdown}
+    {yearOptionsDropdown}
+    </>
   );
 }

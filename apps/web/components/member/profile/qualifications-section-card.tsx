@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { FaPencilAlt, FaTrash } from "react-icons/fa";
+import { Fragment, useState, useTransition } from "react";
+import { AlertCircle, CheckCircle2, Clock3, GraduationCap, Pencil, Trash2 } from "lucide-react";
 
 import { deleteQualificationForSession } from "@/lib/member/qualification-actions";
 import type { ProfileQualificationRecord } from "@/lib/member/qualification-data";
@@ -11,7 +11,6 @@ import { memberProfileExamsRoute } from "@/lib/member/profile-routes";
 import { EmptyState } from "@/components/member/profile/empty-state";
 import { SectionCard } from "@/components/member/profile/section-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +25,96 @@ type QualificationsSectionCardProps = {
   userId: number;
   qualifications: ProfileQualificationRecord[];
 };
+
+function getQualificationStatus(qualification: ProfileQualificationRecord): {
+  label: string;
+  icon: typeof CheckCircle2;
+  className: string;
+} {
+  const hasComment =
+    typeof qualification.comment === "string" && qualification.comment.trim().length > 0;
+
+  if (hasComment) {
+    return {
+      label: "Rejected",
+      icon: AlertCircle,
+      className: "border-[#f1b6b6] bg-[#fff1f1] text-[#b02020]"
+    };
+  }
+
+  if (qualification.verifiedBy !== null) {
+    return {
+      label: "Verified",
+      icon: CheckCircle2,
+      className: "border-[#bfe8d2] bg-[#e6f7ef] text-[#0f8f61]"
+    };
+  }
+
+  return {
+    label: "Pending",
+    icon: Clock3,
+    className: "border-[#d4dce4] bg-[#eef4fa] text-[#1c4966]"
+  };
+}
+
+function formatQualification(qualification: ProfileQualificationRecord): string {
+  return `${qualification.level} \u00B7 ${qualification.certificateYear}`;
+}
+
+function formatExamResult(exam: { subject: string; grade: string }): string {
+  return `${exam.subject}: ${exam.grade}`;
+}
+
+function QualificationStatusBadge({ qualification }: { qualification: ProfileQualificationRecord }) {
+  const status = getQualificationStatus(qualification);
+  const Icon = status.icon;
+
+  return (
+    <span
+      className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold ${status.className}`}
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {status.label}
+    </span>
+  );
+}
+
+function QualificationActions({
+  userId,
+  qualification,
+  isPending,
+  onDelete
+}: {
+  userId: number;
+  qualification: ProfileQualificationRecord;
+  isPending: boolean;
+  onDelete: () => void;
+}) {
+  if (!qualification.certificateId) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2 text-sm font-semibold">
+      <Button asChild variant="ghost" className="h-auto px-0 py-1 text-[#0F766E] hover:bg-transparent hover:text-[#0B5F59]">
+        <Link href={memberProfileExamsRoute(userId, qualification.certificateId)}>
+          <Pencil className="h-4 w-4" />
+          Edit
+        </Link>
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-auto px-0 py-1 text-[#0F766E] hover:bg-transparent hover:text-[#0B5F59]"
+        onClick={onDelete}
+        disabled={isPending}
+      >
+        <Trash2 className="h-4 w-4" />
+        Delete
+      </Button>
+    </div>
+  );
+}
 
 export function QualificationsSectionCard({
   userId,
@@ -57,83 +146,128 @@ export function QualificationsSectionCard({
   }
 
   return (
-    <SectionCard title="Qualifications" actionLabel="Add" actionHref={memberProfileExamsRoute(userId)}>
+    <SectionCard
+      title="Qualifications"
+      titleIcon={GraduationCap}
+      actionLabel="Add"
+      actionHref={memberProfileExamsRoute(userId)}
+    >
       {qualifications.length === 0 ? (
         <EmptyState message="No qualifications entered." />
       ) : (
-        <div className="space-y-3">
-          {qualifications.map((qualification) => {
-            const hasComment =
-              typeof qualification.comment === "string" && qualification.comment.trim().length > 0;
-            const showRejectedBadge = hasComment;
-            const showVerifiedBadge = qualification.verifiedBy !== null && !hasComment;
-            const showPendingBadge = qualification.verifiedBy === null && !hasComment;
+        <div>
+          <div className="hidden overflow-hidden rounded-lg border border-[#d4dce4] xl:block">
+            <table className="w-full border-collapse text-sm">
+              <thead className="bg-[#eef4fa] text-left text-[#1c4966]">
+                <tr>
+                  <th className="w-[35%] px-5 py-3 font-semibold">Qualification</th>
+                  <th className="w-[27%] px-5 py-3 font-semibold">Results</th>
+                  <th className="w-[23%] px-5 py-3 font-semibold">Verified</th>
+                  <th className="w-[15%] px-5 py-3 font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white">
+                {qualifications.map((qualification) => {
+                  const comment = qualification.comment?.trim();
+                  const rowKey = `${qualification.certificateId ?? "no-id"}-${qualification.institute}-${qualification.level}-${qualification.certificateYear}`;
 
-            return (
-              <div
-                key={`${qualification.certificateId ?? "no-id"}-${qualification.institute}-${qualification.level}-${qualification.certificateYear}`}
-                className="rounded-md border border-[#d4dce4] bg-[#f8fafc] p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-[#1c4966]">{qualification.institute}</p>
-                      {showRejectedBadge ? <Badge variant="destructive">Rejected</Badge> : null}
-                      {showVerifiedBadge ? <Badge variant="success">Verified</Badge> : null}
-                      {showPendingBadge ? <Badge variant="secondary">Pending verified</Badge> : null}
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      {qualification.level} - {qualification.certificateYear}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {qualification.certificateId ? (
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={memberProfileExamsRoute(userId, qualification.certificateId)}>
-                          <FaPencilAlt className="mr-2 h-3 w-3" />
-                          Edit
-                        </Link>
-                      </Button>
-                    ) : null}
-
-                    {qualification.certificateId ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setDeleteTarget(qualification)}
-                        disabled={isPending}
+                  return (
+                    <Fragment key={rowKey}>
+                      <tr
+                        className="border-t border-[#d4dce4]"
                       >
-                        <FaTrash className="mr-2 h-3 w-3" />
-                        Delete
-                      </Button>
-                    ) : null}
+                        <td className="break-words px-5 py-4 text-[#102F45]">
+                          <p className="font-semibold">{qualification.institute}</p>
+                          <p className="mt-2 text-[#52677A]">{formatQualification(qualification)}</p>
+                        </td>
+                        <td className="px-5 py-4 text-[#102F45]">
+                          {qualification.exams.length > 0 ? (
+                            <ul className="space-y-1">
+                              {qualification.exams.map((exam) => (
+                                <li key={`${exam.subject}-${exam.grade}`}>{formatExamResult(exam)}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-4">
+                          <QualificationStatusBadge qualification={qualification} />
+                        </td>
+                        <td className="px-5 py-4">
+                          <QualificationActions
+                            userId={userId}
+                            qualification={qualification}
+                            isPending={isPending}
+                            onDelete={() => setDeleteTarget(qualification)}
+                          />
+                        </td>
+                      </tr>
+                      {comment ? (
+                        <tr className="border-t border-[#f1d2d2] bg-[#fff8f8]">
+                          <td colSpan={4} className="px-5 py-3 text-sm text-[#b02020]">
+                            {comment}
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="space-y-3 xl:hidden">
+            {qualifications.map((qualification) => {
+              const comment = qualification.comment?.trim();
+
+              return (
+                <div
+                  key={`${qualification.certificateId ?? "no-id"}-${qualification.institute}-${qualification.level}-${qualification.certificateYear}`}
+                  className="rounded-lg border border-[#d4dce4] bg-white p-4"
+                >
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-semibold text-[#102F45]">{qualification.institute}</p>
+                      <p className="text-sm text-[#1c4966]">{formatQualification(qualification)}</p>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <QualificationStatusBadge qualification={qualification} />
+                    </div>
                   </div>
+
+                  <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+                    <div className="grid gap-3 text-sm md:grid-cols-[120px_minmax(0,1fr)]">
+                      <p className="hidden font-semibold text-[#52677A] md:block">Results</p>
+                      <div className="text-[#102F45]">
+                        {qualification.exams.length > 0 ? (
+                          <ul className="space-y-1">
+                            {qualification.exams.map((exam) => (
+                              <li key={`${exam.subject}-${exam.grade}`}>{formatExamResult(exam)}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="justify-self-end">
+                      <QualificationActions
+                        userId={userId}
+                        qualification={qualification}
+                        isPending={isPending}
+                        onDelete={() => setDeleteTarget(qualification)}
+                      />
+                    </div>
+                  </div>
+
+                  {comment ? <p className="mt-3 text-sm text-[#b02020]">{comment}</p> : null}
+
                 </div>
-
-                {hasComment ? (
-                  <p className="mt-3 text-sm text-[#b02020]">{qualification.comment}</p>
-                ) : null}
-
-                {showVerifiedBadge && qualification.exams.length > 0 ? (
-                  <div className="mt-3 space-y-1 rounded-md border border-[#d4dce4] bg-white p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[#1c4966]">Exams</p>
-                    <ul className="space-y-1">
-                      {qualification.exams.map((exam) => (
-                        <li
-                          key={`${exam.subject}-${exam.grade}`}
-                          className="text-sm text-[#1c4966]"
-                        >
-                          {exam.subject}: {exam.grade}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 

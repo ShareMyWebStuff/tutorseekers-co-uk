@@ -51,10 +51,18 @@ export function MemberResetPasswordRequestForm({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-7">
       <div className="space-y-2">
-        <Label htmlFor="member-reset-password-email">Current email</Label>
-        <Input id="member-reset-password-email" value={email} readOnly />
+        <Label htmlFor="member-reset-password-email" className="font-semibold text-[#102F45]">
+          Current email
+        </Label>
+        <Input
+          id="member-reset-password-email"
+          value={email}
+          readOnly
+          className="h-14 rounded-xl border-[#c8d6e2] bg-[#F8FAFC] px-5 text-base font-semibold text-[#102F45]"
+        />
+        <p className="text-sm font-medium text-[#52677A]">This email can't be changed here.</p>
       </div>
 
       {status ? (
@@ -71,7 +79,12 @@ export function MemberResetPasswordRequestForm({
         </Alert>
       ) : null}
 
-      <Button type="button" onClick={sendResetLink} disabled={isLoading}>
+      <Button
+        type="button"
+        onClick={sendResetLink}
+        disabled={isLoading}
+        className="h-14 rounded-xl bg-[#ff5722] px-8 text-base font-semibold text-white shadow-[0_12px_24px_rgba(255,87,34,0.25)] hover:bg-[#e64a19]"
+      >
         {isLoading ? "Sending..." : "Send password reset link"}
       </Button>
     </div>
