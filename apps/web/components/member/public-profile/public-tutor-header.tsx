@@ -22,7 +22,6 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger
@@ -287,13 +286,7 @@ export function PublicTutorHeader({ header, contact, favourite }: PublicTutorHea
                           <ArrowRight className="h-4 w-4" />
                         </Button>
                       </DialogTrigger>
-                      <DialogContent className="max-w-2xl border-[#d4dce4] bg-white">
-                        <DialogHeader>
-                          <DialogTitle className="text-[#1c4966]">Message {contact.preferredName}</DialogTitle>
-                          <DialogDescription>
-                            Introduce the student, the subject and level, and what kind of help you want.
-                          </DialogDescription>
-                        </DialogHeader>
+                      <DialogContent className="max-w-[600px] gap-0 rounded-xl border-[#d4dce4] bg-white p-6 shadow-2xl">
                         <TutorMessageForm
                           tutorUserId={contact.tutorUserId}
                           preferredName={contact.preferredName}
