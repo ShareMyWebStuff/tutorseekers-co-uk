@@ -6,7 +6,9 @@
                        "packages/*"
                    ],
     "scripts":  {
-                    "dev":  "turbo dev",
+                    "dev": "npm run docker:soketi:up && npm run dev:next",
+                    "dev:next": "npm --workspace web run dev",
+                    "dev:turbo": "turbo dev",
                     "build":  "turbo build",
                     "lint":  "turbo lint",
                     "typecheck":  "turbo typecheck",
@@ -28,8 +30,12 @@
                     "infra:initial:deploy": "npm --workspace infra-initial run deploy",
                     "infra:env:synth": "npm --workspace infra-env run synth",
                     "infra:env:deploy": "node scripts/infra-env-deploy.mjs",
+                    "docker:soketi:up": "docker compose up -d soketi",
+                    "docker:soketi:down": "docker compose stop soketi",
+                    "docker:soketi:logs": "docker compose logs -f soketi",
                     "docker:build:web": "docker build -f apps/web/Dockerfile -t tutorseekers-web:local .",
                     "docker:run:web": "docker run -p 3000:3000 -e PORT=3000 -e HOSTNAME=0.0.0.0 tutorseekers-web:local",
+                    "routes:assert": "node scripts/assert-next-route-modes.mjs",
                     "local:up": "echo \"Start LocalStack and MySQL using your local orchestrator (docker compose, etc.)\"",
                     "local:bootstrap": "npm run db:migrate && npm run db:seed"
                 },

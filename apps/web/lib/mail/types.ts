@@ -52,6 +52,7 @@ export type MailMessageItem = {
   senderLabel: string;
   senderSubtitle: string | null;
   sentByCurrentUser: boolean;
+  seenByRecipient: boolean;
 };
 
 export type MailThreadDetail = {

@@ -42,6 +42,7 @@ import {
   membersTutorBookingRoute,
   membersTutorProfileRoute
 } from "@/lib/member/profile-routes";
+import { refreshTutorAvailabilitySurfaces } from "@/lib/member/profile-revalidation";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type AvailabilityMutationResult =
@@ -62,6 +63,7 @@ function revalidateBookingSurfaces(tutorUserId: number): void {
   revalidatePath(memberProfileRoute(tutorUserId));
   revalidatePath(memberScheduleRoute());
   revalidatePath("/tutor-search");
+  refreshTutorAvailabilitySurfaces(tutorUserId);
 }
 
 function hasUtcRangeConflict(
@@ -136,6 +138,8 @@ export async function saveTutorAvailabilitySettingsForSession(
       parsed.data.timeZone,
       parsed.data.slotDurationMinutes
     ]);
+
+    refreshTutorAvailabilitySurfaces(userId);
 
     return {
       ok: true,
@@ -226,6 +230,8 @@ export async function saveTutorAvailabilityRuleForSession(
       parsed.data.slotDurationMinutes
     ]);
 
+    refreshTutorAvailabilitySurfaces(userId);
+
     return {
       ok: true,
       data: await getTutorAvailabilityEditorData(userId)
@@ -249,6 +255,8 @@ export async function deleteTutorAvailabilityRuleForSession(
     }
 
     await query("CALL spDeleteTutorAvailabilityRule(?, ?)", [userId, parsed.data.id]);
+    refreshTutorAvailabilitySurfaces(userId);
+
     return {
       ok: true,
       data: await getTutorAvailabilityEditorData(userId)
@@ -310,6 +318,8 @@ export async function saveTutorAvailabilityBlockForSession(
       parsed.data.slotDurationMinutes
     ]);
 
+    refreshTutorAvailabilitySurfaces(userId);
+
     return {
       ok: true,
       data: await getTutorAvailabilityEditorData(userId)
@@ -333,6 +343,8 @@ export async function deleteTutorAvailabilityBlockForSession(
     }
 
     await query("CALL spDeleteTutorAvailabilityBlock(?, ?)", [userId, parsed.data.id]);
+    refreshTutorAvailabilitySurfaces(userId);
+
     return {
       ok: true,
       data: await getTutorAvailabilityEditorData(userId)
@@ -395,6 +407,8 @@ export async function saveTutorAvailabilityOverrideForSession(
       parsed.data.slotDurationMinutes
     ]);
 
+    refreshTutorAvailabilitySurfaces(userId);
+
     return {
       ok: true,
       data: await getMemberAvailabilityOverridesEditorData(userId)
@@ -418,6 +432,8 @@ export async function deleteTutorAvailabilityOverrideForSession(
     }
 
     await query("CALL spDeleteTutorAvailabilityOverride(?, ?)", [userId, parsed.data.id]);
+    refreshTutorAvailabilitySurfaces(userId);
+
     return {
       ok: true,
       data: await getMemberAvailabilityOverridesEditorData(userId)

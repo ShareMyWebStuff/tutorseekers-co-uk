@@ -16,7 +16,7 @@ import {
 
 export const BOOKING_REQUEST_OPEN_ENDED_HORIZON_DAYS = 365;
 
-export type BookingRequestStatus = "pending" | "accepted" | "cancelled";
+export type BookingRequestStatus = "pending" | "accepted" | "cancelled" | "voided";
 export type BookingRequestParticipantRole = "tutor" | "requester";
 export type BookingRequestRepeatUnit = "days" | "weeks";
 export type BookingRequestLessonLocation = "tutorOffice" | "studentHome" | "online";
@@ -66,6 +66,10 @@ export function fromBookingRequestStatusCode(value: unknown): BookingRequestStat
     return "cancelled";
   }
 
+  if (normalized === "V" || normalized === "VOIDED") {
+    return "voided";
+  }
+
   return "pending";
 }
 
@@ -75,6 +79,8 @@ export function toBookingRequestStatusCode(value: BookingRequestStatus): string 
       return "A";
     case "cancelled":
       return "X";
+    case "voided":
+      return "V";
     default:
       return "P";
   }
@@ -157,9 +163,9 @@ export function formatBookingRequestLessonLocationLabel(
 ): string {
   switch (value) {
     case "tutorOffice":
-      return "Tutors Office";
+      return "Tutor's office";
     case "studentHome":
-      return "Students Home";
+      return "Student's home";
     case "online":
       return "Online";
     default:

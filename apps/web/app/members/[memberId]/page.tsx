@@ -328,6 +328,7 @@ export default async function PublicProfilePage({
               minimumWeekStartDate={currentAvailabilityWeekStartDate}
               returnTo={typeof returnTo === "string" ? returnTo : null}
               showRequestBookingButton={showActionCard}
+              subjects={tutorProfileData.subjects}
             />
 
             <SubjectsSectionCard

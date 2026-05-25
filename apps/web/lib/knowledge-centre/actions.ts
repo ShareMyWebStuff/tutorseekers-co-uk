@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { getSessionMemberContext, type SessionMemberContext } from "@/lib/member/session-member";
@@ -81,10 +81,18 @@ function toErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function refreshKnowledgeCentreSurfaces(blogId?: number) {
+function refreshKnowledgeCentreSurfaces(input: { blogId?: number; courseId?: number } = {}) {
   revalidatePath("/knowledge-centre");
-  if (blogId) {
-    revalidatePath(`/knowledge-centre/blogs/${blogId}`);
+  revalidateTag("knowledge-centre", "max");
+  revalidateTag("knowledge-centre:blogs", "max");
+  revalidateTag("knowledge-centre:courses", "max");
+  if (input.blogId) {
+    revalidatePath(`/knowledge-centre/blogs/${input.blogId}`);
+    revalidateTag(`knowledge-centre:blog:${input.blogId}`, "max");
+  }
+  if (input.courseId) {
+    revalidatePath(`/knowledge-centre/courses/${input.courseId}`);
+    revalidateTag(`knowledge-centre:course:${input.courseId}`, "max");
   }
   revalidatePath("/member/messages");
   revalidatePath("/", "layout");
@@ -188,7 +196,7 @@ export async function saveKnowledgeCentreBlogForSession(
     const sessionMember = await requireKnowledgeCentreSession();
     const parsed = knowledgeCentreBlogSaveSchema.parse(input);
     const blogId = await saveKnowledgeCentreBlog(parsed, sessionMember);
-    refreshKnowledgeCentreSurfaces(blogId);
+    refreshKnowledgeCentreSurfaces({ blogId });
     return {
       ok: true,
       blogId,
@@ -212,7 +220,7 @@ export async function saveKnowledgeCentreCourseForSession(
     const sessionMember = await requireKnowledgeCentreSession();
     const parsed = knowledgeCentreCourseSaveSchema.parse(input);
     const result = await saveKnowledgeCentreCourse(parsed, sessionMember);
-    refreshKnowledgeCentreSurfaces();
+    refreshKnowledgeCentreSurfaces({ courseId: result.courseId });
     return {
       ok: true,
       courseId: result.courseId,
@@ -319,7 +327,7 @@ export async function shareKnowledgeCentreBlogForSession(
     const parsedBlogId = z.number().int().positive().parse(blogId);
     const parsed = knowledgeCentreBlogShareSchema.parse(input);
     await shareKnowledgeCentreBlog(parsedBlogId, parsed.recipientUserId, sessionMember);
-    refreshKnowledgeCentreSurfaces(parsedBlogId);
+    refreshKnowledgeCentreSurfaces({ blogId: parsedBlogId });
     return { ok: true, message: "Blog shared." };
   } catch (error) {
     return {
@@ -338,7 +346,7 @@ export async function revokeKnowledgeCentrePrivateBlogShareForSession(
     const parsedBlogId = z.number().int().positive().parse(blogId);
     const parsed = knowledgeCentreBlogShareRevokeSchema.parse(input);
     await revokeKnowledgeCentrePrivateBlogShare(parsedBlogId, parsed.sharedUserId, sessionMember);
-    refreshKnowledgeCentreSurfaces(parsedBlogId);
+    refreshKnowledgeCentreSurfaces({ blogId: parsedBlogId });
     return { ok: true, message: "Private blog access revoked." };
   } catch (error) {
     return {

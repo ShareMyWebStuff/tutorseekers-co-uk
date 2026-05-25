@@ -14,6 +14,7 @@ import {
 } from "@/lib/member/availability-time";
 import { getPublicTutorAvailabilityForWeek } from "@/lib/member/public-tutor-actions";
 import type { PublicTutorAvailabilityPanel } from "@/lib/member/public-tutor-profile-data";
+import type { UserSubject } from "@/lib/member/subject-shared";
 
 type PublicTutorAvailabilityCardProps = {
   tutorUserId: number;
@@ -22,6 +23,7 @@ type PublicTutorAvailabilityCardProps = {
   minimumWeekStartDate: string;
   returnTo: string | null;
   showRequestBookingButton: boolean;
+  subjects: UserSubject[];
 };
 
 function updateAvailabilityWeekUrl(
@@ -53,7 +55,8 @@ export function PublicTutorAvailabilityCard({
   initialAvailability,
   minimumWeekStartDate,
   returnTo,
-  showRequestBookingButton
+  showRequestBookingButton,
+  subjects
 }: PublicTutorAvailabilityCardProps) {
   const pathname = usePathname();
   const [availability, setAvailability] = useState(initialAvailability);
@@ -91,6 +94,7 @@ export function PublicTutorAvailabilityCard({
             tutorUserId={tutorUserId}
             preferredName={preferredName}
             availability={availability}
+            subjects={subjects}
           />
         ) : null
       }

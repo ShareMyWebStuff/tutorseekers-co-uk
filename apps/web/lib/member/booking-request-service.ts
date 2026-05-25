@@ -44,6 +44,8 @@ import {
   memberScheduleRoute,
   membersTutorProfileRoute
 } from "@/lib/member/profile-routes";
+import { sendBookingConfirmationEmails } from "@/lib/email/booking-confirmation-email";
+import { publishUserNotification } from "@/lib/realtime/server";
 
 type BookingRequestRow = DbRow & {
   blockBookingRequestId?: unknown;
@@ -74,6 +76,9 @@ type BookingRequestRow = DbRow & {
   lastMessageAt?: unknown;
   acceptedAt?: unknown;
   cancelledAt?: unknown;
+  cancelledByUserId?: unknown;
+  historyEventCount?: unknown;
+  messageCount?: unknown;
   requesterDeletedAt?: unknown;
   tutorDeletedAt?: unknown;
   createdAt?: unknown;
@@ -82,10 +87,16 @@ type BookingRequestRow = DbRow & {
   tutorFirstname?: unknown;
   tutorLastname?: unknown;
   tutorName?: unknown;
+  studentPreferredName?: unknown;
+  studentFirstname?: unknown;
+  studentLastname?: unknown;
+  studentName?: unknown;
   requesterPreferredName?: unknown;
   requesterFirstname?: unknown;
   requesterLastname?: unknown;
   requesterName?: unknown;
+  subjectName?: unknown;
+  levelName?: unknown;
   tutorTimeZone?: unknown;
 };
 
@@ -103,6 +114,37 @@ type BookingRequestMessageRow = DbRow & {
 
 type BookingRequestNotificationCountRow = DbRow & {
   totalUnread?: unknown;
+};
+
+type BookingRequestCancellationHistoryRow = DbRow & {
+  changedByUserId?: unknown;
+};
+
+type BookingRequestEmailRecipientRow = DbRow & {
+  blockBookingRequestId?: unknown;
+  tutorUserId?: unknown;
+  requesterUserId?: unknown;
+  preferredStartDate?: unknown;
+  preferredEndDate?: unknown;
+  noEndDate?: unknown;
+  preferredStartTimeLocal?: unknown;
+  preferredEndTimeLocal?: unknown;
+  weekdayMask?: unknown;
+  repeatEveryWeeks?: unknown;
+  repeatUnit?: unknown;
+  lessonLocation?: unknown;
+  lessonDurationMinutes?: unknown;
+  note?: unknown;
+  tutorEmail?: unknown;
+  tutorPreferredName?: unknown;
+  tutorFirstname?: unknown;
+  tutorLastname?: unknown;
+  tutorName?: unknown;
+  requesterEmail?: unknown;
+  requesterPreferredName?: unknown;
+  requesterFirstname?: unknown;
+  requesterLastname?: unknown;
+  requesterName?: unknown;
 };
 
 type TutorIdentityRow = DbRow & {
@@ -139,8 +181,15 @@ type BookingRequestListItem = {
   statusLabel: string;
   unreadCount: number;
   actionRequiredByCurrentUser: boolean;
+  isInitialRequesterPending: boolean;
+  isInitialTutorPending: boolean;
   latestMessagePreview: string | null;
   lastMessageAtLabel: string;
+  startDateLabel: string;
+  dateRangeLabel: string;
+  repeatLabel: string;
+  timeRangeLabel: string;
+  locationLabel: string;
   scheduleSummary: string;
 };
 
@@ -164,10 +213,15 @@ export type BookingRequestDetail = {
   statusLabel: string;
   unreadCount: number;
   actionRequiredByCurrentUser: boolean;
+  isInitialRequesterPending: boolean;
+  isInitialTutorPending: boolean;
+  cancelledByUserId: number | null;
+  cancellationReason: string | null;
   canSendMessage: boolean;
   canUpdateProposal: boolean;
   canAccept: boolean;
   canCancel: boolean;
+  canDelete: boolean;
   proposal: BookingRequestProposal;
   lessonsRequested: number;
   lessonDurationMinutes: number;
@@ -175,10 +229,15 @@ export type BookingRequestDetail = {
   latestMessagePreview: string | null;
   createdAtLabel: string;
   lastMessageAtLabel: string;
+  startDateLabel: string;
   dateRangeLabel: string;
   repeatLabel: string;
   timeRangeLabel: string;
   locationLabel: string;
+  timeZoneLabel: string;
+  studentName: string;
+  subjectName: string | null;
+  levelName: string | null;
   scheduleSummary: string;
   messages: BookingRequestMessageItem[];
 };
@@ -256,7 +315,7 @@ export type CreateBookingRequestInput = {
   repeatEveryWeeks?: number | null;
   repeatUnit?: BookingRequestRepeatUnit | null;
   lessonLocation: BookingRequestLessonLocation;
-  message: string;
+  message: string | null;
 };
 
 export type UpdateBookingRequestProposalInput = {
@@ -380,6 +439,32 @@ function formatDateOnlyLabel(localDate: string): string {
   }).format(new Date(`${localDate}T00:00:00Z`));
 }
 
+function formatDateOnlyWithWeekdayLabel(localDate: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(new Date(`${localDate}T00:00:00Z`));
+}
+
+function formatTimeZoneLabel(value: unknown, localDate: string): string {
+  const timeZone = toNullableText(value) ?? DEFAULT_AVAILABILITY_TIME_ZONE;
+  const city = timeZone.split("/").pop()?.replace(/_/g, " ") ?? timeZone;
+
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      timeZoneName: "short"
+    }).formatToParts(new Date(`${localDate}T12:00:00Z`));
+    const shortName = parts.find((part) => part.type === "timeZoneName")?.value;
+    return shortName ? `${city} (${shortName})` : city;
+  } catch {
+    return city;
+  }
+}
+
 function formatWeekdayLabel(localDate: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
@@ -446,6 +531,20 @@ function getRequesterName(row: BookingRequestRow): string {
   );
 }
 
+function getStudentName(row: BookingRequestRow): string {
+  if (!toPositiveInteger(row.studentUserId)) {
+    return getRequesterName(row);
+  }
+
+  return getUserDisplayNameFromParts(
+    row.studentPreferredName,
+    row.studentFirstname,
+    row.studentLastname,
+    row.studentName,
+    row.studentUserId
+  );
+}
+
 function getCurrentUserRole(
   row: Pick<BookingRequestRow, "tutorUserId" | "requesterUserId">,
   currentUserId: number
@@ -499,6 +598,26 @@ function canCurrentUserAcceptRequest(row: BookingRequestRow, currentUserId: numb
   return fromBookingRequestStatusCode(row.bookingStatus) === "pending" && isActionRequiredByCurrentUser(row, currentUserId);
 }
 
+function isInitialRequesterPendingRequest(row: BookingRequestRow, currentUserId: number): boolean {
+  return (
+    fromBookingRequestStatusCode(row.bookingStatus) === "pending" &&
+    getCurrentUserRole(row, currentUserId) === "requester" &&
+    !isActionRequiredByCurrentUser(row, currentUserId) &&
+    toNonNegativeInteger(row.historyEventCount) <= 1 &&
+    toNonNegativeInteger(row.messageCount) <= 1
+  );
+}
+
+function isInitialTutorPendingRequest(row: BookingRequestRow, currentUserId: number): boolean {
+  return (
+    fromBookingRequestStatusCode(row.bookingStatus) === "pending" &&
+    getCurrentUserRole(row, currentUserId) === "tutor" &&
+    isActionRequiredByCurrentUser(row, currentUserId) &&
+    toNonNegativeInteger(row.historyEventCount) <= 1 &&
+    toNonNegativeInteger(row.messageCount) <= 1
+  );
+}
+
 function getStatusLabel(row: BookingRequestRow, currentUserId: number): string {
   const status = fromBookingRequestStatusCode(row.bookingStatus);
   if (status === "accepted") {
@@ -506,7 +625,11 @@ function getStatusLabel(row: BookingRequestRow, currentUserId: number): string {
   }
 
   if (status === "cancelled") {
-    return "Cancelled";
+    return "Rejected";
+  }
+
+  if (status === "voided") {
+    return "Voided";
   }
 
   return isActionRequiredByCurrentUser(row, currentUserId) ? "Awaiting you" : "Awaiting reply";
@@ -521,18 +644,28 @@ function mapListItem(row: BookingRequestRow, currentUserId: number): BookingRequ
     return null;
   }
 
+  const proposal = mapProposal(row);
+  const currentRole = getCurrentUserRole(row, currentUserId);
+
   return {
     blockBookingRequestId,
     counterpartName: getCounterpartName(row, currentUserId),
     counterpartProfileHref: getCounterpartProfileHref(row, currentUserId),
-    currentUserRole: getCurrentUserRole(row, currentUserId),
+    currentUserRole: currentRole,
     status: fromBookingRequestStatusCode(row.bookingStatus),
     statusLabel: getStatusLabel(row, currentUserId),
     unreadCount: getUnreadCountForCurrentUser(row, currentUserId),
     actionRequiredByCurrentUser: isActionRequiredByCurrentUser(row, currentUserId),
+    isInitialRequesterPending: isInitialRequesterPendingRequest(row, currentUserId),
+    isInitialTutorPending: isInitialTutorPendingRequest(row, currentUserId),
     latestMessagePreview: toNullableText(row.lastMessagePreview),
     lastMessageAtLabel: formatDateTimeLabel(row.lastMessageAt),
-    scheduleSummary: formatBookingRequestScheduleSummary(mapProposal(row))
+    startDateLabel: formatDateOnlyWithWeekdayLabel(proposal.preferredStartDate),
+    dateRangeLabel: formatBookingRequestDateRange(proposal),
+    repeatLabel: formatBookingRequestRepeatLabel(proposal),
+    timeRangeLabel: formatBookingRequestTimeRange(proposal),
+    locationLabel: formatBookingRequestLessonLocationLabel(proposal.lessonLocation),
+    scheduleSummary: formatBookingRequestScheduleSummary(proposal)
   };
 }
 
@@ -559,6 +692,24 @@ function mapMessageItem(row: BookingRequestMessageRow, currentUserId: number): B
   };
 }
 
+function getCancellationReason(messages: BookingRequestMessageItem[], cancelledByUserId: number | null): string | null {
+  if (!cancelledByUserId) {
+    return null;
+  }
+
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const item = messages[index];
+    if (item.senderUserId !== cancelledByUserId) {
+      continue;
+    }
+
+    const reason = item.messageBody.replace(/^Request rejected:\s*/i, "").trim();
+    return reason.length > 0 ? reason : item.messageBody;
+  }
+
+  return null;
+}
+
 function mapDetail(
   row: BookingRequestRow,
   messages: BookingRequestMessageItem[],
@@ -575,6 +726,8 @@ function mapDetail(
   const status = fromBookingRequestStatusCode(row.bookingStatus);
   const isOpen = status === "pending";
   const proposal = mapProposal(row);
+  const cancelledByUserId = toPositiveInteger(row.cancelledByUserId);
+  const currentRole = getCurrentUserRole(row, currentUserId);
 
   return {
     blockBookingRequestId,
@@ -582,15 +735,20 @@ function mapDetail(
     requesterUserId,
     counterpartName: getCounterpartName(row, currentUserId),
     counterpartProfileHref: getCounterpartProfileHref(row, currentUserId),
-    currentUserRole: getCurrentUserRole(row, currentUserId),
+    currentUserRole: currentRole,
     status,
     statusLabel: getStatusLabel(row, currentUserId),
     unreadCount: getUnreadCountForCurrentUser(row, currentUserId),
     actionRequiredByCurrentUser: isActionRequiredByCurrentUser(row, currentUserId),
+    isInitialRequesterPending: isInitialRequesterPendingRequest(row, currentUserId),
+    isInitialTutorPending: isInitialTutorPendingRequest(row, currentUserId),
+    cancelledByUserId: cancelledByUserId ?? null,
+    cancellationReason: getCancellationReason(messages, cancelledByUserId ?? null),
     canSendMessage: isOpen,
     canUpdateProposal: isOpen,
     canAccept: canCurrentUserAcceptRequest(row, currentUserId),
     canCancel: isOpen,
+    canDelete: status === "cancelled" && (!cancelledByUserId || cancelledByUserId !== currentUserId),
     proposal,
     lessonsRequested: toPositiveInteger(row.lessonsRequested) ?? 1,
     lessonDurationMinutes: toPositiveInteger(row.lessonDurationMinutes) ?? 60,
@@ -598,10 +756,15 @@ function mapDetail(
     latestMessagePreview: toNullableText(row.lastMessagePreview),
     createdAtLabel: formatDateTimeLabel(row.createdAt),
     lastMessageAtLabel: formatDateTimeLabel(row.lastMessageAt),
+    startDateLabel: formatDateOnlyWithWeekdayLabel(proposal.preferredStartDate),
     dateRangeLabel: formatBookingRequestDateRange(proposal),
     repeatLabel: formatBookingRequestRepeatLabel(proposal),
     timeRangeLabel: formatBookingRequestTimeRange(proposal),
     locationLabel: formatBookingRequestLessonLocationLabel(proposal.lessonLocation),
+    timeZoneLabel: formatTimeZoneLabel(row.tutorTimeZone, proposal.preferredStartDate),
+    studentName: getStudentName(row),
+    subjectName: toNullableText(row.subjectName),
+    levelName: toNullableText(row.levelName),
     scheduleSummary: formatBookingRequestScheduleSummary(proposal),
     messages
   };
@@ -649,6 +812,24 @@ async function loadBookingRequestRowsForUser(userId: number): Promise<BookingReq
         request.lastMessageAt,
         request.acceptedAt,
         request.cancelledAt,
+        (
+          SELECT history.changedByUserId
+          FROM user_block_booking_request_history history
+          WHERE history.blockBookingRequestId = request.blockBookingRequestId
+            AND history.bookingStatus = 'X'
+          ORDER BY history.createdAt DESC, history.blockBookingRequestHistoryId DESC
+          LIMIT 1
+        ) AS cancelledByUserId,
+        (
+          SELECT COUNT(*)
+          FROM user_block_booking_request_history historyCount
+          WHERE historyCount.blockBookingRequestId = request.blockBookingRequestId
+        ) AS historyEventCount,
+        (
+          SELECT COUNT(*)
+          FROM user_block_booking_request_message messageCount
+          WHERE messageCount.blockBookingRequestId = request.blockBookingRequestId
+        ) AS messageCount,
         request.requesterDeletedAt,
         request.tutorDeletedAt,
         request.createdAt,
@@ -657,22 +838,42 @@ async function loadBookingRequestRowsForUser(userId: number): Promise<BookingReq
         tutorDetails.firstname AS tutorFirstname,
         tutorDetails.lastname AS tutorLastname,
         tutor.name AS tutorName,
+        studentDetails.preferredName AS studentPreferredName,
+        studentDetails.firstname AS studentFirstname,
+        studentDetails.lastname AS studentLastname,
+        student.name AS studentName,
         requesterDetails.preferredName AS requesterPreferredName,
         requesterDetails.firstname AS requesterFirstname,
         requesterDetails.lastname AS requesterLastname,
         requester.name AS requesterName,
+        subjectLookup.subject AS subjectName,
+        levelLookup.levelItem AS levelName,
         settings.timeZone AS tutorTimeZone
       FROM user_block_booking_request request
       INNER JOIN user tutor ON tutor.userId = request.tutorUserId
       LEFT JOIN user_details tutorDetails ON tutorDetails.userId = tutor.userId
+      LEFT JOIN user student ON student.userId = request.studentUserId
+      LEFT JOIN user_details studentDetails ON studentDetails.userId = student.userId
       INNER JOIN user requester ON requester.userId = request.requesterUserId
       LEFT JOIN user_details requesterDetails ON requesterDetails.userId = requester.userId
+      LEFT JOIN sub_subject subjectLookup ON subjectLookup.subjectId = request.subjectId
+      LEFT JOIN sub_level_item levelLookup ON levelLookup.subLevelId = request.subLevelId
       LEFT JOIN user_tutor_availability_setting settings ON settings.userId = request.tutorUserId
-      WHERE (request.tutorUserId = ? AND request.tutorDeletedAt IS NULL)
-         OR (request.requesterUserId = ? AND request.requesterDeletedAt IS NULL)
+      WHERE (
+          (request.tutorUserId = ? AND request.tutorDeletedAt IS NULL)
+          OR (request.requesterUserId = ? AND request.requesterDeletedAt IS NULL)
+        )
+        AND (
+          request.bookingStatus = 'P'
+          OR (
+            request.bookingStatus = 'X'
+            AND request.tutorUserId = ?
+            AND request.cancelledAt >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 7 DAY)
+          )
+        )
       ORDER BY request.lastMessageAt DESC, request.blockBookingRequestId DESC
     `,
-    [userId, userId]
+    [userId, userId, userId]
   );
 }
 
@@ -728,12 +929,6 @@ function getReceiverUnreadColumn(
   currentRole: BookingRequestParticipantRole
 ): "tutorUnreadCount" | "requesterUnreadCount" {
   return currentRole === "tutor" ? "requesterUnreadCount" : "tutorUnreadCount";
-}
-
-function getCurrentUserDeletedAtColumn(
-  currentRole: BookingRequestParticipantRole
-): "tutorDeletedAt" | "requesterDeletedAt" {
-  return currentRole === "tutor" ? "tutorDeletedAt" : "requesterDeletedAt";
 }
 
 function getCurrentUserUnreadColumn(
@@ -799,6 +994,156 @@ function getProposalMessageFallback(role: BookingRequestParticipantRole): string
   return role === "tutor" ? "Requested a different lesson schedule." : "Updated the booking request.";
 }
 
+async function publishBookingRequestReceivedNotification(params: {
+  recipientUserId: number;
+  tutorUserId: number;
+  requesterUserId: number;
+  studentUserId: number | null;
+  blockBookingRequestId: number;
+}): Promise<void> {
+  try {
+    const notifications = await getBookingRequestNotificationsData(params.recipientUserId);
+
+    await publishUserNotification(
+      params.recipientUserId,
+      "notification.booking.received",
+      {
+        type: "booking",
+        pendingBookingRequestCount: notifications.unreadCount,
+        bookingRequestId: String(params.blockBookingRequestId),
+        studentId: String(params.studentUserId ?? params.requesterUserId),
+        tutorId: String(params.tutorUserId)
+      }
+    );
+  } catch (error) {
+    console.error("[realtime] failed to publish booking request notification", error);
+  }
+}
+
+async function getCancellationActorUserId(
+  connection: PoolConnection,
+  blockBookingRequestId: number
+): Promise<number | null> {
+  const [rows] = await connection.query<BookingRequestCancellationHistoryRow[]>(
+    `
+      SELECT changedByUserId
+      FROM user_block_booking_request_history
+      WHERE blockBookingRequestId = ?
+        AND bookingStatus = 'X'
+      ORDER BY createdAt DESC, blockBookingRequestHistoryId DESC
+      LIMIT 1
+    `,
+    [blockBookingRequestId]
+  );
+
+  return toPositiveInteger(rows[0]?.changedByUserId);
+}
+
+function formatLessonDurationLabel(minutes: number): string {
+  if (minutes === 60) {
+    return "1 hour";
+  }
+
+  if (minutes > 60 && minutes % 60 === 0) {
+    return `${minutes / 60} hours`;
+  }
+
+  return `${minutes} minutes`;
+}
+
+async function loadBookingRequestEmailDetails(
+  blockBookingRequestId: number
+): Promise<BookingRequestEmailRecipientRow | null> {
+  const rows = await query<BookingRequestEmailRecipientRow>(
+    `
+      SELECT
+        request.blockBookingRequestId,
+        request.tutorUserId,
+        request.requesterUserId,
+        request.preferredStartDate,
+        request.preferredEndDate,
+        request.noEndDate,
+        request.preferredStartTimeLocal,
+        request.preferredEndTimeLocal,
+        request.weekdayMask,
+        request.repeatEveryWeeks,
+        request.repeatUnit,
+        request.lessonLocation,
+        request.lessonDurationMinutes,
+        request.note,
+        tutor.email AS tutorEmail,
+        tutorDetails.preferredName AS tutorPreferredName,
+        tutorDetails.firstname AS tutorFirstname,
+        tutorDetails.lastname AS tutorLastname,
+        tutor.name AS tutorName,
+        requester.email AS requesterEmail,
+        requesterDetails.preferredName AS requesterPreferredName,
+        requesterDetails.firstname AS requesterFirstname,
+        requesterDetails.lastname AS requesterLastname,
+        requester.name AS requesterName
+      FROM user_block_booking_request request
+      INNER JOIN user tutor ON tutor.userId = request.tutorUserId
+      LEFT JOIN user_details tutorDetails ON tutorDetails.userId = tutor.userId
+      INNER JOIN user requester ON requester.userId = request.requesterUserId
+      LEFT JOIN user_details requesterDetails ON requesterDetails.userId = requester.userId
+      WHERE request.blockBookingRequestId = ?
+      LIMIT 1
+    `,
+    [blockBookingRequestId]
+  );
+
+  return rows[0] ?? null;
+}
+
+async function sendBookingConfirmationEmailNotifications(
+  blockBookingRequestId: number
+): Promise<void> {
+  try {
+    const row = await loadBookingRequestEmailDetails(blockBookingRequestId);
+    if (!row) {
+      return;
+    }
+
+    const tutorEmail = toNullableText(row.tutorEmail);
+    const requesterEmail = toNullableText(row.requesterEmail);
+    if (!tutorEmail || !requesterEmail) {
+      return;
+    }
+
+    const proposal = mapProposal(row);
+    const tutorName = getUserDisplayNameFromParts(
+      row.tutorPreferredName,
+      row.tutorFirstname,
+      row.tutorLastname,
+      row.tutorName,
+      row.tutorUserId
+    );
+    const requesterName = getUserDisplayNameFromParts(
+      row.requesterPreferredName,
+      row.requesterFirstname,
+      row.requesterLastname,
+      row.requesterName,
+      row.requesterUserId
+    );
+
+    await sendBookingConfirmationEmails({
+      tutorEmail,
+      tutorName,
+      requesterEmail,
+      requesterName,
+      bookingId: blockBookingRequestId,
+      dateRangeLabel: formatBookingRequestDateRange(proposal),
+      timeRangeLabel: formatBookingRequestTimeRange(proposal),
+      frequencyLabel: formatBookingRequestRepeatLabel(proposal),
+      locationLabel: formatBookingRequestLessonLocationLabel(proposal.lessonLocation),
+      durationLabel: formatLessonDurationLabel(toPositiveInteger(row.lessonDurationMinutes) ?? 60),
+      message: toNullableText(row.note)
+    });
+  } catch (error) {
+    console.error("[email] failed to send booking confirmation emails", error);
+  }
+}
+
 export async function createBookingRequest(input: CreateBookingRequestInput): Promise<number> {
   await assertTutorUserId(input.tutorUserId);
 
@@ -806,7 +1151,7 @@ export async function createBookingRequest(input: CreateBookingRequestInput): Pr
     throw new Error("You cannot create a booking request for your own tutor profile.");
   }
 
-  const trimmedMessage = toText(input.message);
+  const trimmedMessage = toNullableText(input.message);
   const repeatEveryWeeks = normalizeRepeatEveryWeeks(input.repeatEveryWeeks ?? null);
   const repeatUnitCode = toBookingRequestRepeatUnitCode(input.repeatUnit ?? null);
   const lessonLocationCode = toBookingRequestLessonLocationCode(input.lessonLocation);
@@ -876,7 +1221,10 @@ export async function createBookingRequest(input: CreateBookingRequestInput): Pr
       throw new Error("Unable to create booking request.");
     }
 
-    await appendRequestMessage(connection, insertId, input.requesterUserId, trimmedMessage);
+    if (trimmedMessage) {
+      await appendRequestMessage(connection, insertId, input.requesterUserId, trimmedMessage);
+    }
+
     await appendRequestHistory(
       connection,
       insertId,
@@ -886,6 +1234,14 @@ export async function createBookingRequest(input: CreateBookingRequestInput): Pr
     );
 
     await connection.commit();
+    await publishBookingRequestReceivedNotification({
+      recipientUserId: input.tutorUserId,
+      tutorUserId: input.tutorUserId,
+      requesterUserId: input.requesterUserId,
+      studentUserId: input.studentUserId ?? null,
+      blockBookingRequestId: insertId
+    });
+
     return insertId;
   } catch (error) {
     await connection.rollback();
@@ -946,6 +1302,13 @@ export async function sendBookingRequestMessage(input: {
     );
 
     await connection.commit();
+    await publishBookingRequestReceivedNotification({
+      recipientUserId: otherUserId,
+      tutorUserId: toPositiveInteger(requestRow.tutorUserId) ?? 0,
+      requesterUserId: toPositiveInteger(requestRow.requesterUserId) ?? 0,
+      studentUserId: toPositiveInteger(requestRow.studentUserId),
+      blockBookingRequestId: input.blockBookingRequestId
+    });
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -1038,6 +1401,13 @@ export async function updateBookingRequestProposal(input: UpdateBookingRequestPr
     );
 
     await connection.commit();
+    await publishBookingRequestReceivedNotification({
+      recipientUserId: otherUserId,
+      tutorUserId: toPositiveInteger(requestRow.tutorUserId) ?? 0,
+      requesterUserId: toPositiveInteger(requestRow.requesterUserId) ?? 0,
+      studentUserId: toPositiveInteger(requestRow.studentUserId),
+      blockBookingRequestId: input.blockBookingRequestId
+    });
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -1121,6 +1491,7 @@ export async function acceptBookingRequest(input: {
     );
 
     await connection.commit();
+    await sendBookingConfirmationEmailNotifications(input.blockBookingRequestId);
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -1146,13 +1517,20 @@ export async function cancelBookingRequest(input: {
 
     const requestRow = ensureRequestParticipant(rows[0], input.actorUserId);
     if (fromBookingRequestStatusCode(requestRow.bookingStatus) !== "pending") {
-      throw new Error("Only open booking requests can be cancelled.");
+      throw new Error("Only open booking requests can be rejected.");
     }
 
     const currentRole = getCurrentUserRole(requestRow, input.actorUserId);
+    const otherUserId = getOtherParticipantUserId(requestRow, input.actorUserId);
     const currentUserUnreadColumn = getCurrentUserUnreadColumn(currentRole);
     const receiverUnreadColumn = getReceiverUnreadColumn(currentRole);
-    const cancelMessage = toNullableText(input.message) ?? "Booking request cancelled.";
+    const cancellationReason = toNullableText(input.message);
+
+    if (!cancellationReason) {
+      throw new Error("Enter a reason for rejecting this request.");
+    }
+
+    const cancelMessage = `Request rejected: ${cancellationReason}`.slice(0, 2000);
 
     await connection.execute(
       `
@@ -1166,7 +1544,7 @@ export async function cancelBookingRequest(input: {
             lastMessageAt = CURRENT_TIMESTAMP
         WHERE blockBookingRequestId = ?
       `,
-      [cancelMessage, input.blockBookingRequestId]
+      [buildLastMessagePreview(cancelMessage), input.blockBookingRequestId]
     );
 
     await appendRequestMessage(connection, input.blockBookingRequestId, input.actorUserId, cancelMessage);
@@ -1175,10 +1553,17 @@ export async function cancelBookingRequest(input: {
       input.blockBookingRequestId,
       "cancelled",
       input.actorUserId,
-      "Booking request cancelled"
+      "Booking request rejected"
     );
 
     await connection.commit();
+    await publishBookingRequestReceivedNotification({
+      recipientUserId: otherUserId,
+      tutorUserId: toPositiveInteger(requestRow.tutorUserId) ?? 0,
+      requesterUserId: toPositiveInteger(requestRow.requesterUserId) ?? 0,
+      studentUserId: toPositiveInteger(requestRow.studentUserId),
+      blockBookingRequestId: input.blockBookingRequestId
+    });
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -1203,7 +1588,6 @@ export async function deleteBookingRequestForUser(input: {
 
     const requestRow = ensureRequestParticipant(rows[0], input.actorUserId);
     const currentRole = getCurrentUserRole(requestRow, input.actorUserId);
-    const currentDeletedAtColumn = getCurrentUserDeletedAtColumn(currentRole);
     const currentDeletedAtValue =
       currentRole === "tutor" ? requestRow.tutorDeletedAt : requestRow.requesterDeletedAt;
 
@@ -1213,46 +1597,40 @@ export async function deleteBookingRequestForUser(input: {
     }
 
     const status = fromBookingRequestStatusCode(requestRow.bookingStatus);
-    const currentUserUnreadColumn = getCurrentUserUnreadColumn(currentRole);
-    const receiverUnreadColumn = getReceiverUnreadColumn(currentRole);
-    const shouldNotifyOtherParticipant = status === "pending";
-    const deleteMessage =
-      currentRole === "tutor"
-        ? "The tutor is currently not taking on new students at the moment."
-        : "Booking request withdrawn by the student or parent.";
+    if (status === "pending") {
+      throw new Error("Reject open booking requests before archiving them.");
+    }
+
+    if (status !== "cancelled") {
+      throw new Error("Only rejected booking requests can be archived from this screen.");
+    }
+
+    const cancelledByUserId = await getCancellationActorUserId(connection, input.blockBookingRequestId);
+    if (cancelledByUserId === input.actorUserId) {
+      throw new Error("Rejected requests can only be archived by the other person.");
+    }
 
     await connection.execute(
       `
         UPDATE user_block_booking_request
-        SET ${currentDeletedAtColumn} = CURRENT_TIMESTAMP,
-            bookingStatus = CASE WHEN bookingStatus = 'P' THEN 'X' ELSE bookingStatus END,
-            cancelledAt = CASE WHEN bookingStatus = 'P' AND cancelledAt IS NULL THEN CURRENT_TIMESTAMP ELSE cancelledAt END,
-            actionRequiredUserId = CASE WHEN bookingStatus = 'P' THEN NULL ELSE actionRequiredUserId END,
-            ${currentUserUnreadColumn} = 0,
-            ${receiverUnreadColumn} = ${receiverUnreadColumn} + ?,
-            lastMessagePreview = CASE WHEN ? = 1 THEN ? ELSE lastMessagePreview END,
-            lastMessageAt = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE lastMessageAt END
+        SET bookingStatus = 'V',
+            actionRequiredUserId = NULL,
+            tutorUnreadCount = 0,
+            requesterUnreadCount = 0,
+            lastMessagePreview = 'Booking request archived.',
+            lastMessageAt = CURRENT_TIMESTAMP
         WHERE blockBookingRequestId = ?
       `,
-      [
-        shouldNotifyOtherParticipant ? 1 : 0,
-        shouldNotifyOtherParticipant ? 1 : 0,
-        deleteMessage,
-        shouldNotifyOtherParticipant ? 1 : 0,
-        input.blockBookingRequestId
-      ]
+      [input.blockBookingRequestId]
     );
 
-    if (shouldNotifyOtherParticipant) {
-      await appendRequestMessage(connection, input.blockBookingRequestId, input.actorUserId, deleteMessage);
-      await appendRequestHistory(
-        connection,
-        input.blockBookingRequestId,
-        "cancelled",
-        input.actorUserId,
-        currentRole === "tutor" ? "Booking request deleted by tutor" : "Booking request deleted by requester"
-      );
-    }
+    await appendRequestHistory(
+      connection,
+      input.blockBookingRequestId,
+      "voided",
+      input.actorUserId,
+      "Booking request archived"
+    );
 
     await connection.commit();
   } catch (error) {
@@ -1269,8 +1647,8 @@ export async function markBookingRequestsReadForUser(userId: number): Promise<vo
       UPDATE user_block_booking_request
       SET tutorUnreadCount = CASE WHEN tutorUserId = ? THEN 0 ELSE tutorUnreadCount END,
           requesterUnreadCount = CASE WHEN requesterUserId = ? THEN 0 ELSE requesterUnreadCount END
-      WHERE (tutorUserId = ? AND tutorDeletedAt IS NULL)
-         OR (requesterUserId = ? AND requesterDeletedAt IS NULL)
+      WHERE tutorUserId = ?
+         OR requesterUserId = ?
     `,
     [userId, userId, userId, userId]
   );
@@ -1321,8 +1699,17 @@ export async function getBookingRequestNotificationsData(
           END
         ) AS totalUnread
         FROM user_block_booking_request
-        WHERE (tutorUserId = ? AND tutorDeletedAt IS NULL)
-           OR (requesterUserId = ? AND requesterDeletedAt IS NULL)
+        WHERE (
+            (tutorUserId = ? AND tutorDeletedAt IS NULL)
+            OR (requesterUserId = ? AND requesterDeletedAt IS NULL)
+          )
+          AND (
+            bookingStatus = 'P'
+            OR (
+              bookingStatus = 'X'
+              AND cancelledAt >= DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 7 DAY)
+            )
+          )
       `,
       [userId, userId, userId, userId]
     ),
@@ -1339,9 +1726,14 @@ export async function getBookingRequestNotificationsData(
         return null;
       }
 
+      const status = fromBookingRequestStatusCode(row.bookingStatus);
+
       return {
         blockBookingRequestId,
-        label: `Booking request from ${getCounterpartName(row, userId)}`,
+        label:
+          status === "cancelled"
+            ? `Booking request rejected by ${getCounterpartName(row, userId)}`
+            : `Booking request from ${getCounterpartName(row, userId)}`,
         preview: toNullableText(row.lastMessagePreview),
         createdAtLabel: formatDateTimeLabel(row.lastMessageAt),
         href: `/member/requests?request=${blockBookingRequestId}`
@@ -1701,6 +2093,8 @@ export async function getMemberDiaryPageData(
 export function buildBookingRequestFromPublicWizard(input: {
   tutorUserId: number;
   requesterUserId: number;
+  subjectId: number | null;
+  subLevelId: number | null;
   selectedDate: string;
   preferredStartTimeLocal: string;
   preferredEndTimeLocal: string;
@@ -1710,7 +2104,7 @@ export function buildBookingRequestFromPublicWizard(input: {
   repeatEndMode: "open-ended" | "last-day";
   repeatEndDate: string | null;
   lessonLocation: BookingRequestLessonLocation;
-  message: string;
+  message: string | null;
 }): CreateBookingRequestInput {
   const repeatUnit = input.repeatMode === "repeat" ? input.repeatUnit : null;
   const selectedWeekday = new Date(`${input.selectedDate}T00:00:00Z`).getUTCDay();
@@ -1721,6 +2115,8 @@ export function buildBookingRequestFromPublicWizard(input: {
   return {
     tutorUserId: input.tutorUserId,
     requesterUserId: input.requesterUserId,
+    subjectId: input.subjectId,
+    subLevelId: input.subLevelId,
     lessonsRequested: 1,
     lessonDurationMinutes: minutesBetweenTimes(input.preferredStartTimeLocal, input.preferredEndTimeLocal),
     preferredStartDate: input.selectedDate,

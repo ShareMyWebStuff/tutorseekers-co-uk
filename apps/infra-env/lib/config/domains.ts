@@ -9,3 +9,7 @@ export function domainForEnvironment(environment: DeployEnvironment): string {
 
   return `${environment}.${ROOT_DOMAIN}`;
 }
+
+export function realtimeDomainForEnvironment(environment: DeployEnvironment): string {
+  return `realtime.${domainForEnvironment(environment)}`;
+}

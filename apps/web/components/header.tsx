@@ -1,18 +1,20 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { LogIn, User, UserPlus } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HeaderDesktopNavDropdown } from "@/components/header-desktop-nav-dropdown";
 import { HeaderMobileMenu } from "@/components/header-mobile-menu";
 import { HeaderNotificationsClient } from "@/components/header-notifications-client";
 import { Button } from "@/components/ui/button";
-import { getHeaderNotificationsData } from "@/lib/header-notifications/service";
 import type { HeaderNotificationsData } from "@/lib/header-notifications/types";
 import { buildSignInRoute, buildSignUpRoute } from "@/lib/auth-routes";
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
 import { marketingCompactPrimaryCtaClass } from "@/lib/marketing/cta-styles";
-import { getSessionMemberContext } from "@/lib/member/session-member";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
 import { becomeTutorRoute, servicesMenuLinks, tutorSearchRoute } from "@/lib/service-routes";
 
@@ -31,36 +33,67 @@ const emptyHeaderNotifications: HeaderNotificationsData = {
   }
 };
 
-export async function Header() {
+type HeaderSessionState = {
+  isSignedIn: boolean;
+  userId: number | null;
+  notifications: HeaderNotificationsData | null;
+};
+
+async function loadHeaderSession(signal: AbortSignal): Promise<HeaderSessionState | null> {
+  try {
+    const response = await fetch("/api/member/header-session", {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json"
+      },
+      signal
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    return (await response.json()) as HeaderSessionState;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return null;
+    }
+
+    return null;
+  }
+}
+
+export function Header() {
   const signInHref = buildSignInRoute();
   const registerHref = buildSignUpRoute();
-  let isSignedIn = false;
-  let signedInUserId: number | null = null;
-  let logoHref = "/";
-  let homeHref = "/";
-  let initialNotifications: HeaderNotificationsData | null = null;
-  try {
-    const sessionMember = await getSessionMemberContext();
-    isSignedIn = Boolean(sessionMember?.userId);
-    if (sessionMember?.userId) {
-      signedInUserId = sessionMember.userId;
-      logoHref = memberActivityCenterRoute(sessionMember.userId);
-      homeHref = logoHref;
-    }
-  } catch {
-    isSignedIn = false;
-    signedInUserId = null;
-    logoHref = "/";
-    homeHref = "/";
-  }
+  const pathname = usePathname();
+  const [sessionState, setSessionState] = useState<HeaderSessionState>({
+    isSignedIn: false,
+    userId: null,
+    notifications: null
+  });
 
-  if (signedInUserId) {
-    try {
-      initialNotifications = await getHeaderNotificationsData(signedInUserId);
-    } catch {
-      initialNotifications = emptyHeaderNotifications;
-    }
-  }
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void (async () => {
+      const nextSession = await loadHeaderSession(controller.signal);
+      if (nextSession) {
+        setSessionState(nextSession);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [pathname]);
+
+  const isSignedIn = sessionState.isSignedIn && typeof sessionState.userId === "number";
+  const signedInUserId = isSignedIn ? sessionState.userId : null;
+  const logoHref = signedInUserId ? memberActivityCenterRoute(signedInUserId) : "/";
+  const homeHref = logoHref;
+  const initialNotifications = isSignedIn
+    ? (sessionState.notifications ?? emptyHeaderNotifications)
+    : null;
 
   return (
     <header className="w-full bg-primary text-primary-foreground">
@@ -158,7 +191,11 @@ export async function Header() {
         </nav>
 
         {signedInUserId && initialNotifications ? (
-          <HeaderNotificationsClient initialData={initialNotifications} className="py-3" />
+          <HeaderNotificationsClient
+            userId={signedInUserId}
+            initialData={initialNotifications}
+            className="py-3"
+          />
         ) : null}
       </div>
     </header>

@@ -20,6 +20,7 @@ import {
 } from "@/lib/member/media-service";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import { sanitizePositiveInteger } from "@/lib/member/media-validation";
+import { refreshTutorProfileSurfaces } from "@/lib/member/profile-revalidation";
 
 type MediaMutationResult =
   | { ok: true; message?: string }
@@ -107,6 +108,8 @@ export async function mediaPhotoDelete(
       mediaCatId
     });
 
+    refreshTutorProfileSurfaces(userId, { sections: ["overview"] });
+
     return { ok: true };
   } catch (error) {
     return {
@@ -133,6 +136,8 @@ export async function mediaAuthDelete(
       mediaCatId,
       requireUnverified: true
     });
+
+    refreshTutorProfileSurfaces(userId, { sections: ["overview"] });
 
     return { ok: true };
   } catch (error) {
@@ -161,6 +166,8 @@ export async function mediaExamsDelete(
       requireUnverified: true
     });
 
+    refreshTutorProfileSurfaces(userId, { sections: ["qualifications"], includeExams: true });
+
     return { ok: true };
   } catch (error) {
     return {
@@ -186,6 +193,8 @@ export async function mediaPhotoSetActive(
       mediaId: normalizedMediaId,
       mediaTypeId
     });
+
+    refreshTutorProfileSurfaces(userId, { sections: ["overview"] });
 
     return { ok: true };
   } catch (error) {

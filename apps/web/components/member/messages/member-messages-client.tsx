@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState, useTransition } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition
+} from "react";
 import {
   ArrowLeft,
   ChevronDown,
@@ -18,6 +26,10 @@ import {
   deleteMailThreadForSession,
   sendMailMessageForSession
 } from "@/lib/mail/actions";
+import { useUserNotificationsRealtime } from "@/hooks/useUserNotificationsRealtime";
+import {
+  USER_NOTIFICATION_MESSAGE_RECEIVED_BROWSER_EVENT
+} from "@/lib/realtime/types";
 import type {
   MailInboxPageData,
   MailMessageItem,
@@ -45,6 +57,27 @@ type StatusState = {
 } | null;
 
 const MESSAGE_LINK_PATTERN = /(https?:\/\/[^\s]+|\/(?:knowledge-centre|member)\/[^\s]+)/g;
+
+async function loadMessagesInboxData(threadId: number | null): Promise<MailInboxPageData | null> {
+  const searchParams = new URLSearchParams();
+  if (threadId) {
+    searchParams.set("thread", String(threadId));
+  }
+
+  const response = await fetch(`/api/member/messages?${searchParams.toString()}`, {
+    method: "GET",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json"
+    }
+  });
+
+  if (!response.ok) {
+    return null;
+  }
+
+  return (await response.json()) as MailInboxPageData;
+}
 
 function renderMessageWithLinks(message: string): ReactNode[] {
   const parts: ReactNode[] = [];
@@ -138,6 +171,7 @@ function ThreadListItem({
 
 function MessageBubble({ message }: { message: MailMessageItem }) {
   const sentByCurrentUser = message.sentByCurrentUser;
+  const deliveryLabel = message.seenByRecipient ? "Seen" : "Sent";
 
   return (
     <div className={`flex gap-3 ${sentByCurrentUser ? "justify-end" : "justify-start"}`}>
@@ -160,7 +194,15 @@ function MessageBubble({ message }: { message: MailMessageItem }) {
         <div className="whitespace-pre-wrap leading-6">{renderMessageWithLinks(message.message)}</div>
         <p className={`mt-2 text-right text-xs ${sentByCurrentUser ? "text-[#52677A]" : "text-[#71869A]"}`}>
           {message.createdAtLabel}
-          {sentByCurrentUser ? <span className="ml-2 text-[#0F9F8F]">✓✓</span> : null}
+          {sentByCurrentUser ? (
+            <span
+              className="ml-2 text-[#0F9F8F]"
+              aria-label={deliveryLabel}
+              title={deliveryLabel}
+            >
+              {message.seenByRecipient ? "✓✓" : "✓"}
+            </span>
+          ) : null}
         </p>
       </div>
 
@@ -197,9 +239,90 @@ function EmptyConversationState() {
 export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [inboxData, setInboxData] = useState(data);
   const [status, setStatus] = useState<StatusState>(null);
   const [replyMessage, setReplyMessage] = useState("");
   const [deleteThreadTarget, setDeleteThreadTarget] = useState<number | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectedThreadId = inboxData.selectedThread?.threadId ?? null;
+
+  const requestMessagesRefresh = useCallback(() => {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+    }
+
+    refreshTimerRef.current = setTimeout(async () => {
+      const nextData = await loadMessagesInboxData(selectedThreadId);
+      if (nextData) {
+        setInboxData(nextData);
+      }
+      router.refresh();
+      refreshTimerRef.current = null;
+    }, 50);
+  }, [router, selectedThreadId]);
+
+  useEffect(() => {
+    setInboxData(data);
+  }, [data]);
+
+  const handleRealtimeMessageReceived = useCallback(
+    () => {
+      requestMessagesRefresh();
+    },
+    [requestMessagesRefresh]
+  );
+
+  useEffect(() => {
+    function handleBrowserMessageReceived() {
+      requestMessagesRefresh();
+    }
+
+    window.addEventListener(
+      USER_NOTIFICATION_MESSAGE_RECEIVED_BROWSER_EVENT,
+      handleBrowserMessageReceived
+    );
+
+    return () => {
+      window.removeEventListener(
+        USER_NOTIFICATION_MESSAGE_RECEIVED_BROWSER_EVENT,
+        handleBrowserMessageReceived
+      );
+
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
+    };
+  }, [requestMessagesRefresh]);
+
+  useEffect(() => {
+    function handleFocus() {
+      requestMessagesRefresh();
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        requestMessagesRefresh();
+      }
+    }
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [requestMessagesRefresh]);
+
+  const realtimeHandlers = useMemo(
+    () => ({
+      "notification.message.received": handleRealtimeMessageReceived
+    }),
+    [handleRealtimeMessageReceived]
+  );
+
+  useUserNotificationsRealtime(inboxData.userId, realtimeHandlers);
 
   function showStatus(ok: boolean, message: string) {
     setStatus({ ok, message });
@@ -213,11 +336,11 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
   }
 
   function handleReply() {
-    if (!data.selectedThread) {
+    if (!inboxData.selectedThread) {
       return;
     }
 
-    const threadId = data.selectedThread.threadId;
+    const threadId = inboxData.selectedThread.threadId;
 
     startTransition(async () => {
       const result = await sendMailMessageForSession({
@@ -256,7 +379,7 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
     <main className="flex-1 bg-[#F7FAFC] py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
         <Button asChild variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
-          <Link href={`/member/${data.userId}/activity-center`}>
+          <Link href={`/member/${inboxData.userId}/activity-center`}>
             <ArrowLeft className="h-4 w-4" />
             Back to Activity Center
           </Link>
@@ -301,16 +424,16 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
               </div>
 
               <div className="space-y-2 p-4">
-                {data.threads.length === 0 ? (
+                {inboxData.threads.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-[#D9E2EC] p-4 text-sm text-[#52677A]">
                     No conversations yet.
                   </p>
                 ) : (
-                  data.threads.map((thread) => (
+                  inboxData.threads.map((thread) => (
                     <ThreadListItem
                       key={thread.threadId}
                       thread={thread}
-                      isSelected={data.selectedThread?.threadId === thread.threadId}
+                      isSelected={inboxData.selectedThread?.threadId === thread.threadId}
                     />
                   ))
                 )}
@@ -318,17 +441,17 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
             </CardContent>
           </Card>
 
-          {!data.selectedThread ? (
+          {!inboxData.selectedThread ? (
             <EmptyConversationState />
           ) : (
             <Card className="border-[#D9E2EC] bg-white shadow-sm">
               <CardContent className="space-y-5 p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-[#102F45]">{data.selectedThread.title}</h2>
-                    {data.selectedThread.subtitle ? (
+                    <h2 className="text-lg font-semibold text-[#102F45]">{inboxData.selectedThread.title}</h2>
+                    {inboxData.selectedThread.subtitle ? (
                       <p className="mt-1 text-sm text-[#52677A]">
-                        {normalizeSubtitle(data.selectedThread.subtitle)}
+                        {normalizeSubtitle(inboxData.selectedThread.subtitle)}
                       </p>
                     ) : null}
                   </div>
@@ -337,7 +460,7 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setDeleteThreadTarget(data.selectedThread!.threadId)}
+                    onClick={() => setDeleteThreadTarget(inboxData.selectedThread!.threadId)}
                     className="border-[#B7E3DC] bg-white text-[#0F766E] hover:bg-[#E6F4F1]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -346,7 +469,7 @@ export function MemberMessagesClient({ data }: MemberMessagesClientProps) {
                 </div>
 
                 <div className="min-h-[170px] space-y-4">
-                  {data.selectedThread.messages.map((message) => (
+                  {inboxData.selectedThread.messages.map((message) => (
                     <MessageBubble key={message.msgId} message={message} />
                   ))}
                 </div>

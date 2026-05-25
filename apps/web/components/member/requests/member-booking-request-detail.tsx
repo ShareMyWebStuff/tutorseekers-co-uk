@@ -3,9 +3,24 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import {
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  GraduationCap,
+  MessageCircle,
+  Monitor,
+  Pencil,
+  Quote,
+  Trash2,
+  UserRound,
+  XCircle
+} from "lucide-react";
 
 import {
   acceptBookingRequestForSession,
+  cancelBookingRequestForSession,
   deleteBookingRequestForSession,
   sendBookingRequestMessageForSession,
   updateBookingRequestProposalForSession
@@ -58,7 +73,7 @@ const CHANGE_REQUEST_LOCATION_OPTIONS: Array<{
   }
 ];
 
-function getStatusVariant(request: BookingRequestDetail): "success" | "warning" | "secondary" {
+function getStatusVariant(request: BookingRequestDetail): "success" | "secondary" {
   if (request.status === "accepted") {
     return "success";
   }
@@ -67,7 +82,7 @@ function getStatusVariant(request: BookingRequestDetail): "success" | "warning" 
     return "secondary";
   }
 
-  return request.actionRequiredByCurrentUser ? "warning" : "secondary";
+  return "secondary";
 }
 
 function getLatestBookingRequestMessage(request: BookingRequestDetail): string {
@@ -84,30 +99,26 @@ function getLatestBookingRequestMessage(request: BookingRequestDetail): string {
   return request.note ?? "No booking request message has been sent yet.";
 }
 
-function getDeleteCopy(request: BookingRequestDetail): {
+function getPendingBookingRequestMessage(request: BookingRequestDetail): string | null {
+  const sentByLastRequester = !request.actionRequiredByCurrentUser;
+
+  for (let index = request.messages.length - 1; index >= 0; index -= 1) {
+    const item = request.messages[index];
+    if (item.sentByCurrentUser === sentByLastRequester) {
+      return item.messageBody;
+    }
+  }
+
+  return request.note;
+}
+
+function getDeleteCopy(): {
   title: string;
   description: string;
 } {
-  if (request.currentUserRole === "tutor" && request.status === "pending") {
-    return {
-      title: "Delete this booking request?",
-      description:
-        "This will remove the request from your list and send the student or parent a message saying you are currently not taking on new students at the moment."
-    };
-  }
-
-  if (request.currentUserRole === "requester" && request.status === "pending") {
-    return {
-      title: "Delete this booking request?",
-      description:
-        "This will remove the request from your list and tell the tutor that the booking request has been withdrawn."
-    };
-  }
-
   return {
-    title: "Delete this booking request?",
-    description:
-      "This will remove the request from your list. If the other person also deletes it, the request will disappear completely."
+    title: "Archive cancelled request?",
+    description: "This removes the cancelled request from your request list."
   };
 }
 
@@ -135,6 +146,9 @@ export function MemberBookingRequestDetail({
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [changeRequestOpen, setChangeRequestOpen] = useState(false);
   const [changeRequestStep, setChangeRequestStep] = useState<ChangeRequestStep>("schedule");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -142,7 +156,22 @@ export function MemberBookingRequestDetail({
   const [isPending, startTransition] = useTransition();
 
   const latestBookingRequestMessage = getLatestBookingRequestMessage(request);
-  const deleteCopy = getDeleteCopy(request);
+  const pendingBookingRequestMessage = getPendingBookingRequestMessage(request);
+  const deleteCopy = getDeleteCopy();
+  const isPendingRequest = request.status === "pending";
+  const requestDirectionLabel = request.actionRequiredByCurrentUser
+    ? "Booking request from"
+    : "Booking request sent to";
+  const responseStatusLabel = request.actionRequiredByCurrentUser ? "Awaiting your response" : "Awaiting reply";
+  const counterpartRoleLabel = request.currentUserRole === "tutor" ? "Parent / student" : "Tutor";
+  const counterpartMessageLabel = request.currentUserRole === "tutor" ? "parent / student" : "tutor";
+  const messageSectionLabel = request.actionRequiredByCurrentUser
+    ? `Last message from ${counterpartMessageLabel}`
+    : "Last message sent";
+  const wasCancelledByRequester =
+    request.status === "cancelled" &&
+    request.currentUserRole === "tutor" &&
+    request.cancelledByUserId === request.requesterUserId;
 
   function handleServerResult(
     runner: () => Promise<{ ok: boolean; message: string }>,
@@ -180,110 +209,439 @@ export function MemberBookingRequestDetail({
         </Alert>
       ) : null}
 
-      <section className="space-y-5 rounded-3xl border border-[#d4dce4] bg-white p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm text-muted-foreground">Booking request with</p>
-            <h2 className="text-2xl font-semibold text-[#1c4966]">{request.counterpartName}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Created {request.createdAtLabel} and last updated {request.lastMessageAtLabel}.
-            </p>
+      {isPendingRequest ? (
+        <section className="space-y-6 rounded-3xl border border-[#d4dce4] bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground">{requestDirectionLabel}</p>
+              <h2 className="text-3xl font-semibold text-[#0b2f4a]">{request.counterpartName}</h2>
+              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-2">
+                  <Clock3 className="h-4 w-4 text-[#009688]" aria-hidden="true" />
+                  Requested {request.createdAtLabel}
+                </span>
+              </p>
+            </div>
+
+            <Badge className="border border-[#B7E3DC] bg-[#DFF6EF] px-4 py-2 text-sm font-semibold text-[#0F7F72] hover:bg-[#DFF6EF]">
+              {responseStatusLabel}
+            </Badge>
           </div>
 
-          <Badge variant={getStatusVariant(request)}>{request.statusLabel}</Badge>
-        </div>
+          <div className="grid gap-5 border-b border-[#d4dce4] pb-5 md:grid-cols-3">
+            <div className="flex gap-4">
+              <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                <UserRound className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#0b2f4a]">{counterpartRoleLabel}</p>
+                <p className="mt-2 text-sm font-semibold text-[#0b2f4a]">{request.counterpartName}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{request.levelName ?? "Level not specified"}</p>
+              </div>
+            </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
-          <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              Date range
-            </p>
-            <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.dateRangeLabel}</p>
-          </div>
-          <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              Repeat
-            </p>
-            <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.repeatLabel}</p>
-          </div>
-          <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              Time
-            </p>
-            <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.timeRangeLabel}</p>
-          </div>
-          <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              Location
-            </p>
-            <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.locationLabel}</p>
-          </div>
-        </div>
+            <div className="flex gap-4 border-[#d4dce4] md:border-l md:pl-5">
+              <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                <BookOpen className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#0b2f4a]">Subject</p>
+                <p className="mt-2 text-sm font-semibold text-[#0b2f4a]">
+                  {request.subjectName ?? "Subject not specified"}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {request.levelName ? `Level: ${request.levelName}` : "Level not specified"}
+                </p>
+              </div>
+            </div>
 
-        <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Latest booking request
-          </p>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
-            {latestBookingRequestMessage}
-          </p>
-        </div>
+            <div className="flex gap-4 border-[#d4dce4] md:border-l md:pl-5">
+              <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                <GraduationCap className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#0b2f4a]">Lesson type</p>
+                <p className="mt-2 text-sm font-semibold text-[#0b2f4a]">{request.repeatLabel}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{request.locationLabel}</p>
+              </div>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap gap-3">
-          {request.status === "accepted" ? (
-            <Button asChild type="button" variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
-              <Link
-                href={memberBookingRoute(request.blockBookingRequestId, {
-                  returnTo: memberRequestsRoute()
-                })}
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="flex gap-4">
+              <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                <CalendarDays className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#0b2f4a]">Requested time</p>
+                <p className="mt-3 text-base font-semibold text-[#0b2f4a]">{request.startDateLabel}</p>
+                <p className="mt-1 text-sm font-semibold text-[#0b2f4a]">
+                  {request.timeRangeLabel} ({formatBookingRequestLessonLocationLabel(request.proposal.lessonLocation)})
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">Time zone: {request.timeZoneLabel}</p>
+              </div>
+            </div>
+
+            <div className="flex gap-4 border-[#d4dce4] md:border-l md:pl-5">
+              <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#0b2f4a]">Availability check</p>
+                <p className="mt-3 text-sm font-semibold text-[#009688]">
+                  {request.actionRequiredByCurrentUser
+                    ? "Review this request before accepting."
+                    : `Waiting for ${request.counterpartName} to respond.`}
+                </p>
+                {!request.actionRequiredByCurrentUser ? (
+                  <p className="mt-2 text-sm font-medium text-[#0b2f4a]">
+                    This request is not confirmed yet.
+                  </p>
+                ) : null}
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {request.actionRequiredByCurrentUser
+                    ? "Check your diary and suggest a change if this time no longer works."
+                    : "You can cancel, message, or change this request while it is still pending."}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fbff] p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                <MessageCircle className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-[#0b2f4a]">{messageSectionLabel}</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
+                  {pendingBookingRequestMessage ?? "No message was included with this booking request."}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {request.actionRequiredByCurrentUser ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto justify-start gap-3 border-error bg-white px-5 py-4 text-left text-error"
+                onClick={() => setCancelOpen(true)}
+                disabled={isPending || !request.canCancel}
               >
-                Open Booking
-              </Link>
+                <XCircle className="h-6 w-6 flex-shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">Decline</span>
+                  <span className="block text-xs font-normal text-error/80">Decline this request</span>
+                </span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto justify-start gap-3 border-[#c8d6e2] bg-white px-5 py-4 text-left text-[#1c4966]"
+                onClick={() => setMessagesOpen(true)}
+                disabled={isPending}
+              >
+                <MessageCircle className="h-6 w-6 flex-shrink-0 text-[#009688]" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">Messages</span>
+                  <span className="block text-xs font-normal text-muted-foreground">Send a message</span>
+                </span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto justify-start gap-3 border-[#c8d6e2] bg-white px-5 py-4 text-left text-[#1c4966]"
+                onClick={() => {
+                  setChangeRequestStep("schedule");
+                  setChangeRequestOpen(true);
+                }}
+                disabled={isPending || !request.canUpdateProposal}
+              >
+                <CalendarDays className="h-6 w-6 flex-shrink-0 text-[#009688]" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">Suggest a change</span>
+                  <span className="block text-xs font-normal text-muted-foreground">Propose a different time</span>
+                </span>
+              </Button>
+
+              <Button
+                type="button"
+                className="h-auto justify-start gap-3 bg-[#ff5722] px-5 py-4 text-left text-white shadow-sm hover:bg-[#e64a19]"
+                onClick={() => setConfirmOpen(true)}
+                disabled={isPending || !request.canAccept}
+              >
+                <CheckCircle2 className="h-6 w-6 flex-shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">Accept booking</span>
+                  <span className="block text-xs font-normal text-white/85">Add to your schedule</span>
+                </span>
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto justify-start gap-3 border-error bg-white px-5 py-4 text-left text-error"
+                onClick={() => setCancelOpen(true)}
+                disabled={isPending || !request.canCancel}
+              >
+                <Trash2 className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">Cancel</span>
+                  <span className="block text-xs font-normal text-error/80">Cancel this request</span>
+                </span>
+              </Button>
+
+              <Button
+                type="button"
+                className="h-auto justify-start gap-3 bg-[#006d77] px-5 py-4 text-left text-white shadow-sm hover:bg-[#005a62]"
+                onClick={() => setMessagesOpen(true)}
+                disabled={isPending}
+              >
+                <MessageCircle className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">Messages</span>
+                  <span className="block text-xs font-normal text-white/85">Send a message</span>
+                </span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto justify-start gap-3 border-[#087f8c] bg-white px-5 py-4 text-left text-[#006d77]"
+                onClick={() => {
+                  setChangeRequestStep("schedule");
+                  setChangeRequestOpen(true);
+                }}
+                disabled={isPending || !request.canUpdateProposal}
+              >
+                <Pencil className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold">Change request</span>
+                  <span className="block text-xs font-normal text-muted-foreground">Update the proposal</span>
+                </span>
+              </Button>
+            </div>
+          )}
+        </section>
+      ) : wasCancelledByRequester ? (
+        <section className="space-y-7 rounded-3xl border border-[#d4dce4] bg-white p-6 shadow-sm">
+          <div className="flex gap-4 rounded-3xl border border-[#f3c7c7] bg-[#fff7f7] p-5 text-[#8f1f1f]">
+            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-[#fff0f0] text-[#d33a3a]">
+              <XCircle className="h-8 w-8" aria-hidden="true" />
+            </span>
+            <div className="space-y-2">
+              <h2 className="text-xl font-semibold">Cancelled by parent</h2>
+              <p className="text-sm font-medium">
+                This booking request was cancelled before you responded.
+              </p>
+              <p className="text-sm font-semibold">No action is needed.</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="text-xl font-semibold text-[#0b2f4a]">Request details</h3>
+            <div className="divide-y divide-[#d4dce4]">
+              <div className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <span className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                    <UserRound className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  Parent
+                </span>
+                <span className="text-sm font-medium text-[#1c4966] sm:text-right">{request.counterpartName}</span>
+              </div>
+
+              <div className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <span className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                    <CalendarDays className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  Date
+                </span>
+                <span className="text-sm font-medium text-[#1c4966] sm:text-right">{request.startDateLabel}</span>
+              </div>
+
+              <div className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <span className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                    <Clock3 className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  Time
+                </span>
+                <span className="text-sm font-medium text-[#1c4966] sm:text-right">{request.timeRangeLabel}</span>
+              </div>
+
+              <div className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <span className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                    <BookOpen className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  Lesson type
+                </span>
+                <span className="text-sm font-medium text-[#1c4966] sm:text-right">{request.repeatLabel}</span>
+              </div>
+
+              <div className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <span className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#ecfbfa] text-[#009688]">
+                    <Monitor className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  Location
+                </span>
+                <span className="text-sm font-medium text-[#1c4966] sm:text-right">{request.locationLabel}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="text-lg font-semibold text-[#0b2f4a]">Cancellation reason</h3>
+            <div className="flex items-start gap-4 rounded-2xl border border-[#d4dce4] bg-[#f8fbff] p-5 text-[#1c4966]">
+              <Quote className="mt-1 h-5 w-5 flex-shrink-0 text-[#6b7f91]" aria-hidden="true" />
+              <p className="text-sm leading-6">
+                {request.cancellationReason ?? "No cancellation reason was provided."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#d4dce4] pt-5">
+            <Button
+              type="button"
+              variant="outline"
+              className="ml-auto gap-2 border-error bg-white text-error"
+              onClick={() => setDeleteOpen(true)}
+              disabled={isPending || !request.canDelete}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Archive request
             </Button>
-          ) : null}
+          </div>
+        </section>
+      ) : (
+        <section className="space-y-5 rounded-3xl border border-[#d4dce4] bg-white p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-muted-foreground">Booking request with</p>
+              <h2 className="text-2xl font-semibold text-[#1c4966]">{request.counterpartName}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Created {request.createdAtLabel} and last updated {request.lastMessageAtLabel}.
+              </p>
+            </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="border-error bg-white text-error"
-            onClick={() => setDeleteOpen(true)}
-            disabled={isPending}
-          >
-            Delete
-          </Button>
+            <Badge variant={getStatusVariant(request)}>{request.statusLabel}</Badge>
+          </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="border-[#c8d6e2] bg-white text-[#1c4966]"
-            onClick={() => setMessagesOpen(true)}
-            disabled={isPending}
-          >
-            Messages
-          </Button>
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Date range
+              </p>
+              <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.dateRangeLabel}</p>
+            </div>
+            <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Repeat
+              </p>
+              <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.repeatLabel}</p>
+            </div>
+            <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Time
+              </p>
+              <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.timeRangeLabel}</p>
+            </div>
+            <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Location
+              </p>
+              <p className="mt-2 text-sm font-medium text-[#1c4966]">{request.locationLabel}</p>
+            </div>
+          </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="border-[#c8d6e2] bg-white text-[#1c4966]"
-            onClick={() => {
-              setChangeRequestStep("schedule");
-              setChangeRequestOpen(true);
-            }}
-            disabled={isPending || !request.canUpdateProposal}
-          >
-            Change Request
-          </Button>
+          <div className="rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              Latest booking request
+            </p>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#1c4966]">
+              {latestBookingRequestMessage}
+            </p>
+          </div>
 
-          <Button
-            type="button"
-            onClick={() => setConfirmOpen(true)}
-            disabled={isPending || !request.canAccept}
-          >
-            Confirm
-          </Button>
-        </div>
-      </section>
+          <div className="flex flex-wrap gap-3">
+            {request.status === "accepted" ? (
+              <Button asChild type="button" variant="outline" className="border-[#c8d6e2] bg-white text-[#1c4966]">
+                <Link
+                  href={memberBookingRoute(request.blockBookingRequestId, {
+                    returnTo: memberRequestsRoute()
+                  })}
+                >
+                  Open Booking
+                </Link>
+              </Button>
+            ) : null}
+
+            {request.canCancel ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="border-error bg-white text-error"
+                onClick={() => setCancelOpen(true)}
+                disabled={isPending}
+              >
+                Reject
+              </Button>
+            ) : null}
+
+            {request.canDelete ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="border-error bg-white text-error"
+                onClick={() => setDeleteOpen(true)}
+                disabled={isPending}
+              >
+                Delete
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              variant="outline"
+              className="border-[#c8d6e2] bg-white text-[#1c4966]"
+              onClick={() => setMessagesOpen(true)}
+              disabled={isPending}
+            >
+              Messages
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="border-[#c8d6e2] bg-white text-[#1c4966]"
+              onClick={() => {
+                setChangeRequestStep("schedule");
+                setChangeRequestOpen(true);
+              }}
+              disabled={isPending || !request.canUpdateProposal}
+            >
+              Change Request
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              disabled={isPending || !request.canAccept}
+            >
+              Confirm
+            </Button>
+          </div>
+        </section>
+      )}
 
       <Dialog open={messagesOpen} onOpenChange={setMessagesOpen}>
         <DialogContent className="max-w-3xl border-[#d4dce4] bg-white">
@@ -677,6 +1035,88 @@ export function MemberBookingRequestDetail({
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={cancelOpen}
+        onOpenChange={(nextOpen) => {
+          setCancelOpen(nextOpen);
+          if (!nextOpen) {
+            setCancelReason("");
+            setCancelError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg border-[#d4dce4] bg-white">
+          <DialogHeader>
+            <DialogTitle className="text-[#1c4966]">Reject this booking request?</DialogTitle>
+            <DialogDescription>
+              Rejecting is final. The other person will be told the request was rejected and will see the reason you enter.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-[#f3c7c7] bg-[#fff5f5] p-4 text-sm text-error">
+              Once rejected, this request cannot be confirmed or changed again.
+            </div>
+
+            {cancelError ? (
+              <Alert variant="destructive">
+                <AlertDescription>{cancelError}</AlertDescription>
+              </Alert>
+            ) : null}
+
+            <div className="space-y-2">
+              <Label htmlFor="booking-request-cancel-reason">Reason for rejecting</Label>
+              <Textarea
+                id="booking-request-cancel-reason"
+                value={cancelReason}
+                onChange={(event) => {
+                  setCancelReason(event.target.value);
+                  setCancelError(null);
+                }}
+                placeholder="Explain why this request cannot go ahead."
+                rows={4}
+                disabled={isPending}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-[#c8d6e2] bg-white text-[#1c4966]"
+              onClick={() => setCancelOpen(false)}
+              disabled={isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-error bg-white text-error"
+              disabled={isPending}
+              onClick={() => {
+                if (cancelReason.trim().length < 2) {
+                  setCancelError("Enter a reason for rejecting this request.");
+                  return;
+                }
+
+                handleServerResult(
+                  () => cancelBookingRequestForSession(request.blockBookingRequestId, { message: cancelReason }),
+                  () => {
+                    setCancelReason("");
+                    setCancelError(null);
+                    setCancelOpen(false);
+                  }
+                );
+              }}
+            >
+              {isPending ? "Rejecting..." : "Reject"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="max-w-lg border-[#d4dce4] bg-white">
           <DialogHeader>
@@ -706,7 +1146,7 @@ export function MemberBookingRequestDetail({
                 )
               }
             >
-              {isPending ? "Deleting..." : "Delete"}
+              {isPending ? "Archiving..." : "Archive"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -4,6 +4,7 @@ import { execute, query, type DbRow } from "@acme/db";
 import { z } from "zod";
 
 import { getSessionMemberContext } from "@/lib/member/session-member";
+import { refreshTutorProfileSurfaces } from "@/lib/member/profile-revalidation";
 import {
   addLanguageDraftSchema,
   type LanguageDraftField,
@@ -141,6 +142,8 @@ export async function addUserLanguageForSession(
   }
 
   const languages = await getUserLanguagesForMember(sessionUserId);
+  refreshTutorProfileSurfaces(sessionUserId, { sections: ["languages"] });
+
   return {
     ok: true,
     languages
@@ -180,6 +183,8 @@ export async function deleteUserLanguageForSession(
   }
 
   const languages = await getUserLanguagesForMember(sessionUserId);
+  refreshTutorProfileSurfaces(sessionUserId, { sections: ["languages"] });
+
   return {
     ok: true,
     languages
@@ -250,6 +255,8 @@ export async function updateUserLanguageForSession(
   }
 
   const languages = await getUserLanguagesForMember(sessionUserId);
+  refreshTutorProfileSurfaces(sessionUserId, { sections: ["languages"] });
+
   return {
     ok: true,
     languages

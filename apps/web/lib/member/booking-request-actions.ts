@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ZodError } from "zod";
 
 import {
+  bookingRequestCancelSchema,
   bookingRequestMessageSchema,
   bookingRequestProposalUpdateSchema,
   publicBookingRequestSchema
@@ -20,6 +21,7 @@ import {
 import type { TutorWeeklyAvailabilityWindow } from "@/lib/member/availability-models";
 import { getTutorWeekAvailabilityView } from "@/lib/member/availability-service";
 import { getSessionMemberContext } from "@/lib/member/session-member";
+import { getUserSubjectsForMember } from "@/lib/member/subject-data";
 
 type BookingRequestActionResult =
   | { ok: true; message: string }
@@ -50,6 +52,14 @@ function getValidationMessage(error: ZodError, fallbackMessage: string): string 
 
   if (firstPathSegment === "lessonLocation") {
     return "Choose where the lesson should be held.";
+  }
+
+  if (firstPathSegment === "subjectId") {
+    return "Choose the subject you would like help with.";
+  }
+
+  if (firstPathSegment === "subLevelId") {
+    return "Choose the level you would like help with.";
   }
 
   if (firstPathSegment === "message") {
@@ -124,6 +134,19 @@ export async function createPublicBookingRequestForSession(
         ok: false,
         message: "Choose a lesson time that sits inside one of the tutor's available time blocks."
       };
+    }
+
+    const tutorSubjects = await getUserSubjectsForMember(tutorUserId);
+    const matchingSubject = tutorSubjects.filter(
+      (subject) => subject.subjectId === parsed.data.subjectId
+    );
+
+    if (matchingSubject.length === 0) {
+      return { ok: false, message: "Select a subject taught by this tutor." };
+    }
+
+    if (!matchingSubject.some((subject) => subject.subLevelId === parsed.data.subLevelId)) {
+      return { ok: false, message: "Select a level taught by this tutor." };
     }
 
     await createBookingRequest(
@@ -235,16 +258,19 @@ export async function acceptBookingRequestForSession(
 
 export async function cancelBookingRequestForSession(
   blockBookingRequestId: number,
-  input?: unknown
+  input: unknown
 ): Promise<BookingRequestActionResult> {
   try {
     const sessionMember = await requireSessionMember();
-    const parsed = input
-      ? bookingRequestMessageSchema.safeParse(input)
-      : { success: true as const, data: { message: "" } };
+    const parsed = bookingRequestCancelSchema.safeParse(input);
 
     if (!parsed.success) {
-      return { ok: false, message: getValidationMessage(parsed.error, "Check the cancellation note and try again.") };
+      const firstIssue = parsed.error.issues[0];
+      const message =
+        firstIssue && !firstIssue.message.startsWith("Invalid input:")
+          ? firstIssue.message
+          : "Enter a reason for rejecting this request.";
+      return { ok: false, message };
     }
 
     await cancelBookingRequest({
@@ -254,11 +280,11 @@ export async function cancelBookingRequestForSession(
     });
 
     refreshBookingRequestSurfaces();
-    return { ok: true, message: "Booking request cancelled." };
+    return { ok: true, message: "Booking request rejected." };
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "Unable to cancel booking request."
+      message: error instanceof Error ? error.message : "Unable to reject booking request."
     };
   }
 }
@@ -274,11 +300,11 @@ export async function deleteBookingRequestForSession(
     });
 
     refreshBookingRequestSurfaces();
-    return { ok: true, message: "Booking request deleted." };
+    return { ok: true, message: "Booking request archived." };
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "Unable to delete booking request."
+      message: error instanceof Error ? error.message : "Unable to archive booking request."
     };
   }
 }

@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BookOpen, CalendarDays, Clock3, Monitor } from "lucide-react";
 import { FaArrowLeft } from "react-icons/fa6";
 
 import { EmptyState } from "@/components/member/profile/empty-state";
@@ -35,16 +36,20 @@ function parseRequestId(rawValue: string | string[] | undefined): number | null 
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function getStatusVariant(statusLabel: string) {
+function getStatusBadgeClassName(statusLabel: string): string {
+  if (statusLabel === "Rejected") {
+    return "border border-[#F4B7B7] bg-[#FFF1F1] text-[#B42318] hover:bg-[#FFF1F1]";
+  }
+
   if (statusLabel === "Accepted") {
-    return "success" as const;
+    return "border border-[#B7E3DC] bg-[#DFF6EF] text-[#0F7F72] hover:bg-[#DFF6EF]";
   }
 
   if (statusLabel === "Awaiting you") {
-    return "warning" as const;
+    return "border border-[#9FD9D3] bg-[#E6F4F1] text-[#0F766E] hover:bg-[#E6F4F1]";
   }
 
-  return "secondary" as const;
+  return "border border-[#B7E3DC] bg-[#DFF6EF] text-[#0F7F72] hover:bg-[#DFF6EF]";
 }
 
 export default async function MemberRequestsPage({
@@ -64,6 +69,7 @@ export default async function MemberRequestsPage({
     sessionMember.userId,
     parseRequestId(rawSearchParams.request)
   );
+  const awaitingCurrentUserCount = data.requests.filter((request) => request.actionRequiredByCurrentUser).length;
 
   return (
     <main className="flex-1 py-8 md:py-10">
@@ -79,7 +85,7 @@ export default async function MemberRequestsPage({
           <header className="space-y-2">
             <h1 className="text-3xl font-semibold text-[#1c4966] md:text-4xl">Requests</h1>
             <p className="text-sm text-muted-foreground">
-              Manage booking requests, discuss changes, and accept or cancel proposed lessons.
+              Manage booking requests, discuss changes, and accept or reject proposed lessons.
             </p>
           </header>
 
@@ -93,7 +99,14 @@ export default async function MemberRequestsPage({
             <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
               <Card className="border-[#d4dce4] bg-white shadow-sm">
                 <CardHeader>
-                  <CardTitle className="text-xl text-[#1c4966]">All requests</CardTitle>
+                  <CardTitle className="flex items-center justify-between text-xl text-[#1c4966]">
+                    <span>All requests</span>
+                    {awaitingCurrentUserCount > 0 ? (
+                      <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-[#dff8f4] px-2 text-sm font-semibold text-[#008f83]">
+                        {awaitingCurrentUserCount}
+                      </span>
+                    ) : null}
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {data.requests.map((request) => {
@@ -104,31 +117,38 @@ export default async function MemberRequestsPage({
                       <Link
                         key={request.blockBookingRequestId}
                         href={`${memberRequestsRoute()}?request=${request.blockBookingRequestId}`}
+                        aria-current={isSelected ? "page" : undefined}
                         className={
                           isSelected
-                            ? "block rounded-2xl border border-[#1c4966] bg-[#f3f8fc] p-4"
-                            : "block rounded-2xl border border-[#d4dce4] bg-[#f8fafc] p-4 transition-colors hover:bg-[#f3f8fc]"
+                            ? "block rounded-2xl border border-[#0F9F8F] bg-[#E6F4F1] p-4 shadow-[0_10px_24px_rgba(15,159,143,0.12)] ring-2 ring-[#0F9F8F]/15"
+                            : "block rounded-2xl border border-[#c8d6e2] bg-[#eefbf8] p-4 transition-colors hover:border-[#7bded8] hover:bg-[#e5f8f5]"
                         }
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="space-y-1">
-                            <p className="text-base font-semibold text-[#1c4966]">{request.counterpartName}</p>
-                            <p className="text-xs text-muted-foreground">{request.lastMessageAtLabel}</p>
-                          </div>
-                          <div className="flex flex-col items-end gap-2">
-                            <Badge variant={getStatusVariant(request.statusLabel)}>{request.statusLabel}</Badge>
-                            {request.unreadCount > 0 ? (
-                              <Badge variant="default">{request.unreadCount}</Badge>
-                            ) : null}
-                          </div>
+                          <p className="text-lg font-semibold text-[#0b2f4a]">{request.counterpartName}</p>
+                          <Badge className={getStatusBadgeClassName(request.statusLabel)}>
+                            {request.statusLabel}
+                          </Badge>
                         </div>
 
-                        <p className="mt-3 text-sm text-[#1c4966]">{request.scheduleSummary}</p>
-                        {request.latestMessagePreview ? (
-                          <p className="mt-3 text-sm text-muted-foreground">
-                            {request.latestMessagePreview}
+                        <div className="mt-4 space-y-3 text-sm text-[#0b2f4a]">
+                          <p className="flex items-center gap-2">
+                            <CalendarDays className="h-4 w-4 text-[#009688]" aria-hidden="true" />
+                            <span>{request.startDateLabel || request.dateRangeLabel}</span>
                           </p>
-                        ) : null}
+                          <p className="flex items-center gap-2">
+                            <Clock3 className="h-4 w-4 text-[#009688]" aria-hidden="true" />
+                            <span>{request.timeRangeLabel}</span>
+                          </p>
+                          <p className="flex items-center gap-2">
+                            <Monitor className="h-4 w-4 text-[#009688]" aria-hidden="true" />
+                            <span>{request.locationLabel}</span>
+                          </p>
+                          <p className="flex items-center gap-2 font-semibold">
+                            <BookOpen className="h-4 w-4 text-[#009688]" aria-hidden="true" />
+                            <span>{request.repeatLabel}</span>
+                          </p>
+                        </div>
                       </Link>
                     );
                   })}

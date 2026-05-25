@@ -1,8 +1,11 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
-import { getSessionMemberContext } from "@/lib/member/session-member";
 import { buildTutorSubjectRoute } from "@/lib/search/tutor-search-shared";
 import {
   blogsRoute,
@@ -62,16 +65,47 @@ const footerLinkGroups: FooterLinkGroup[] = [
   }
 ];
 
-export async function Footer() {
-  let logoHref = "/";
+async function loadSignedInUserId(signal: AbortSignal): Promise<number | null> {
   try {
-    const sessionMember = await getSessionMemberContext();
-    if (sessionMember?.userId) {
-      logoHref = memberActivityCenterRoute(sessionMember.userId);
+    const response = await fetch("/api/member/header-session", {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json"
+      },
+      signal
+    });
+
+    if (!response.ok) {
+      return null;
     }
-  } catch {
-    logoHref = "/";
+
+    const payload = (await response.json()) as { isSignedIn?: boolean; userId?: number | null };
+    return payload.isSignedIn && typeof payload.userId === "number" ? payload.userId : null;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return null;
+    }
+
+    return null;
   }
+}
+
+export function Footer() {
+  const pathname = usePathname();
+  const [signedInUserId, setSignedInUserId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void (async () => {
+      setSignedInUserId(await loadSignedInUserId(controller.signal));
+    })();
+
+    return () => controller.abort();
+  }, [pathname]);
+
+  const logoHref = signedInUserId ? memberActivityCenterRoute(signedInUserId) : "/";
 
   return (
     <footer className="w-full bg-primary text-primary-foreground">
