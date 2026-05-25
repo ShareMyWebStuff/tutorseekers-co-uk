@@ -3,28 +3,23 @@ import { FaArrowLeft } from "react-icons/fa";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { memberActivityCenterRoute } from "@/lib/member/profile-routes";
-import { getSessionMemberContext } from "@/lib/member/session-member";
 
 type ServicePlaceholderPageProps = {
   title: string;
   description: string;
 };
 
-export async function ServicePlaceholderPage({
+export function ServicePlaceholderPage({
   title,
   description
 }: ServicePlaceholderPageProps) {
-  const sessionMember = await getSessionMemberContext();
-  const backHref = sessionMember ? memberActivityCenterRoute(sessionMember.userId) : "/";
-
   return (
     <main className="flex-1 bg-background py-8 md:py-10">
       <section className="mx-auto w-full max-w-[1280px] space-y-5 px-4 md:px-6">
         <Button asChild variant="outline">
-          <Link href={backHref}>
+          <Link href="/">
             <FaArrowLeft className="h-4 w-4" />
-            Back to Activity Center
+            Back to Home
           </Link>
         </Button>
 

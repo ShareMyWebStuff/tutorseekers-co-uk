@@ -44,6 +44,8 @@
         "embla-carousel-react": "^8.6.0",
         "lucide-react": "^0.511.0",
         "next": "latest",
+        "pusher": "^5.3.3",
+        "pusher-js": "^8.5.0",
         "react": "latest",
         "react-dom": "latest",
         "react-hook-form": "^7.56.4",

@@ -144,9 +144,12 @@ export const env = {
     },
     pusher: {
       appId: optional("PUSHER_APP_ID") ?? "",
-      key: optional("PUSHER_KEY") ?? "",
-      secret: optional("PUSHER_SECRET") ?? "",
-      cluster: optional("PUSHER_CLUSTER") ?? ""
+      key: optional("PUSHER_APP_KEY") ?? optional("PUSHER_KEY") ?? "",
+      secret: optional("PUSHER_APP_SECRET") ?? optional("PUSHER_SECRET") ?? "",
+      cluster: optional("PUSHER_CLUSTER") ?? "mt1",
+      host: optional("PUSHER_HOST") ?? "",
+      port: asNumber("PUSHER_PORT", 6001),
+      scheme: optional("PUSHER_SCHEME") ?? "http"
     }
   },
   email: {

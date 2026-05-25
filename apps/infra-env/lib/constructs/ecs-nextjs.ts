@@ -33,6 +33,14 @@ type NextJsEcsProps = {
     endpointPort: number;
     secretArn: string;
   };
+  realtime?: {
+    appId: string;
+    appKey: string;
+    appSecret: secretsmanager.ISecret;
+    host: string;
+    port: number;
+    scheme: "https" | "http";
+  };
   publicMediaBaseUrl?: string;
 };
 
@@ -113,6 +121,27 @@ export class NextJsEcsService extends Construct {
       DB_NAME: dbName,
       PUBLIC_MEDIA_BASE_URL: props.publicMediaBaseUrl || process.env.PUBLIC_MEDIA_BASE_URL || ""
     };
+
+    if (props.realtime) {
+      environment.PUSHER_APP_ID = props.realtime.appId;
+      environment.PUSHER_APP_KEY = props.realtime.appKey;
+      environment.PUSHER_KEY = props.realtime.appKey;
+      environment.PUSHER_HOST = props.realtime.host;
+      environment.PUSHER_PORT = String(props.realtime.port);
+      environment.PUSHER_SCHEME = props.realtime.scheme;
+      environment.PUSHER_CLUSTER = process.env.PUSHER_CLUSTER || "mt1";
+      environment.NEXT_PUBLIC_PUSHER_APP_KEY = props.realtime.appKey;
+      environment.NEXT_PUBLIC_PUSHER_HOST = props.realtime.host;
+      environment.NEXT_PUBLIC_PUSHER_PORT = String(props.realtime.port);
+      environment.NEXT_PUBLIC_PUSHER_SCHEME = props.realtime.scheme;
+      environment.NEXT_PUBLIC_PUSHER_CLUSTER = process.env.PUSHER_CLUSTER || "mt1";
+      environment.NEXT_PUBLIC_PUSHER_FORCE_TLS =
+        props.realtime.scheme === "https" ? "true" : "false";
+      containerSecrets.PUSHER_APP_SECRET = ecs.Secret.fromSecretsManager(
+        props.realtime.appSecret,
+        "appSecret"
+      );
+    }
 
     if (dbHost) {
       environment.DB_HOST = dbHost;

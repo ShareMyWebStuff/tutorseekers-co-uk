@@ -5,6 +5,8 @@ type LegalDocPageProps = {
   params: Promise<{ doc: string }>;
 };
 
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return LEGAL_DOC_TYPES.map((doc) => ({ doc }));
 }

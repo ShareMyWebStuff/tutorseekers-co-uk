@@ -6,6 +6,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getMemberRoleFlags } from "@/lib/member/account-type";
 import { mediaCategory, mediaType, type MediaTypeId } from "@/lib/member/media-constants";
 import { deleteMediaObject } from "@/lib/member/media-storage";
+import { refreshTutorProfileSurfaces } from "@/lib/member/profile-revalidation";
 import {
   qualificationSaveSchema,
   type QualificationSaveInput
@@ -238,6 +239,8 @@ export async function saveQualificationForSession(
     );
 
     await connection.commit();
+    refreshTutorProfileSurfaces(sessionMember.userId, { sections: ["qualifications"], includeExams: true });
+
     return { ok: true, certificateId: targetCertificateId };
   } catch (error) {
     await connection.rollback();
@@ -387,6 +390,7 @@ export async function deleteQualificationForSession(
     );
 
     await connection.commit();
+    refreshTutorProfileSurfaces(sessionMember.userId, { sections: ["qualifications"], includeExams: true });
 
     if (mediaToDelete) {
       await deleteMediaObject({

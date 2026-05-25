@@ -15,6 +15,7 @@ import type {
   MailThreadSummary,
   MailUserOption
 } from "@/lib/mail/types";
+import { publishUserNotification } from "@/lib/realtime/server";
 
 type ThreadStatusRow = DbRow & {
   msgId?: unknown;
@@ -59,6 +60,8 @@ type ThreadMessageRow = DbRow & {
   createdAt?: unknown;
   senderGrpId?: unknown;
   senderUserAcc?: unknown;
+  recipientStatusCount?: unknown;
+  recipientReadCount?: unknown;
 };
 
 type UserRow = DbRow & {
@@ -533,6 +536,31 @@ export async function getMailNotificationsData(userId: number): Promise<MailNoti
   };
 }
 
+async function publishMessageReceivedNotification(params: {
+  recipientUserId: number;
+  senderUserId: number;
+  messageId: number;
+  threadId: number;
+}): Promise<void> {
+  try {
+    const notifications = await getMailNotificationsData(params.recipientUserId);
+
+    await publishUserNotification(
+      params.recipientUserId,
+      "notification.message.received",
+      {
+        type: "message",
+        unreadMessageCount: notifications.unreadCount,
+        messageId: String(params.messageId),
+        conversationId: String(params.threadId),
+        senderId: String(params.senderUserId)
+      }
+    );
+  } catch (error) {
+    console.error("[realtime] failed to publish message notification", error);
+  }
+}
+
 async function loadThreadDetailForUser(userId: number, threadId: number): Promise<MailThreadDetail | null> {
   const rootRecipientRows = await query<RootRecipientRow>(
     `
@@ -582,13 +610,25 @@ async function loadThreadDetailForUser(userId: number, threadId: number): Promis
         m.message,
         m.createdAt,
         sender.userGrpId AS senderGrpId,
-        sender.userAcc AS senderUserAcc
+        sender.userAcc AS senderUserAcc,
+        COALESCE(recipient_status.recipientStatusCount, 0) AS recipientStatusCount,
+        COALESCE(recipient_status.recipientReadCount, 0) AS recipientReadCount
       FROM messages m
       INNER JOIN message_status ms
         ON ms.msgId = m.msgId
       LEFT JOIN message_recipients sender
         ON sender.msgId = m.msgId
        AND sender.mailType = 'S'
+      LEFT JOIN (
+        SELECT
+          msgId,
+          COUNT(*) AS recipientStatusCount,
+          SUM(CASE WHEN msgRead = TRUE THEN 1 ELSE 0 END) AS recipientReadCount
+        FROM message_status
+        WHERE sentReceived = 'R'
+        GROUP BY msgId
+      ) recipient_status
+        ON recipient_status.msgId = m.msgId
       WHERE m.ultId = ?
         AND ms.userGrpId = ?
         AND ms.userAcc = TRUE
@@ -628,6 +668,8 @@ async function loadThreadDetailForUser(userId: number, threadId: number): Promis
           : "System";
 
       const senderSubtitle = senderIsUser ? senderUserMap.get(authorUserId ?? 0)?.subtitle ?? null : null;
+      const recipientStatusCount = toPositiveInteger(row.recipientStatusCount) ?? 0;
+      const recipientReadCount = toPositiveInteger(row.recipientReadCount) ?? 0;
 
       return {
         msgId,
@@ -636,7 +678,8 @@ async function loadThreadDetailForUser(userId: number, threadId: number): Promis
         createdAtLabel: formatMailDate(row.createdAt),
         senderLabel,
         senderSubtitle,
-        sentByCurrentUser: authorUserId === userId
+        sentByCurrentUser: authorUserId === userId,
+        seenByRecipient: recipientStatusCount > 0 && recipientReadCount >= recipientStatusCount
       } satisfies MailMessageItem;
     })
     .filter((value): value is MailMessageItem => value !== null);
@@ -857,7 +900,12 @@ export async function sendMailMessageForUser(params: {
   recipientId?: number | null;
   recipientKind?: MailRecipientKind | null;
   threadId?: number | null;
-}): Promise<{ threadId: number; message: string }> {
+}): Promise<{
+  threadId: number;
+  messageId: number;
+  recipientUserId: number | null;
+  message: string;
+}> {
   const connection = await getPool().getConnection();
 
   try {
@@ -894,12 +942,29 @@ export async function sendMailMessageForUser(params: {
       "SELECT @outMsgId AS msgId, @outUltId AS ultId, @outBccUserId AS bccUserId"
     );
     const threadId = toPositiveInteger(outRows[0]?.ultId);
-    if (!threadId) {
+    const messageId = toPositiveInteger(outRows[0]?.msgId);
+    if (!threadId || !messageId) {
       throw new Error("Unable to send message.");
+    }
+
+    const recipientUserId =
+      recipientKind === "user" && recipientId !== params.senderUserId
+        ? recipientId
+        : null;
+
+    if (recipientUserId) {
+      await publishMessageReceivedNotification({
+        recipientUserId,
+        senderUserId: params.senderUserId,
+        messageId,
+        threadId
+      });
     }
 
     return {
       threadId,
+      messageId,
+      recipientUserId,
       message: "Message sent."
     };
   } finally {

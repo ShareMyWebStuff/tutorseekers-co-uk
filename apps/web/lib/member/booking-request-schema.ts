@@ -6,6 +6,28 @@ import type {
   BookingRequestRepeatUnit
 } from "@/lib/member/booking-request-shared";
 
+function optionalPositiveIntegerField() {
+  return z
+    .union([z.number(), z.string(), z.null(), z.undefined()])
+    .transform((value) => {
+      if (value === null || value === undefined) {
+        return null;
+      }
+
+      if (typeof value === "number") {
+        return Number.isInteger(value) && value > 0 ? value : null;
+      }
+
+      const trimmed = value.trim();
+      if (!/^\d+$/.test(trimmed)) {
+        return null;
+      }
+
+      const parsed = Number.parseInt(trimmed, 10);
+      return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    });
+}
+
 function optionalDateField() {
   return z
     .union([z.string(), z.null(), z.undefined()])
@@ -65,12 +87,16 @@ export const publicBookingRequestSchema = z
     repeatEndDate: optionalDateField(),
     preferredStartTimeLocal: z.string().trim(),
     preferredEndTimeLocal: z.string().trim(),
+    subjectId: optionalPositiveIntegerField(),
+    subLevelId: optionalPositiveIntegerField(),
     lessonLocation: lessonLocationField,
     message: z
       .string()
       .trim()
-      .min(10, "Add a short message for the tutor.")
       .max(2000, "Message must be 2000 characters or fewer.")
+      .nullable()
+      .optional()
+      .transform((value) => (value && value.length > 0 ? value : null))
   })
   .superRefine((value, ctx) => {
     if (parseDateOnly(value.selectedDate) === null) {
@@ -118,6 +144,22 @@ export const publicBookingRequestSchema = z
       });
     }
 
+    if (value.subjectId === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["subjectId"],
+        message: "Choose the subject you would like help with."
+      });
+    }
+
+    if (value.subLevelId === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["subLevelId"],
+        message: "Choose the level you would like help with."
+      });
+    }
+
     if (parseTimeLocal(value.preferredStartTimeLocal) === null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -149,6 +191,14 @@ export const bookingRequestMessageSchema = z.object({
     .trim()
     .min(2, "Add a short message.")
     .max(2000, "Message must be 2000 characters or fewer.")
+});
+
+export const bookingRequestCancelSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(2, "Enter a reason for rejecting this request.")
+    .max(1900, "Rejection reason must be 1900 characters or fewer.")
 });
 
 export const bookingRequestProposalUpdateSchema = bookingRequestProposalBaseSchema
@@ -235,5 +285,6 @@ export const bookingRequestProposalUpdateSchema = bookingRequestProposalBaseSche
   });
 
 export type PublicBookingRequestInput = z.infer<typeof publicBookingRequestSchema>;
+export type BookingRequestCancelInput = z.infer<typeof bookingRequestCancelSchema>;
 export type BookingRequestMessageInput = z.infer<typeof bookingRequestMessageSchema>;
 export type BookingRequestProposalUpdateInput = z.infer<typeof bookingRequestProposalUpdateSchema>;

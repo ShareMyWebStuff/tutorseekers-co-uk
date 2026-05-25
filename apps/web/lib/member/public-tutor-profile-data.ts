@@ -1,5 +1,7 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
+
 import { query, type DbRow } from "@acme/db";
 
 import type {
@@ -504,7 +506,7 @@ async function getPublicQualifications(userId: number): Promise<ProfileQualifica
   });
 }
 
-export async function getPublicTutorProfileData(
+async function loadPublicTutorProfileData(
   userId: number,
   selectedDate = new Date().toISOString().slice(0, 10)
 ): Promise<PublicTutorProfileData | null> {
@@ -566,7 +568,26 @@ export async function getPublicTutorProfileData(
   };
 }
 
-export async function getPublicTutorAvailabilityPanel(
+export async function getPublicTutorProfileData(
+  userId: number,
+  selectedDate = new Date().toISOString().slice(0, 10)
+): Promise<PublicTutorProfileData | null> {
+  return unstable_cache(
+    () => loadPublicTutorProfileData(userId, selectedDate),
+    ["public-tutor-profile", String(userId), selectedDate],
+    {
+      revalidate: 300,
+      tags: [
+        `public-profile:${userId}`,
+        `public-tutor-profile:${userId}`,
+        `tutor-availability:${userId}`,
+        "tutor-search-public-data"
+      ]
+    }
+  )();
+}
+
+async function loadPublicTutorAvailabilityPanel(
   userId: number,
   selectedDate = new Date().toISOString().slice(0, 10)
 ): Promise<PublicTutorAvailabilityPanel | null> {
@@ -584,6 +605,20 @@ export async function getPublicTutorAvailabilityPanel(
     ...availability,
     ...availabilityModeSummary
   };
+}
+
+export async function getPublicTutorAvailabilityPanel(
+  userId: number,
+  selectedDate = new Date().toISOString().slice(0, 10)
+): Promise<PublicTutorAvailabilityPanel | null> {
+  return unstable_cache(
+    () => loadPublicTutorAvailabilityPanel(userId, selectedDate),
+    ["public-tutor-availability-panel", String(userId), selectedDate],
+    {
+      revalidate: 300,
+      tags: [`public-tutor-profile:${userId}`, `tutor-availability:${userId}`]
+    }
+  )();
 }
 
 export async function getPublicTutorActionData(

@@ -2,14 +2,21 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Mail, MailOpen, MessageSquareMore } from "lucide-react";
 
 import type { HeaderNotificationsData } from "@/lib/header-notifications/types";
 import { memberMessagesRoute, memberRequestsRoute } from "@/lib/member/profile-routes";
+import { useUserNotificationsRealtime } from "@/hooks/useUserNotificationsRealtime";
+import {
+  USER_NOTIFICATION_MESSAGE_RECEIVED_BROWSER_EVENT,
+  type BookingReceivedNotificationPayload,
+  type MessageReceivedNotificationPayload
+} from "@/lib/realtime/types";
 import { cn } from "@/lib/utils";
 
 type HeaderNotificationsClientProps = {
+  userId: number;
   initialData: HeaderNotificationsData;
   className?: string;
 };
@@ -44,6 +51,7 @@ async function loadHeaderNotifications(signal: AbortSignal): Promise<HeaderNotif
 }
 
 export function HeaderNotificationsClient({
+  userId,
   initialData,
   className
 }: HeaderNotificationsClientProps) {
@@ -52,6 +60,15 @@ export function HeaderNotificationsClient({
   const searchKey = searchParams.toString();
   const [data, setData] = useState(initialData);
   const [refreshTick, setRefreshTick] = useState(0);
+
+  const selectedMessageThreadId =
+    pathname === memberMessagesRoute()
+      ? searchParams.get("thread")
+      : null;
+
+  useEffect(() => {
+    setData(initialData);
+  }, [initialData]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -86,6 +103,65 @@ export function HeaderNotificationsClient({
     };
   }, []);
 
+  const handleMessageReceived = useCallback(
+    (payload: MessageReceivedNotificationPayload) => {
+      window.dispatchEvent(
+        new CustomEvent<MessageReceivedNotificationPayload>(
+          USER_NOTIFICATION_MESSAGE_RECEIVED_BROWSER_EVENT,
+          { detail: payload }
+        )
+      );
+
+      const isViewingConversation =
+        payload.conversationId !== undefined &&
+        selectedMessageThreadId === payload.conversationId;
+
+      if (!isViewingConversation) {
+        setData((current) => ({
+          ...current,
+          mail: {
+            ...current.mail,
+            unreadCount:
+              typeof payload.unreadMessageCount === "number"
+                ? payload.unreadMessageCount
+                : current.mail.unreadCount + 1
+          }
+        }));
+      }
+
+      setRefreshTick((current) => current + 1);
+    },
+    [selectedMessageThreadId]
+  );
+
+  const handleBookingReceived = useCallback(
+    (payload: BookingReceivedNotificationPayload) => {
+      setData((current) => ({
+        ...current,
+        bookingRequests: {
+          ...current.bookingRequests,
+          unreadCount:
+            typeof payload.pendingBookingRequestCount === "number"
+              ? payload.pendingBookingRequestCount
+              : current.bookingRequests.unreadCount + 1
+        }
+      }));
+
+      setRefreshTick((current) => current + 1);
+    },
+    []
+  );
+
+  const realtimeHandlers = useMemo(
+    () => ({
+      "notification.message.received": handleMessageReceived,
+      "notification.booking.received": handleBookingReceived
+    }),
+    [handleBookingReceived, handleMessageReceived]
+  );
+
+  useUserNotificationsRealtime(userId, realtimeHandlers);
+
   const hasUnreadMail = data.mail.unreadCount > 0;
   const MailIcon = hasUnreadMail ? MailOpen : Mail;
 
@@ -105,33 +181,35 @@ export function HeaderNotificationsClient({
           ) : null}
         </Link>
 
-        <div className="pointer-events-none absolute top-full right-0 z-50 mt-3 hidden w-[320px] rounded-2xl border border-[#d4dce4] bg-white p-3 text-left text-[#1c4966] shadow-xl group-hover:block group-focus-within:block">
-          <p className="px-2 pb-2 text-sm font-semibold">New messages</p>
+        <div className="absolute top-full right-0 z-50 hidden w-[320px] pt-3 text-left group-hover:block group-focus-within:block">
+          <div className="rounded-2xl border border-[#d4dce4] bg-white p-3 text-[#1c4966] shadow-xl">
+            <p className="px-2 pb-2 text-sm font-semibold">New messages</p>
 
-          {data.mail.items.length === 0 ? (
-            <p className="px-2 py-3 text-sm text-muted-foreground">No unread messages.</p>
-          ) : (
-            <div className="space-y-2">
-              {data.mail.items.map((item) => (
-                <Link
-                  key={item.threadId}
-                  href={memberMessagesRoute(item.threadId)}
-                  className="pointer-events-auto block rounded-xl border border-[#d4dce4] bg-[#f8fafc] px-3 py-2 transition-colors hover:bg-[#f3f8fc]"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 flex-1 truncate text-sm font-medium text-[#1c4966]">{item.title}</p>
-                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#e6b25c] px-1.5 py-0.5 text-[11px] font-semibold text-[#1c4966]">
-                      {formatBadgeCount(item.unreadCount)}
-                    </span>
-                  </div>
-                  {item.preview ? (
-                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.preview}</p>
-                  ) : null}
-                  <p className="mt-2 text-[11px] text-muted-foreground">{item.latestAtLabel}</p>
-                </Link>
-              ))}
-            </div>
-          )}
+            {data.mail.items.length === 0 ? (
+              <p className="px-2 py-3 text-sm text-muted-foreground">No unread messages.</p>
+            ) : (
+              <div className="space-y-2">
+                {data.mail.items.map((item) => (
+                  <Link
+                    key={item.threadId}
+                    href={memberMessagesRoute(item.threadId)}
+                    className="block rounded-xl border border-[#d4dce4] bg-[#f8fafc] px-3 py-2 transition-colors hover:bg-[#f3f8fc]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 flex-1 truncate text-sm font-medium text-[#1c4966]">{item.title}</p>
+                      <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[#e6b25c] px-1.5 py-0.5 text-[11px] font-semibold text-[#1c4966]">
+                        {formatBadgeCount(item.unreadCount)}
+                      </span>
+                    </div>
+                    {item.preview ? (
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.preview}</p>
+                    ) : null}
+                    <p className="mt-2 text-[11px] text-muted-foreground">{item.latestAtLabel}</p>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -149,28 +227,30 @@ export function HeaderNotificationsClient({
           ) : null}
         </Link>
 
-        <div className="pointer-events-none absolute top-full right-0 z-50 mt-3 hidden w-[320px] rounded-2xl border border-[#d4dce4] bg-white p-3 text-left text-[#1c4966] shadow-xl group-hover:block group-focus-within:block">
-          <p className="px-2 pb-2 text-sm font-semibold">Booking request updates</p>
+        <div className="absolute top-full right-0 z-50 hidden w-[320px] pt-3 text-left group-hover:block group-focus-within:block">
+          <div className="rounded-2xl border border-[#d4dce4] bg-white p-3 text-[#1c4966] shadow-xl">
+            <p className="px-2 pb-2 text-sm font-semibold">Booking request updates</p>
 
-          {data.bookingRequests.items.length === 0 ? (
-            <p className="px-2 py-3 text-sm text-muted-foreground">No new booking request messages.</p>
-          ) : (
-            <div className="space-y-2">
-              {data.bookingRequests.items.map((item) => (
-                <Link
-                  key={item.blockBookingRequestId}
-                  href={item.href}
-                  className="pointer-events-auto block rounded-xl border border-[#d4dce4] bg-[#f8fafc] px-3 py-2 transition-colors hover:bg-[#f3f8fc]"
-                >
-                  <p className="text-sm font-medium text-[#1c4966]">{item.label}</p>
-                  {item.preview ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{item.preview}</p>
-                  ) : null}
-                  <p className="mt-2 text-[11px] text-muted-foreground">{item.createdAtLabel}</p>
-                </Link>
-              ))}
-            </div>
-          )}
+            {data.bookingRequests.items.length === 0 ? (
+              <p className="px-2 py-3 text-sm text-muted-foreground">No new booking request messages.</p>
+            ) : (
+              <div className="space-y-2">
+                {data.bookingRequests.items.map((item) => (
+                  <Link
+                    key={item.blockBookingRequestId}
+                    href={item.href}
+                    className="block rounded-xl border border-[#d4dce4] bg-[#f8fafc] px-3 py-2 transition-colors hover:bg-[#f3f8fc]"
+                  >
+                    <p className="text-sm font-medium text-[#1c4966]">{item.label}</p>
+                    {item.preview ? (
+                      <p className="mt-1 text-xs text-muted-foreground">{item.preview}</p>
+                    ) : null}
+                    <p className="mt-2 text-[11px] text-muted-foreground">{item.createdAtLabel}</p>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

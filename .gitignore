@@ -19,6 +19,8 @@ cdk.out
 .env
 .env.*
 !.env.example
+!.env.docker.example
+!apps/web/.env.local.example
 
 # logs
 npm-debug.log*

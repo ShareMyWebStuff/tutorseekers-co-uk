@@ -30,28 +30,30 @@ export async function HeaderBookingRequestNotifications({
         ) : null}
       </Link>
 
-      <div className="pointer-events-none absolute top-full right-0 z-50 mt-3 hidden w-[320px] rounded-2xl border border-[#d4dce4] bg-white p-3 text-left text-[#1c4966] shadow-xl group-hover:block group-focus-within:block">
-        <p className="px-2 pb-2 text-sm font-semibold">Booking request updates</p>
+      <div className="absolute top-full right-0 z-50 hidden w-[320px] pt-3 text-left group-hover:block group-focus-within:block">
+        <div className="rounded-2xl border border-[#d4dce4] bg-white p-3 text-[#1c4966] shadow-xl">
+          <p className="px-2 pb-2 text-sm font-semibold">Booking request updates</p>
 
-        {notifications.items.length === 0 ? (
-          <p className="px-2 py-3 text-sm text-muted-foreground">No new booking request messages.</p>
-        ) : (
-          <div className="space-y-2">
-            {notifications.items.map((item) => (
-              <Link
-                key={item.blockBookingRequestId}
-                href={item.href}
-                className="pointer-events-auto block rounded-xl border border-[#d4dce4] bg-[#f8fafc] px-3 py-2 transition-colors hover:bg-[#f3f8fc]"
-              >
-                <p className="text-sm font-medium text-[#1c4966]">{item.label}</p>
-                {item.preview ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{item.preview}</p>
-                ) : null}
-                <p className="mt-2 text-[11px] text-muted-foreground">{item.createdAtLabel}</p>
-              </Link>
-            ))}
-          </div>
-        )}
+          {notifications.items.length === 0 ? (
+            <p className="px-2 py-3 text-sm text-muted-foreground">No new booking request messages.</p>
+          ) : (
+            <div className="space-y-2">
+              {notifications.items.map((item) => (
+                <Link
+                  key={item.blockBookingRequestId}
+                  href={item.href}
+                  className="block rounded-xl border border-[#d4dce4] bg-[#f8fafc] px-3 py-2 transition-colors hover:bg-[#f3f8fc]"
+                >
+                  <p className="text-sm font-medium text-[#1c4966]">{item.label}</p>
+                  {item.preview ? (
+                    <p className="mt-1 text-xs text-muted-foreground">{item.preview}</p>
+                  ) : null}
+                  <p className="mt-2 text-[11px] text-muted-foreground">{item.createdAtLabel}</p>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -98,13 +98,13 @@ function ViewSwitcher(props: {
         <Button
           key={option.value}
           type="button"
-          variant={props.currentView === option.value ? "default" : "ghost"}
+          variant="ghost"
           size="sm"
           className={cn(
-            "rounded-xl",
+            "rounded-xl border border-transparent shadow-none",
             props.currentView === option.value
-              ? "bg-[#1c4966] text-white hover:bg-[#14384f]"
-              : "text-[#1c4966]"
+              ? "border-[#1c4966] bg-[#1c4966] text-white hover:bg-[#14384f] hover:text-white"
+              : "text-[#1c4966] hover:bg-[#eef5fb]"
           )}
           onClick={() => props.onChange(option.value)}
         >
@@ -287,21 +287,17 @@ export function MemberDiaryClient({ data }: MemberDiaryClientProps) {
   const [lastLessonDateDraft, setLastLessonDateDraft] = useState(data.selectedDate);
   const [confirmLastLessonOpen, setConfirmLastLessonOpen] = useState(false);
 
-  useEffect(() => {
-    if (!selectedEntry) {
-      return;
-    }
-
+  function resetLessonActionDrafts(entry: MemberDiaryCalendarEntry) {
     setCancelReason("");
-    setMoveDate(selectedEntry.localDate);
-    setMoveStartTime(selectedEntry.startTimeLocal);
-    setMoveEndTime(selectedEntry.endTimeLocal);
-    setSeriesWeekday(dateToWeekday(selectedEntry.localDate));
-    setSeriesStartDate(selectedEntry.localDate);
-    setSeriesStartTime(selectedEntry.startTimeLocal);
-    setSeriesEndTime(selectedEntry.endTimeLocal);
-    setLastLessonDateDraft(selectedEntry.localDate);
-  }, [selectedEntry]);
+    setMoveDate(entry.localDate);
+    setMoveStartTime(entry.startTimeLocal);
+    setMoveEndTime(entry.endTimeLocal);
+    setSeriesWeekday(dateToWeekday(entry.localDate));
+    setSeriesStartDate(entry.localDate);
+    setSeriesStartTime(entry.startTimeLocal);
+    setSeriesEndTime(entry.endTimeLocal);
+    setLastLessonDateDraft(entry.localDate);
+  }
 
   function navigate(nextView: MemberDiaryView, nextDate: string) {
     router.push(memberScheduleRoute({ view: nextView, date: nextDate }));
@@ -309,6 +305,7 @@ export function MemberDiaryClient({ data }: MemberDiaryClientProps) {
 
   function openEntryActions(entry: MemberDiaryCalendarEntry) {
     setSelectedEntry(entry);
+    resetLessonActionDrafts(entry);
     setErrorMessage(null);
     setSuccessMessage(null);
     setIsActionDialogOpen(true);
@@ -453,11 +450,11 @@ export function MemberDiaryClient({ data }: MemberDiaryClientProps) {
             </Button>
             {selectedEntry?.canConnect && selectedEntry.connectHref ? (
               <Button asChild type="button" variant="outline" className="justify-start">
-                <Link href={selectedEntry.connectHref}>Connect</Link>
+                <Link href={selectedEntry.connectHref}>Connect - Teams</Link>
               </Button>
             ) : (
               <Button type="button" variant="outline" className="justify-start" disabled>
-                Connect
+                Connect - Teams
               </Button>
             )}
             {selectedEntry?.detailsHref ? (

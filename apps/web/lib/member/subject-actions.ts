@@ -7,6 +7,7 @@ import {
   getSubjectLevelOptionsForSubject,
   getUserSubjectsForMember
 } from "@/lib/member/subject-data";
+import { refreshTutorProfileSurfaces } from "@/lib/member/profile-revalidation";
 import { getSessionMemberContext } from "@/lib/member/session-member";
 import {
   addSubjectDraftSchema,
@@ -248,6 +249,8 @@ export async function addUserSubjectsForSession(
   }
 
   const subjects = await getUserSubjectsForMember(sessionUserId);
+  refreshTutorProfileSurfaces(sessionUserId, { sections: ["subjects"] });
+
   return {
     ok: true,
     subjects,
@@ -299,6 +302,8 @@ export async function deleteUserSubjectForSession(
   }
 
   const subjects = await getUserSubjectsForMember(sessionUserId);
+  refreshTutorProfileSurfaces(sessionUserId, { sections: ["subjects"] });
+
   return {
     ok: true,
     subjects

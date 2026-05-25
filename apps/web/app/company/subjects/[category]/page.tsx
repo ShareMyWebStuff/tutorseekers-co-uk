@@ -5,15 +5,21 @@ import { getSubjectCategoryOptions, getSubjectsForCategory } from "@/lib/db/comp
 import {
   getCategoryLabelFromSlug,
   isSubjectCategorySlug,
+  SUBJECT_CATEGORY_SLUGS,
   type SubjectCategorySlug
 } from "@/lib/subject-categories";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+export const dynamicParams = false;
 
 type SubjectCategoryPageProps = {
   params: Promise<{ category: string }>;
 };
+
+export function generateStaticParams() {
+  return SUBJECT_CATEGORY_SLUGS.map((category) => ({ category }));
+}
 
 export default async function SubjectCategoryPage({ params }: SubjectCategoryPageProps) {
   const { category } = await params;

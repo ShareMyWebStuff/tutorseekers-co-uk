@@ -37,6 +37,43 @@ npm run docker:build:web
 npm run docker:run:web
 ```
 
+## Local realtime development with soketi
+
+Local realtime uses soketi in Docker with Pusher-compatible environment variables. The Next.js app still runs on the host machine.
+
+Prerequisites:
+
+- Docker Desktop running
+- `apps/web/.env.local` created from `apps/web/.env.local.example`
+
+```bash
+cp apps/web/.env.local.example apps/web/.env.local
+npm run dev
+```
+
+`npm run dev` starts the `soketi` Docker Compose service first, then starts the existing Next.js dev command through `npm run dev:next`.
+
+Useful commands:
+
+```bash
+npm run dev:next
+npm run docker:soketi:logs
+npm run docker:soketi:down
+```
+
+Default local soketi endpoints:
+
+- WebSocket/API: `http://127.0.0.1:6001`
+- Metrics port: `9601` is exposed for soketi metrics/usage output when enabled by the image configuration.
+
+Troubleshooting:
+
+- If Docker is not running, start Docker Desktop and run `npm run dev` again.
+- If port `6001` or `9601` is already in use, set `PUSHER_PORT` or `SOKETI_METRICS_SERVER_PORT` before starting Compose.
+- If the client connects but events are not received, confirm `NEXT_PUBLIC_PUSHER_APP_KEY`, `NEXT_PUBLIC_PUSHER_HOST`, `NEXT_PUBLIC_PUSHER_PORT`, and `NEXT_PUBLIC_PUSHER_SCHEME` match the local soketi settings.
+- `PUSHER_APP_SECRET` is server-only and must not be exposed with a `NEXT_PUBLIC_` prefix.
+- The included realtime helper uses public local `lesson-{lessonId}` channels. Private/presence channel auth should be wired to lesson permissions before using private or presence channels in production features.
+
 See:
 
 - `docs/deploy.md`
